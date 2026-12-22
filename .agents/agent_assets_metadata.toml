@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "vVG0LjSU2AcMA7y9mNXEd"
+uri = "file://generated-artifacts/Iru.zip"
+type = "unspecified"
+title = "Iru — 첨부 이미지로 새로 생성한 AIRI 카드"
+description = "실험용 ZIP · 새 MOC3 모델, 텍스처, 물리 설정, 동작 5개와 표정 6개. 독립 재생기에서 변형 검증, AIRI 직접 재생 미확인."
+logical_id = "db240485-c94f-4e63-904e-54d4dfccea93"
+content_hash = "sha256:1e72e4393429ff0a02c25eb1fe6a441fc7fdafe3a0b9b982002880b633316b29"
+size = 924339
+mtime_ms = 1797915796941
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/db240485-c94f-4e63-904e-54d4dfccea93/88b5ba04-3f17-411b-ae9e-9cd4e9888a2b"
+storage_version_token = "1797915810290390"
+content_type = "application/octet-stream"

@@ -1,0 +1,41 @@
+import { Platform } from "react-native";
+import { File, Paths } from "expo-file-system";
+import * as Sharing from "expo-sharing";
+import { Asset } from "expo-asset";
+export const sample = require("../assets/images/iru.png");
+export async function readArt(uri?: string) {
+  if (!uri) {
+    const img = await Asset.fromModule(sample).downloadAsync();
+    uri = img.localUri || img.uri;
+  }
+  if (Platform.OS !== "web") return new File(uri).base64();
+  const blob = await (await fetch(uri)).blob();
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+export async function saveCard(zip: string, name: string) {
+  const filename = name.replace(/[^a-zA-Z0-9가-힣_-]/g, "_") + ".zip";
+  if (Platform.OS === "web") {
+    const link = document.createElement("a");
+    link.download = filename;
+    link.href = URL.createObjectURL(
+      new Blob([Uint8Array.from(atob(zip), (c) => c.charCodeAt(0))], {
+        type: "application/zip",
+      }),
+    );
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    return;
+  }
+  const file = new File(Paths.cache, filename);
+  file.create({ overwrite: true });
+  file.write(zip, { encoding: "base64" });
+  await Sharing.shareAsync(file.uri, {
+    mimeType: "application/zip",
+    UTI: "public.zip-archive",
+  });
+}

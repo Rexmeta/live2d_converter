@@ -1,0 +1,605 @@
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  StyleSheet,
+  Platform,
+  Image,
+  useWindowDimensions,
+  ActivityIndicator,
+  Modal,
+  ScrollView,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
+import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
+import { StatusBar } from "expo-status-bar";
+import * as Picker from "expo-image-picker";
+import * as Haptics from "expo-haptics";
+import { useMakePuppet } from "@workspace/api-client-react";
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { readArt, sample, saveCard } from "@/components/studioFiles";
+import { Puppet } from "@/components/Puppet";
+import colors from "@/constants/colors";
+const c = colors.light;
+const labels = ["왼쪽 눈", "오른쪽 눈", "입", "턱 중심"];
+const tips = [
+  "정면을 바라보는 캐릭터 한 명을 선택하세요. 배경이 투명하고 눈과 입이 뚜렷한 PNG가 가장 좋습니다. JPG도 지원합니다.",
+  "서버가 색상과 위치로 부위를 추정합니다. 각 부위를 선택하고 그림을 눌러 중심을 옮기세요. 크기를 조정해 눈과 입이 테두리 안에 들어오도록 맞추세요.",
+  "머리카락과 몸은 얼굴 경계를 기준으로 나뉩니다. 가려진 부분이나 복잡한 머리 모양은 부정확할 수 있습니다.",
+  "새 모델은 PSD2Live로 만들고 Mochi2D로 재생합니다. 실제 AIRI 호환성은 검증 중입니다. 원본은 변환에만 사용하고 임시 작업 파일은 처리 후 삭제합니다.",
+];
+export default function Studio() {
+  const inset = useSafeAreaInsets(),
+    screen = useWindowDimensions();
+  const [art, setArt] = useState({ uri: "", width: 580, height: 661 });
+  const [name, setName] = useState("Iru"),
+    [description, setDescription] = useState("");
+  const [help, setHelp] = useState(false),
+    [note, setNote] = useState(""),
+    [points, setPoints] = useState<number[]>([]),
+    [active, setActive] = useState(0),
+    [busy, setBusy] = useState(false),
+    [result, setResult] = useState({ zip: "", model: "" });
+  const request = useMakePuppet();
+  const stage = result.zip ? 2 : points.length ? 1 : 0;
+  const width = Math.min(screen.width, 490) - 40;
+  const height = stage
+    ? Math.min(425, screen.height * 0.47)
+    : Math.min(390, Math.max(260, screen.height * 0.395));
+  const scale = Math.min(width / art.width, height / art.height);
+  const w = art.width * scale,
+    h = art.height * scale;
+  function button(
+    id: string,
+    onPress: () => void,
+    content: React.ReactNode,
+    style: import("react-native").StyleProp<import("react-native").ViewStyle>,
+  ) {
+    return (
+      <Pressable
+        key={id}
+        accessibilityRole="button"
+        accessibilityLabel={id}
+        disabled={busy}
+        testID={id}
+        onPress={onPress}
+        style={({ pressed }) => [style, pressed && { opacity: 0.65 }]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+  const clear = () => {
+    setNote("");
+    setPoints([]);
+    setActive(0);
+    setResult({ zip: "", model: "" });
+  };
+  async function choose() {
+    try {
+      const pick = await Picker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        quality: 1,
+      });
+      if (pick.canceled) return;
+      const a = pick.assets[0];
+      if ((a.fileSize || 0) > 8 * 1024 * 1024) {
+        setNote("8MB 이하 파일을 선택하세요.");
+        return;
+      }
+      clear();
+      setArt({ uri: a.uri, width: a.width, height: a.height });
+      setName("");
+      setDescription("");
+    } catch {
+      setNote("갤러리에서 PNG 또는 JPG를 다시 선택하세요.");
+    }
+  }
+  async function run() {
+    if (!name.trim()) {
+      setNote("캐릭터 이름을 입력하세요.");
+      return;
+    }
+    setNote("");
+    setBusy(true);
+    try {
+      if (stage === 2) {
+        await saveCard(result.zip, name);
+        return;
+      }
+      const image = await readArt(art.uri);
+      if (image.length > 11500000) {
+        setNote("8MB 이하 파일을 선택하세요.");
+        return;
+      }
+      const data = await request.mutateAsync({
+        data: { image, name: name.trim(), description, points },
+      });
+      setNote(data.message);
+      if (data.zip) setResult(data);
+      else if (data.points.length) setPoints(data.points);
+      if (Platform.OS !== "web") void Haptics.selectionAsync();
+    } catch {
+      setNote(
+        stage === 2
+          ? "파일을 공유할 수 없습니다. 저장 공간을 확인하세요."
+          : "연결을 확인하고 PNG 또는 JPG로 다시 시도하세요.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  function resize(delta: number) {
+    const p = [...points],
+      k = 8 + Math.max(0, active - 1);
+    p[k] = Math.min(0.48, Math.max(0.01, p[k] + delta));
+    setPoints(p);
+  }
+  const icon = (
+    name: React.ComponentProps<typeof Feather>["name"],
+    size = 19,
+    color = c.ink,
+  ) => <Feather name={name} size={size} color={color} />;
+  return (
+    <View style={{ flex: 1, backgroundColor: c.night }}>
+      <StatusBar style="light" />
+      <KeyboardAwareScrollViewCompat
+        key={stage}
+        bottomOffset={22}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          alignItems: "center",
+          paddingTop: Platform.OS === "web" ? 67 : inset.top + 10,
+          paddingBottom: Math.max(inset.bottom, 34),
+        }}
+      >
+        <View style={{ width, gap: 16 }}>
+          <View style={s.row}>
+            <View style={s.inline}>
+              {stage ? (
+                button(
+                  "뒤로",
+                  () => {
+                    if (stage === 2) {
+                      setResult({ zip: "", model: "" });
+                      setNote("");
+                    } else clear();
+                  },
+                  icon("arrow-left", 24),
+                  s.round,
+                )
+              ) : (
+                <MaterialCommunityIcons
+                  name="creation"
+                  color={c.lavender}
+                  size={29}
+                />
+              )}
+              <Text style={s.brand}>
+                {["Iru Studio", "파츠 보정", "모델 미리보기"][stage]}
+              </Text>
+            </View>
+            {button(
+              "사용 안내",
+              () => setHelp(true),
+              icon("help-circle", 22, c.soft),
+              s.round,
+            )}
+          </View>
+          <View style={[s.stage, { height }]}>
+            <LinearGradient
+              colors={[c.base, c.glow, c.base]}
+              start={{ x: 0.1, y: 0 }}
+              end={{ x: 0.85, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            {Array.from({ length: 52 }, (_, i) => (
+              <View
+                key={i}
+                style={{
+                  position: "absolute",
+                  left: `${(i * 37) % 99}%`,
+                  top: `${(i * i * 17 + 7) % 100}%`,
+                  width: i % 4 ? 2 : 4,
+                  aspectRatio: 1,
+                  backgroundColor: c.ink,
+                  borderRadius: 5,
+                  opacity: 0.15 + (i % 5) * 0.09,
+                }}
+              />
+            ))}
+            {!stage && (
+              <>
+                <View
+                  style={[
+                    s.orbit,
+                    { width: width * 0.84, height: width * 0.84 },
+                  ]}
+                />
+                <View
+                  style={[
+                    s.orbit,
+                    { width: width * 0.96, height: width * 0.96 },
+                  ]}
+                />
+                {[0, 1, 2].map((i) => (
+                  <MaterialCommunityIcons
+                    key={i}
+                    name="star-four-points"
+                    size={[20, 12, 24][i]}
+                    color={c.lavender}
+                    style={{
+                      position: "absolute",
+                      top: ["35%", "42%", "23%"][i] as `${number}%`,
+                      left: ["13%", "10%", "81%"][i] as `${number}%`,
+                    }}
+                  />
+                ))}
+              </>
+            )}
+            {stage === 2 ? (
+              <View style={StyleSheet.absoluteFill}>
+                <Puppet model={result.model} />
+              </View>
+            ) : (
+              <Pressable
+                testID="art"
+                disabled={busy}
+                style={{ width: w, height: h }}
+                onPress={(e) => {
+                  if (!stage) {
+                    void choose();
+                    return;
+                  }
+                  const p = [...points];
+                  p[active * 2] = Math.min(
+                    0.99,
+                    Math.max(0.01, e.nativeEvent.locationX / w),
+                  );
+                  p[active * 2 + 1] = Math.min(
+                    0.99,
+                    Math.max(0.01, e.nativeEvent.locationY / h),
+                  );
+                  setPoints(p);
+                }}
+              >
+                <Image
+                  source={art.uri ? { uri: art.uri } : sample}
+                  resizeMode="contain"
+                  style={{ width: w, height: h }}
+                  pointerEvents="none"
+                />
+                {stage === 1 &&
+                  labels.map((title, i) => {
+                    const r = points[8 + Math.max(0, i - 1)] * w,
+                      t = r * [0.85, 0.85, 0.8, 1.23][i],
+                      x = points[i * 2] * w,
+                      y = points[i * 2 + 1] * h;
+                    return (
+                      <View
+                        key={title}
+                        pointerEvents="none"
+                        style={{ position: "absolute", left: x, top: y }}
+                      >
+                        <View
+                          style={{
+                            position: "absolute",
+                            width: 2 * r,
+                            height: 2 * t,
+                            left: -r,
+                            top: i === 3 ? -t - 1.2 * r : -t,
+                            borderRadius: 999,
+                            borderColor: i === active ? c.accent2 : c.lavender,
+                            borderWidth: i === active ? 2 : 1,
+                          }}
+                        />
+                        <View
+                          style={{
+                            width: 7,
+                            height: 7,
+                            margin: -3.5,
+                            backgroundColor:
+                              i === active ? c.accent2 : c.lavender,
+                            borderRadius: 9,
+                          }}
+                        />
+                      </View>
+                    );
+                  })}
+              </Pressable>
+            )}
+            {!stage && (
+              <>
+                <View
+                  style={[s.badge, { position: "absolute", top: 14, left: 14 }]}
+                >
+                  <View style={s.dot} />
+                  <Text style={s.small}>
+                    {art.uri ? "원본" : "샘플 이미지"}
+                  </Text>
+                </View>
+                <View style={{ position: "absolute", bottom: 14, right: 14 }}>
+                  {button(
+                    "이미지 변경",
+                    choose,
+                    <>
+                      {icon("image", 16)}
+                      <Text style={s.small}>이미지 변경</Text>
+                    </>,
+                    s.badge,
+                  )}
+                </View>
+              </>
+            )}
+          </View>
+          {!stage ? (
+            <>
+              <View style={s.row}>
+                <Text style={s.meta}>
+                  {art.width} × {art.height} px
+                </Text>
+                {art.uri ? (
+                  button(
+                    "샘플 복원",
+                    () => {
+                      setArt({ uri: "", width: 580, height: 661 });
+                      setName("Iru");
+                      setDescription("");
+                      clear();
+                    },
+                    <Text style={s.tint}>샘플로 복원</Text>,
+                    {},
+                  )
+                ) : (
+                  <Text style={s.meta}>PNG · JPG / 최대 8MB</Text>
+                )}
+              </View>
+              <View style={{ gap: 9 }}>
+                <Text style={s.label}>캐릭터 이름</Text>
+                <TextInput
+                  testID="name"
+                  maxLength={80}
+                  editable={!busy}
+                  style={s.input}
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="이름을 입력하세요"
+                  placeholderTextColor={c.soft}
+                />
+              </View>
+              <View style={{ gap: 9 }}>
+                <Text style={s.label}>
+                  캐릭터 설명 <Text style={s.meta}>선택</Text>
+                </Text>
+                <TextInput
+                  multiline
+                  testID="description"
+                  maxLength={4000}
+                  editable={!busy}
+                  style={[s.input, { height: 78, textAlignVertical: "top" }]}
+                  value={description}
+                  onChangeText={setDescription}
+                  placeholder="성격이나 말투를 적어주세요"
+                  placeholderTextColor={c.soft}
+                />
+              </View>
+            </>
+          ) : stage === 1 ? (
+            <>
+              <View style={s.row}>
+                {labels.map((l, i) =>
+                  button(
+                    l,
+                    () => setActive(i),
+                    <Text
+                      style={[s.small, active === i && { color: c.accent2 }]}
+                    >
+                      {l}
+                    </Text>,
+                    [s.chip, active === i && { borderColor: c.accent2 }],
+                  ),
+                )}
+              </View>
+              <Text style={s.meta}>
+                그림을 눌러 {labels[active]} 위치를 옮기세요. 눈 크기는 양쪽에
+                적용됩니다.
+              </Text>
+              <View style={s.row}>
+                <Text style={s.label}>
+                  {active === 3 ? "얼굴" : labels[active]} 영역 크기
+                </Text>
+                <View style={s.inline}>
+                  {button("작게", () => resize(-0.005), icon("minus"), s.round)}
+                  <Text style={s.small}>
+                    {Math.round(
+                      points[8 + Math.max(0, active - 1)] * art.width * 2,
+                    )}{" "}
+                    px
+                  </Text>
+                  {button("크게", () => resize(0.005), icon("plus"), s.round)}
+                </View>
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={s.brand}>{name}</Text>
+              <Text style={s.meta}>
+                MOC3 · 동작 5개 · 표정 6개 · 물리 설정 포함{`\n`}입 모양과 머리
+                경계를 확인하세요. AIRI 재생은 검증 중입니다.
+              </Text>
+            </>
+          )}
+          {!!note && <Text style={[s.meta, { color: c.alert }]}>{note}</Text>}
+          {button(
+            "다음 단계",
+            run,
+            busy ? (
+              <>
+                <ActivityIndicator color={c.night} />
+                <Text style={s.action}>
+                  {
+                    ["부위 분석 중…", "모델 생성 및 검사 중…", "저장 중…"][
+                      stage
+                    ]
+                  }
+                </Text>
+              </>
+            ) : (
+              <>
+                {stage === 2 ? (
+                  icon("download", 20, c.night)
+                ) : (
+                  <MaterialCommunityIcons
+                    name="creation"
+                    size={21}
+                    color={c.night}
+                  />
+                )}
+                <Text style={s.action}>
+                  {
+                    [
+                      "파츠 자동 분석",
+                      "Live2D 모델 생성",
+                      "AIRI ZIP 저장 및 공유",
+                    ][stage]
+                  }
+                </Text>
+                {stage !== 2 && icon("arrow-right", 19, c.night)}
+              </>
+            ),
+            s.main,
+          )}
+          {stage === 2 ? (
+            button("처음으로", clear, <Text style={s.tint}>처음으로</Text>, {
+              alignSelf: "center",
+              padding: 10,
+            })
+          ) : (
+            <Text style={[s.meta, { textAlign: "center" }]}>
+              {stage
+                ? "생성에 수십 초가 걸릴 수 있습니다."
+                : "분석 시 이미지를 서버로 전송합니다."}
+            </Text>
+          )}
+        </View>
+      </KeyboardAwareScrollViewCompat>
+      <Modal
+        visible={help}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setHelp(false)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: c.dim,
+            justifyContent: "center",
+            padding: 22,
+          }}
+        >
+          <ScrollView
+            style={{
+              maxHeight: "80%",
+              flexGrow: 0,
+              borderRadius: 24,
+              backgroundColor: c.surface,
+            }}
+            contentContainerStyle={{ padding: 22, gap: 18 }}
+          >
+            <Text style={s.brand}>사용 안내</Text>
+            {tips.map((v, i) => (
+              <Text key={i} style={[s.meta, { fontSize: 15, lineHeight: 24 }]}>
+                {i + 1}. {v}
+              </Text>
+            ))}
+            {button(
+              "닫기",
+              () => setHelp(false),
+              <Text style={s.action}>확인</Text>,
+              s.main,
+            )}
+          </ScrollView>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+const s = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  inline: { flexDirection: "row", alignItems: "center", gap: 9 },
+  round: {
+    alignItems: "center",
+    justifyContent: "center",
+    height: 38,
+    width: 38,
+    borderRadius: 20,
+    backgroundColor: c.surface,
+  },
+  brand: { color: c.ink, fontSize: 24, fontWeight: "700", letterSpacing: -0.9 },
+  stage: {
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: c.glow,
+  },
+  orbit: {
+    position: "absolute",
+    borderRadius: 500,
+    borderColor: c.lavender,
+    opacity: 0.2,
+    borderWidth: 1,
+    top: "10%",
+  },
+  dot: { width: 6, height: 6, borderRadius: 4, backgroundColor: c.accent2 },
+  badge: {
+    flexDirection: "row",
+    gap: 7,
+    alignItems: "center",
+    backgroundColor: c.dim,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 21,
+  },
+  small: { color: c.ink, fontWeight: "600", fontSize: 13 },
+  meta: { fontSize: 13, color: c.soft, lineHeight: 20 },
+  tint: { color: c.lavender, fontWeight: "600" },
+  label: { fontSize: 15, color: c.ink, fontWeight: "600" },
+  input: {
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    color: c.ink,
+    fontSize: 16,
+  },
+  chip: {
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderColor: c.line,
+    backgroundColor: c.surface,
+    borderRadius: 14,
+  },
+  main: {
+    marginTop: 4,
+    backgroundColor: c.lavender,
+    borderRadius: 17,
+    flexDirection: "row",
+    gap: 10,
+    justifyContent: "center",
+    alignItems: "center",
+    height: 56,
+  },
+  action: { fontWeight: "700", fontSize: 17, color: c.night },
+});

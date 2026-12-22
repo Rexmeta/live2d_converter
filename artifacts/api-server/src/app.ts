@@ -1,3 +1,4 @@
+import puppet from "./routes/puppet";
 import express, { type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
@@ -26,6 +27,7 @@ app.use(
   }),
 );
 app.use(cors());
+app.use("/api",puppet);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
