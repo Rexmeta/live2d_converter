@@ -14,3 +14,31 @@ mtime_ms = 1797915796941
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/db240485-c94f-4e63-904e-54d4dfccea93/88b5ba04-3f17-411b-ae9e-9cd4e9888a2b"
 storage_version_token = "1797915810290390"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "hpcZR8vV5TvcYVlA0nyxC"
+uri = "file://generated-artifacts/Iru-verified.zip"
+type = "unspecified"
+title = "Iru — 보정 및 재생 검증을 마친 ZIP"
+description = "머리·어깨 경계와 입 모양 보정본입니다. 이전 ZIP 대신 사용하세요."
+logical_id = "6703f81a-e9a8-4fd0-b2d5-c89f536cedd7"
+content_hash = "sha256:51418eb0eace4d41444107f93fac29dd8172e443560eb924fdf7bd287972ed63"
+size = 1123250
+mtime_ms = 1797929793279
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/6703f81a-e9a8-4fd0-b2d5-c89f536cedd7/ffb9d4bd-12ab-4e12-b706-55e5d6e4f17e"
+storage_version_token = "1797929833153385"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "TxW_q6lx7fjOdg387ANf7"
+uri = "file://generated-artifacts/airi-test.jpg"
+type = "image"
+title = "공식 Cubism Core 재생 확인 화면"
+description = "위는 Iru, 아래는 비교용 캐릭터입니다. 왼쪽부터 기본 자세, 눈 감기, 입 벌리기와 고개 기울이기입니다."
+logical_id = "1db3678e-463a-4acb-bc2a-f981e14fd688"
+content_hash = "sha256:dd21f60c098e71810bbdd17eb7ea8b00f854e538a756b2cdc4322fe265f0af95"
+size = 88884
+mtime_ms = 1797929781427
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/1db3678e-463a-4acb-bc2a-f981e14fd688/623a60ef-b86c-4aef-a249-ceb8642e0a68"
+storage_version_token = "1797929834488371"
+content_type = "image/jpeg"

@@ -43,15 +43,30 @@ def layers(im,points):
         if not ring.any(): raise ValueError('얼굴이 가려지지 않은 이미지를 사용하세요.')
         color=np.percentile(a[ring,:3],70,axis=0)
         base[mask,:3]=color
-        if name=='Mouth': parts.append((name,a,mask));continue
+        if name=='Mouth':
+            # Keep a narrow line visible when the mouth mesh folds shut.
+            lip=ellipse(u,v,s*.54,max(1.1,s*.085))
+            base[lip,:3]=np.percentile(a[mask,:3],10,axis=0)*[.83,.69,.68]
+            parts.append((name,a,mask))
+            continue
         dark=a[:,:,:3].mean(axis=2)<min(183,color.mean()*.84)
         lid=mask&dark&(y<v-t*.42)
         iris=mask&dark&~lid&ellipse(u,v,s*.69,t*.94)
         white=a.copy();white[iris,:3]=[249,247,245];white[lid,:3]=color
         parts.extend([(name+' Eye White',white,mask),(name+' Iris',a,iris),(name+' Eyelash',a,lid)])
     face=ellipse(cx,cy-radius*1.20,radius,radius*1.23)
-    hair=((y<cy)&~face)|((abs(x-cx)>radius)&(y<cy+radius*.9))
-    add('Back Hair',base,hair); add('Clothes',base,~face&~hair); add('Face',base,face)
+    # The neck and hanging hair need an overlap across the rotation seam.
+    # Feather the head above the fixed shoulders instead of cutting both at the jaw.
+    flank=np.clip((np.abs(x-cx)/radius-.50)*2,0,1)
+    seam=cy+radius*(.08+.40*flank)
+    torso=base.copy()
+    torso[:,:,3]=(base[:,:,3]*np.clip((y-seam)/radius*6+3,0,1)).astype(np.uint8)
+    fringe=base.copy()
+    fringe[:,:,3]=(base[:,:,3]*np.clip((seam-y)/radius*4+1,0,1)).astype(np.uint8)
+    inner=ellipse(cx,cy-radius*1.2,radius*.87,radius*1.02)
+    add('Clothes',torso,torso[:,:,3]>0)
+    add('Back Hair',fringe,~inner)
+    add('Face',base,face)
     for item in parts: add(*item)
     psd.save('avatar.psd')
 

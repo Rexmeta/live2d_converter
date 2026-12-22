@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { setBaseUrl } from "@workspace/api-client-react";
 import React, { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -18,7 +19,10 @@ import * as SplashScreen from "expo-splash-screen";
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
-setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
+// Web previews expose /api on the same host. Native fetch requires an absolute URL.
+setBaseUrl(
+  Platform.OS === "web" ? null : `https://${process.env.EXPO_PUBLIC_DOMAIN}`,
+);
 const queryClient = new QueryClient();
 
 function RootLayoutNav() {

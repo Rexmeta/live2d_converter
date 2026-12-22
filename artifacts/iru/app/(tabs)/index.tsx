@@ -29,12 +29,17 @@ const tips = [
   "정면을 바라보는 캐릭터 한 명을 선택하세요. 배경이 투명하고 눈과 입이 뚜렷한 PNG가 가장 좋습니다. JPG도 지원합니다.",
   "서버가 색상과 위치로 부위를 추정합니다. 각 부위를 선택하고 그림을 눌러 중심을 옮기세요. 크기를 조정해 눈과 입이 테두리 안에 들어오도록 맞추세요.",
   "머리카락과 몸은 얼굴 경계를 기준으로 나뉩니다. 가려진 부분이나 복잡한 머리 모양은 부정확할 수 있습니다.",
-  "새 모델은 PSD2Live로 만들고 Mochi2D로 재생합니다. 실제 AIRI 호환성은 검증 중입니다. 원본은 변환에만 사용하고 임시 작업 파일은 처리 후 삭제합니다.",
+  "새 모델은 PSD2Live로 만들고 Mochi2D로 재생합니다. 샘플 두 개로 AIRI 가져오기와 모델 재생 코드를 확인했습니다. 원본은 변환에만 사용하고 임시 작업 파일은 처리 후 삭제합니다.",
 ];
 export default function Studio() {
   const inset = useSafeAreaInsets(),
     screen = useWindowDimensions();
-  const [art, setArt] = useState({ uri: "", width: 580, height: 661 });
+  const [art, setArt] = useState<{
+    uri: string;
+    width: number;
+    height: number;
+    file?: Blob;
+  }>({ uri: "", width: 580, height: 661 });
   const [name, setName] = useState("Iru"),
     [description, setDescription] = useState("");
   const [help, setHelp] = useState(false),
@@ -91,7 +96,7 @@ export default function Studio() {
         return;
       }
       clear();
-      setArt({ uri: a.uri, width: a.width, height: a.height });
+      setArt({ uri: a.uri, width: a.width, height: a.height, file: a.file });
       setName("");
       setDescription("");
     } catch {
@@ -105,12 +110,23 @@ export default function Studio() {
     }
     setNote("");
     setBusy(true);
+    let reading = stage !== 2;
     try {
       if (stage === 2) {
         await saveCard(result.zip, name);
         return;
       }
-      const image = await readArt(art.uri);
+      const image = await readArt(art.uri, art.file);
+      if (
+        !image ||
+        (!image.startsWith("iVBORw0KGgo") && !image.startsWith("/9j/"))
+      ) {
+        setNote(
+          "지원하지 않는 이미지 형식입니다. PNG 또는 JPG로 변환한 뒤 선택하세요.",
+        );
+        return;
+      }
+      reading = false;
       if (image.length > 11500000) {
         setNote("8MB 이하 파일을 선택하세요.");
         return;
@@ -118,16 +134,34 @@ export default function Studio() {
       const data = await request.mutateAsync({
         data: { image, name: name.trim(), description, points },
       });
+      if (!Array.isArray(data?.points) || typeof data.message !== "string") {
+        setNote(
+          "분석 서버의 응답을 읽지 못했습니다. 앱을 새로고침한 뒤 다시 시도하세요.",
+        );
+        return;
+      }
       setNote(data.message);
       if (data.zip) setResult(data);
       else if (data.points.length) setPoints(data.points);
       if (Platform.OS !== "web") void Haptics.selectionAsync();
-    } catch {
-      setNote(
-        stage === 2
-          ? "파일을 공유할 수 없습니다. 저장 공간을 확인하세요."
-          : "연결을 확인하고 PNG 또는 JPG로 다시 시도하세요.",
-      );
+    } catch (error) {
+      const status = (error as { status?: number })?.status;
+      if (stage === 2)
+        setNote("파일을 공유할 수 없습니다. 저장 공간을 확인하세요.");
+      else if (reading)
+        setNote(
+          "이미지를 읽지 못했습니다. 기기에 저장된 파일을 다시 선택하세요.",
+        );
+      else if (status === 413)
+        setNote(
+          "전송 용량을 초과했습니다. 이미지 크기를 줄여 다시 시도하세요.",
+        );
+      else if (status)
+        setNote(`분석 서버 오류 (${status}). 잠시 후 다시 시도하세요.`);
+      else
+        setNote(
+          "분석 서버에 연결할 수 없습니다. 선택한 이미지는 유지됩니다. 잠시 후 다시 시도하세요.",
+        );
     } finally {
       setBusy(false);
     }
@@ -427,8 +461,8 @@ export default function Studio() {
             <>
               <Text style={s.brand}>{name}</Text>
               <Text style={s.meta}>
-                MOC3 · 동작 · 표정 · 물리 설정 포함{`\n`}입 모양과 머리
-                경계를 확인하세요. AIRI 재생은 검증 중입니다.
+                MOC3 · 동작 · 표정 · 물리 설정 포함{`\n`}입 모양과 머리 경계를
+                확인하세요. 이미지에 따라 표현이 달라질 수 있습니다.
               </Text>
             </>
           )}
