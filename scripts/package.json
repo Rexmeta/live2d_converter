@@ -9,6 +9,10 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "tsx": "catalog:"
+    "esbuild": "0.28.2",
+    "jszip": "3.10.1",
+    "nanoid": "^6.0.2",
+    "tsx": "catalog:",
+    "valibot": "^1.6.0"
   }
 }

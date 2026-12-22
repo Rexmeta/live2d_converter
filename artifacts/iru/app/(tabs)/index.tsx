@@ -427,7 +427,7 @@ export default function Studio() {
             <>
               <Text style={s.brand}>{name}</Text>
               <Text style={s.meta}>
-                MOC3 · 동작 5개 · 표정 6개 · 물리 설정 포함{`\n`}입 모양과 머리
+                MOC3 · 동작 · 표정 · 물리 설정 포함{`\n`}입 모양과 머리
                 경계를 확인하세요. AIRI 재생은 검증 중입니다.
               </Text>
             </>
