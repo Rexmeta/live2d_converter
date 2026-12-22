@@ -42,6 +42,13 @@ try {
     m.setEffect("eyeBlink", false);
     m.setEffect("breath", false);
     m.setEffect("physics", false);
+    for (const expression of settings.Expressions) {
+      await m.setExpression(expression.Name);
+      m.update(0.2);
+      m.clearExpression();
+      m.update(1);
+    }
+    console.log(file, settings.Expressions.length, "expressions loaded");
     for (const name of Object.keys(settings.Motions)) {
       assert(await m.startMotion(name, 0, { priority: 3 }));
       let moved = false;

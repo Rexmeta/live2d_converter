@@ -5,10 +5,11 @@ import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
 const router = Router();
-const base = resolve("../../.cache/puppet");
+const root = resolve(import.meta.dirname, "..");
+const base = resolve(root, "../../.cache/puppet");
 let running = false;
 router.get("/puppet/view.js", async (_, res) => {
-  const license = await readFile("engine/Mochi2D-LICENSE", "utf8");
+  const license = await readFile(join(root, "engine/Mochi2D-LICENSE"), "utf8");
   res
     .type("application/javascript")
     .send(
@@ -17,14 +18,15 @@ router.get("/puppet/view.js", async (_, res) => {
 });
 router.post("/puppet", json({ limit: "12mb" }), async (req, res) => {
   const parsed = MakePuppetBody.safeParse(req.body);
-  const fail = (message: string) =>
-    res.json({ model: "", zip: "", points: [], message });
+  const fail = (message: string, status = 422) =>
+    res.status(status).json({ model: "", zip: "", points: [], message });
   if (!parsed.success) {
     fail("입력값을 확인하세요.");
     return;
   }
   const { points, name, description, image } = parsed.data;
   if (
+    !name.trim() ||
     name.length > 80 ||
     description.length > 4000 ||
     image.length > 11500000 ||
@@ -35,7 +37,7 @@ router.post("/puppet", json({ limit: "12mb" }), async (req, res) => {
     return;
   }
   if (running) {
-    fail("다른 변환이 진행 중입니다. 잠시 후 다시 시도하세요.");
+    fail("다른 변환이 진행 중입니다. 잠시 후 다시 시도하세요.", 429);
     return;
   }
   running = true;
@@ -45,7 +47,7 @@ router.post("/puppet", json({ limit: "12mb" }), async (req, res) => {
     const result = await new Promise<string>((ok, no) => {
       const child = execFile(
         "python3",
-        [resolve("engine/generate.py")],
+        [resolve(root, "engine/generate.py")],
         {
           cwd: dir,
           timeout: 90000,
@@ -71,11 +73,20 @@ router.post("/puppet", json({ limit: "12mb" }), async (req, res) => {
       child.stdin?.on("error", no);
       child.stdin?.end(JSON.stringify(parsed.data));
     });
-    res.set("Cache-Control", "no-store").json(JSON.parse(result));
-  } catch {
-    fail(
-      "모델을 만들지 못했습니다. 눈과 입이 선명한 정면 사진으로 다시 시도하세요.",
-    );
+    const output = JSON.parse(result);
+    res.set("Cache-Control", "no-store");
+    if (output.error) fail(output.message, output.error);
+    else res.json(output);
+  } catch (err) {
+    if ((err as { killed?: boolean }).killed)
+      fail("처리 시간이 초과되었습니다. 작은 이미지로 다시 시도하세요.", 504);
+    else
+      fail(
+        points.length
+          ? "모델 생성 엔진이 중단되었습니다. 잠시 후 다시 시도하세요."
+          : "얼굴 분석 엔진을 실행할 수 없습니다. 잠시 후 다시 시도하세요.",
+        500,
+      );
   } finally {
     running = false;
     if (dir) await rm(dir, { recursive: true, force: true });

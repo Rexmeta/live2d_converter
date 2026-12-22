@@ -27,9 +27,9 @@ const c = colors.light;
 const labels = ["왼쪽 눈", "오른쪽 눈", "입", "턱 중심"];
 const tips = [
   "정면을 바라보는 캐릭터 한 명을 선택하세요. 배경이 투명하고 눈과 입이 뚜렷한 PNG가 가장 좋습니다. JPG도 지원합니다.",
-  "서버가 색상과 위치로 부위를 추정합니다. 각 부위를 선택하고 그림을 눌러 중심을 옮기세요. 크기를 조정해 눈과 입이 테두리 안에 들어오도록 맞추세요.",
-  "머리카락과 몸은 얼굴 경계를 기준으로 나뉩니다. 가려진 부분이나 복잡한 머리 모양은 부정확할 수 있습니다.",
-  "새 모델은 PSD2Live로 만들고 Mochi2D로 재생합니다. 샘플 두 개로 AIRI 가져오기와 모델 재생 코드를 확인했습니다. 원본은 변환에만 사용하고 임시 작업 파일은 처리 후 삭제합니다.",
+  "서버가 투명 여백을 자르고 AI로 얼굴을 찾은 뒤 눈과 입을 추정합니다. 각 부위를 선택하고 그림을 눌러 중심을 옮기세요. 크기를 조정해 눈과 입이 테두리 안에 들어오도록 맞추세요.",
+  "머리카락과 몸은 얼굴 경계와 색상을 기준으로 나뉩니다. 가려진 부분이나 복잡한 머리 모양은 부정확할 수 있습니다.",
+  "새 모델은 PSD2Live로 만들고 Mochi2D로 재생합니다. 원본은 변환에만 사용하고 임시 작업 파일은 처리 후 삭제합니다.",
 ];
 export default function Studio() {
   const inset = useSafeAreaInsets(),
@@ -48,15 +48,30 @@ export default function Studio() {
     [active, setActive] = useState(0),
     [busy, setBusy] = useState(false),
     [result, setResult] = useState({ zip: "", model: "" });
+  const [crop, setCrop] = useState<{
+    uri: string;
+    width: number;
+    height: number;
+  }>();
+  const [saved, setSaved] = useState(false);
+  const [automatic, setAutomatic] = useState(true);
+  React.useEffect(
+    () => () => {
+      if (Platform.OS === "web" && art.uri.startsWith("blob:"))
+        URL.revokeObjectURL(art.uri);
+    },
+    [art.uri],
+  );
   const request = useMakePuppet();
   const stage = result.zip ? 2 : points.length ? 1 : 0;
   const width = Math.min(screen.width, 490) - 40;
   const height = stage
     ? Math.min(425, screen.height * 0.47)
     : Math.min(390, Math.max(260, screen.height * 0.395));
-  const scale = Math.min(width / art.width, height / art.height);
-  const w = art.width * scale,
-    h = art.height * scale;
+  const display = stage && crop ? crop : art;
+  const scale = Math.min(width / display.width, height / display.height);
+  const w = display.width * scale,
+    h = display.height * scale;
   function button(
     id: string,
     onPress: () => void,
@@ -79,6 +94,8 @@ export default function Studio() {
   }
   const clear = () => {
     setNote("");
+    setCrop(undefined);
+    setSaved(false);
     setPoints([]);
     setActive(0);
     setResult({ zip: "", model: "" });
@@ -97,13 +114,13 @@ export default function Studio() {
       }
       clear();
       setArt({ uri: a.uri, width: a.width, height: a.height, file: a.file });
-      setName("");
-      setDescription("");
+      if (!name.trim() || (!art.uri && name === "Iru"))
+        setName(a.fileName?.replace(/\.[^.]+$/, "").slice(0, 80) || "캐릭터");
     } catch {
       setNote("갤러리에서 PNG 또는 JPG를 다시 선택하세요.");
     }
   }
-  async function run() {
+  async function run(modelOnly = false) {
     if (!name.trim()) {
       setNote("캐릭터 이름을 입력하세요.");
       return;
@@ -113,7 +130,11 @@ export default function Studio() {
     let reading = stage !== 2;
     try {
       if (stage === 2) {
-        await saveCard(result.zip, name);
+        await saveCard(
+          modelOnly ? result.model : result.zip,
+          `${name.trim()}-${modelOnly ? "Live2D" : "AIRI"}`,
+        );
+        setSaved(true);
         return;
       }
       const image = await readArt(art.uri, art.file);
@@ -131,9 +152,26 @@ export default function Studio() {
         setNote("8MB 이하 파일을 선택하세요.");
         return;
       }
-      const data = await request.mutateAsync({
-        data: { image, name: name.trim(), description, points },
-      });
+      const submit = (positions: number[]) =>
+        request.mutateAsync({
+          data: { image, name: name.trim(), description, points: positions },
+        });
+      let data = await submit(points);
+      if (
+        !stage &&
+        data?.points?.length === 11 &&
+        data.preview &&
+        data.width &&
+        data.height
+      ) {
+        setCrop({
+          uri: "data:image/png;base64," + data.preview,
+          width: data.width,
+          height: data.height,
+        });
+        setPoints(data.points);
+        if (automatic && !data.review) data = await submit(data.points);
+      }
       if (!Array.isArray(data?.points) || typeof data.message !== "string") {
         setNote(
           "분석 서버의 응답을 읽지 못했습니다. 앱을 새로고침한 뒤 다시 시도하세요.",
@@ -141,11 +179,18 @@ export default function Studio() {
         return;
       }
       setNote(data.message);
-      if (data.zip) setResult(data);
-      else if (data.points.length) setPoints(data.points);
-      if (Platform.OS !== "web") void Haptics.selectionAsync();
+      if (data.zip && data.model) {
+        setResult(data);
+        setSaved(false);
+      } else if (data.points.length) setPoints(data.points);
+      if (Platform.OS !== "web") void Haptics.selectionAsync().catch(() => {});
     } catch (error) {
-      const status = (error as { status?: number })?.status;
+      const { status, data } =
+        (error as { status?: number; data?: { message?: string } }) || {};
+      if (typeof data?.message === "string") {
+        setNote(data.message);
+        return;
+      }
       if (stage === 2)
         setNote("파일을 공유할 수 없습니다. 저장 공간을 확인하세요.");
       else if (reading)
@@ -169,7 +214,7 @@ export default function Studio() {
   function resize(delta: number) {
     const p = [...points],
       k = 8 + Math.max(0, active - 1);
-    p[k] = Math.min(0.48, Math.max(0.01, p[k] + delta));
+    p[k] = Math.min(k === 10 ? 0.95 : 0.48, Math.max(0.01, p[k] + delta));
     setPoints(p);
   }
   const icon = (
@@ -186,7 +231,7 @@ export default function Studio() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           alignItems: "center",
-          paddingTop: Platform.OS === "web" ? 67 : inset.top + 10,
+          paddingTop: Platform.OS === "web" ? 20 : inset.top + 10,
           paddingBottom: Math.max(inset.bottom, 34),
         }}
       >
@@ -213,7 +258,13 @@ export default function Studio() {
                 />
               )}
               <Text style={s.brand}>
-                {["Iru Studio", "파츠 보정", "모델 미리보기"][stage]}
+                {
+                  [
+                    "Iru Studio",
+                    busy ? "모델 생성 중" : "파츠 보정",
+                    "모델 미리보기",
+                  ][stage]
+                }
               </Text>
             </View>
             {button(
@@ -301,7 +352,7 @@ export default function Studio() {
                 }}
               >
                 <Image
-                  source={art.uri ? { uri: art.uri } : sample}
+                  source={display.uri ? { uri: display.uri } : sample}
                   resizeMode="contain"
                   style={{ width: w, height: h }}
                   pointerEvents="none"
@@ -413,7 +464,7 @@ export default function Studio() {
                   testID="description"
                   maxLength={4000}
                   editable={!busy}
-                  style={[s.input, { height: 78, textAlignVertical: "top" }]}
+                  style={[s.input, { height: 60, textAlignVertical: "top" }]}
                   value={description}
                   onChangeText={setDescription}
                   placeholder="성격이나 말투를 적어주세요"
@@ -421,9 +472,13 @@ export default function Studio() {
                 />
               </View>
             </>
+          ) : stage === 1 && busy ? (
+            <Text style={s.meta}>
+              위치를 분석했습니다. 파츠를 분리하고 동작을 검사하고 있습니다.
+            </Text>
           ) : stage === 1 ? (
             <>
-              <View style={s.row}>
+              <View pointerEvents={busy ? "none" : "auto"} style={s.row}>
                 {labels.map((l, i) =>
                   button(
                     l,
@@ -449,7 +504,7 @@ export default function Studio() {
                   {button("작게", () => resize(-0.005), icon("minus"), s.round)}
                   <Text style={s.small}>
                     {Math.round(
-                      points[8 + Math.max(0, active - 1)] * art.width * 2,
+                      points[8 + Math.max(0, active - 1)] * display.width * 2,
                     )}{" "}
                     px
                   </Text>
@@ -461,15 +516,32 @@ export default function Studio() {
             <>
               <Text style={s.brand}>{name}</Text>
               <Text style={s.meta}>
-                MOC3 · 동작 · 표정 · 물리 설정 포함{`\n`}입 모양과 머리 경계를
-                확인하세요. 이미지에 따라 표현이 달라질 수 있습니다.
+                AIRI에서 캐릭터 카드를 가져올 때는 AIRI ZIP을, 모델만 추가할
+                때는 Live2D ZIP을 선택하세요. 압축은 풀지 마세요.
               </Text>
             </>
+          )}
+          {!stage &&
+            button(
+              "자동 생성 전 파츠 보정",
+              () => setAutomatic(!automatic),
+              <View style={s.inline}>
+                {icon(automatic ? "square" : "check-square", 18, c.lavender)}
+                <Text style={s.small}>생성 전에 파츠 위치 직접 보정</Text>
+              </View>,
+              { paddingVertical: 4 },
+            )}
+          {stage === 2 && saved && (
+            <Text style={[s.meta, { color: c.accent2 }]}>
+              {Platform.OS === "web"
+                ? "ZIP 다운로드를 요청했습니다. 브라우저의 다운로드 목록을 확인하세요."
+                : "공유 창에서 파일에 저장을 선택하세요."}
+            </Text>
           )}
           {!!note && <Text style={[s.meta, { color: c.alert }]}>{note}</Text>}
           {button(
             "다음 단계",
-            run,
+            () => run(),
             busy ? (
               <>
                 <ActivityIndicator color={c.night} />
@@ -495,9 +567,11 @@ export default function Studio() {
                 <Text style={s.action}>
                   {
                     [
-                      "파츠 자동 분석",
+                      automatic ? "Live2D 자동 생성" : "파츠 자동 분석",
                       "Live2D 모델 생성",
-                      "AIRI ZIP 저장 및 공유",
+                      Platform.OS === "web"
+                        ? "AIRI ZIP 다운로드"
+                        : "AIRI ZIP 저장 및 공유",
                     ][stage]
                   }
                 </Text>
@@ -507,15 +581,23 @@ export default function Studio() {
             s.main,
           )}
           {stage === 2 ? (
-            button("처음으로", clear, <Text style={s.tint}>처음으로</Text>, {
-              alignSelf: "center",
-              padding: 10,
-            })
+            <View style={s.row}>
+              {button(
+                "모델 ZIP",
+                () => run(true),
+                <Text style={s.tint}>Live2D ZIP만 저장</Text>,
+                { padding: 10 },
+              )}
+              {button("처음으로", clear, <Text style={s.tint}>처음으로</Text>, {
+                alignSelf: "center",
+                padding: 10,
+              })}
+            </View>
           ) : (
             <Text style={[s.meta, { textAlign: "center" }]}>
               {stage
                 ? "생성에 수십 초가 걸릴 수 있습니다."
-                : "분석 시 이미지를 서버로 전송합니다."}
+                : "PNG · JPG 최대 8MB · 분석 시 서버로 전송합니다."}
             </Text>
           )}
         </View>

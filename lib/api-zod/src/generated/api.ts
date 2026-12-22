@@ -28,7 +28,11 @@ export const MakePuppetResponse = zod.object({
   "points": zod.array(zod.number()),
   "message": zod.string(),
   "zip": zod.string(),
-  "model": zod.string()
+  "model": zod.string(),
+  "preview": zod.string().optional(),
+  "width": zod.int().optional(),
+  "height": zod.int().optional(),
+  "review": zod.boolean().optional()
 })
 
 

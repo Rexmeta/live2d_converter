@@ -8,22 +8,7 @@ from psd_tools import PSDImage
 ROOT=Path(__file__).resolve().parents[3]/'.cache/puppet'
 Image.MAX_IMAGE_PIXELS=16000000
 
-def detect(img):
-    # A bright central face framed by darker eyes in an upright portrait.
-    a=np.array(img.resize((200,200)),dtype=float)
-    r,g,b,alpha=a.transpose(2,0,1)
-    y,x=np.indices(r.shape)
-    skin=(r>210)&(g>175)&(b>135)&(r>b+7)&(alpha>170)&(x>47)&(x<153)&(y>28)&(y<117)
-    cx,cy=(np.median(x[skin]),np.median(y[skin])) if skin.sum()>300 else (100,82)
-    points=[]
-    for side in [-1,1]:
-        mask=(abs(y-cy+4)<19)&((x-cx)*side>7)&((x-cx)*side<31)&(alpha>180)&(r<112)&(b>r-15)
-        if mask.sum()>12: points.extend([np.median(x[mask]),np.median(y[mask])])
-        else: points.extend([cx+side*17,cy-5])
-    gap=points[2]-points[0]; mid=(points[0]+points[2])/2; height=(points[1]+points[3])/2
-    lips=(abs(x-mid)<10)&(abs(y-height-gap*.58)<10)&(r-g>29)&(r>180)&(alpha>150)
-    mx,my=(np.median(x[lips]),np.median(y[lips])) if lips.sum()>6 else (mid,height+gap*.58)
-    return [min(.99,max(.01,float(t)/200)) for t in [*points,mx,my,mid,my+gap*.32,gap*.29,gap*.15,gap*1.04]]
+from portrait import normalize, detect, cv
 
 def layers(im,points):
     w,h=im.size
@@ -38,11 +23,13 @@ def layers(im,points):
     base=a.copy(); parts=[]
     for name,u,v,s,t in [('Left',lx,ly,eye,.85*eye),('Right',rx,ry,eye,.85*eye),('Mouth',mx,my,mouth,mouth*.8)]:
         mask=ellipse(u,v,s,t)
-        if np.mean(a[mask,3]>50)<.55: raise ValueError('눈이나 입이 투명한 부분과 겹칩니다. 위치와 크기를 조정하세요.')
+        if not mask.any() or np.mean(a[mask,3]>50)<.55: raise ValueError('눈이나 입이 투명한 부분과 겹칩니다. 위치와 크기를 조정하세요.')
         ring=ellipse(u,v,s*1.22,t*1.22)&~mask&(a[:,:,3]>150)
         if not ring.any(): raise ValueError('얼굴이 가려지지 않은 이미지를 사용하세요.')
         color=np.percentile(a[ring,:3],70,axis=0)
-        base[mask,:3]=color
+        # Reconstruct hidden skin from its boundary rather than leaving a flat patch.
+        restored=cv.inpaint(a[:,:,:3].copy(),mask.astype('uint8'),max(2,int(s*.18)),cv.INPAINT_TELEA)
+        base[mask,:3]=.65*restored[mask]+.35*color
         if name=='Mouth':
             # Keep a narrow line visible when the mouth mesh folds shut.
             lip=ellipse(u,v,s*.54,max(1.1,s*.085))
@@ -64,9 +51,32 @@ def layers(im,points):
     fringe=base.copy()
     fringe[:,:,3]=(base[:,:,3]*np.clip((seam-y)/radius*4+1,0,1)).astype(np.uint8)
     inner=ellipse(cx,cy-radius*1.2,radius*.87,radius*1.02)
+    # Estimate side locks from colours sampled outside the face, not a fixed crop.
+    lab=cv.cvtColor(base[:,:,:3],cv.COLOR_RGB2Lab).astype(np.float32)
+    opaque=base[:,:,3]>120
+    side=np.abs(x-cx)>radius*.94
+    locks=np.zeros_like(opaque)
+    for direction in (-1,1):
+        sample=opaque&side&((x-cx)*direction>0)&(y>ly-radius*.4)&(y<cy)
+        if sample.sum()<40: continue
+        pigment=np.median(lab[sample],axis=0)
+        near=np.linalg.norm(lab-pigment,axis=2)<39
+        region=near&opaque&((x-cx)*direction>radius*.90)&(y>cy-radius*.5)
+        _,labels=cv.connectedComponents(region.astype('uint8'))
+        roots=np.unique(labels[sample&region])
+        locks|=np.isin(labels,roots[roots>0])
+    # Blend the seam into the original torso to avoid gaps while turning.
+    torso[locks,3]=(torso[locks,3]*.38).astype(np.uint8)
+    fringe[locks]=base[locks]
     add('Clothes',torso,torso[:,:,3]>0)
-    add('Back Hair',fringe,~inner)
+    hair=~face
+    add('Left Back Hair',fringe,hair&(x<cx))
+    add('Right Back Hair',fringe,hair&(x>=cx))
     add('Face',base,face)
+    brow=ly+(ry-ly)*(x-lx)/max(1,rx-lx)-eye*1.02
+    bangs=face&(y<brow)&opaque&(lab[:,:,0]<191)
+    if bangs.sum()>50:
+        add('Front Hair',a,bangs)
     for item in parts: add(*item)
     psd.save('avatar.psd')
 
@@ -92,11 +102,23 @@ try:
     data=json.load(sys.stdin)
     img=Image.open(io.BytesIO(base64.b64decode(data['image'],validate=True)),formats=['PNG','JPEG'])
     if min(img.size)<200 or img.width*img.height>16000000: raise ValueError('한 변 200px 이상, 1600만 화소 이하 이미지를 선택하세요.')
-    img=ImageOps.exif_transpose(img).convert('RGBA');img.thumbnail((1024,1100))
-    if not img.getbbox(): raise ValueError('그림이 비어 있습니다.')
-    message='배경이 불투명합니다. 투명 PNG를 권장합니다.' if img.getextrema()[3][0]>100 else ''
-    points=data['points'] or detect(img)
-    model,card=compile_card(data) if data['points'] else (b'',b'')
-    print(json.dumps(dict(points=points,message=message,model=base64.b64encode(model).decode(),zip=base64.b64encode(card).decode())))
-except (ValueError,OSError) as e:
-    print(json.dumps(dict(points=[],model='',zip='',message=str(e) if str(e) and '가' in str(e) or '세요' in str(e) else 'PNG 또는 JPG 이미지를 다시 선택하세요.')))
+    img=normalize(img)
+    message='배경이 불투명합니다. 배경도 함께 움직일 수 있습니다.' if img.getextrema()[3][0]>100 else ''
+    result=dict(message=message,model='',zip='')
+    if data['points']:
+        model,card=compile_card(data)
+        result.update(points=data['points'],model=base64.b64encode(model).decode(),zip=base64.b64encode(card).decode())
+    else:
+        points,review=detect(img,ROOT)
+        buf=io.BytesIO();img.save(buf,'PNG')
+        if review: result['message']='얼굴이나 입 위치가 불확실합니다. 눈·입·턱을 직접 맞춘 뒤 생성하세요.'
+        result.update(points=points,review=review,width=img.width,height=img.height,preview=base64.b64encode(buf.getvalue()).decode())
+    print(json.dumps(result))
+except (Image.UnidentifiedImageError,Image.DecompressionBombError):
+    print(json.dumps(dict(error=422,message='파일 형식이나 크기를 확인하세요. PNG 또는 JPG만 지원합니다.')))
+except ValueError as e:
+    print(json.dumps(dict(error=422,message=str(e) if '세요' in str(e) else '이미지나 기준점이 유효하지 않습니다.')))
+except subprocess.TimeoutExpired:
+    print(json.dumps(dict(error=504,message='모델 생성 시간이 초과되었습니다. 더 작은 이미지로 시도하세요.')))
+except subprocess.CalledProcessError as e:
+    print(json.dumps(dict(error=422,message='눈과 입의 움직임 검사에 실패했습니다. 위치와 크기를 조정하세요.' if e.cmd[0]=='node' else '파츠 변환에 실패했습니다. 눈과 입 영역이 겹치지 않는지 확인하세요.')))

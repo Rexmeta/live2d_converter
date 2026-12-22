@@ -11,4 +11,8 @@ export type MakePuppet200 = {
   message: string;
   zip: string;
   model: string;
+  preview?: string;
+  width?: number;
+  height?: number;
+  review?: boolean;
 };

@@ -42,3 +42,31 @@ mtime_ms = 1797929781427
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/1db3678e-463a-4acb-bc2a-f981e14fd688/623a60ef-b86c-4aef-a249-ceb8642e0a68"
 storage_version_token = "1797929834488371"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "DJYTgPjXilLcIWlXMLU8N"
+uri = "file://generated-artifacts/Iru-AIRI.zip"
+type = "unspecified"
+title = "Iru · AIRI 캐릭터 카드"
+description = "첨부하신 원본 PNG로 새로 생성한 모델이 들어 있습니다. AIRI 캐릭터 카드 가져오기에서 ZIP 그대로 선택하세요."
+logical_id = "d4935ab3-268f-497c-87a7-1ad7c375c3a9"
+content_hash = "sha256:d72de0a65e89e504a231b2b6b17e012b0efbcad3299d88db7bbbb7af10d16101"
+size = 992346
+mtime_ms = 1797935308649
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/d4935ab3-268f-497c-87a7-1ad7c375c3a9/2321aeae-b2b6-45dd-90e7-2389cc46a823"
+storage_version_token = "1797935607575031"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "GxyfzOYScmP1na-CAOdR-"
+uri = "file://generated-artifacts/Iru-Live2D.zip"
+type = "unspecified"
+title = "Iru · Live2D 모델 단독 ZIP"
+description = "캐릭터 카드 없이 모델만 등록할 때 사용하는 파일입니다. MOC3, 텍스처, 모션, 표정, 물리 설정을 포함합니다."
+logical_id = "469ee241-7aeb-4da7-9edb-86a9994e8281"
+content_hash = "sha256:11b39ad227616b6206256cf3cbcd770f3ad9fd8c06c919bbf01d938addbae76f"
+size = 1005043
+mtime_ms = 1797935476329
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/469ee241-7aeb-4da7-9edb-86a9994e8281/69377dc9-3222-4001-9569-578a0bd83919"
+storage_version_token = "1797935608871021"
+content_type = "application/octet-stream"

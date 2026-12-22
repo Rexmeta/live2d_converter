@@ -36,7 +36,9 @@ export async function saveCard(zip: string, name: string) {
         type: "application/zip",
       }),
     );
+    document.body.appendChild(link);
     link.click();
+    link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     return;
   }

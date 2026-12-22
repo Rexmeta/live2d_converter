@@ -46,6 +46,10 @@ paths:
                   message: {type: string}
                   zip: {type: string}
                   model: {type: string}
+                  preview: {type: string}
+                  width: {type: integer}
+                  height: {type: integer}
+                  review: {type: boolean}
 components:
   schemas:
     HealthStatus:
