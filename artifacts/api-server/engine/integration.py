@@ -1,5 +1,5 @@
 """Run with PYTHONPATH=.cache/puppet/testlibs after starting both services."""
-import base64,io,json,os,pathlib,subprocess,tempfile,zipfile
+import base64,io,json,os,pathlib,subprocess,tempfile,time,zipfile
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError
 from PIL import Image
@@ -8,7 +8,14 @@ url='https://'+os.environ['REPLIT_EXPO_DEV_DOMAIN']+'/api/puppet'
 def call(image,points=None):
     data=dict(name='Iru',description='',image=base64.b64encode(image).decode(),points=points or [])
     req=Request(url,json.dumps(data).encode(),{'Content-Type':'application/json'})
-    with urlopen(req,timeout=100) as resp: return json.load(resp)
+    with urlopen(req,timeout=100) as resp: result=json.load(resp)
+    for _ in range(150):
+        if not result.get('job'): return result
+        time.sleep(2.5)
+        try:
+            with urlopen(url+'/jobs/'+result['job'],timeout=30) as resp: result=json.load(resp)
+        except HTTPError as e: raise AssertionError(json.load(e)['message'])
+    raise AssertionError('job timed out')
 
 def generate(raw,path):
     result=call(raw)

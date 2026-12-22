@@ -26,8 +26,8 @@ import type {
 
 import type {
   HealthStatus,
-  MakePuppet200,
-  PuppetInput
+  PuppetInput,
+  PuppetResult
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -199,9 +199,9 @@ export const getMakePuppetUrl = () => {
   return `/api/puppet`
 }
 
-export const makePuppet = async (puppetInput: PuppetInput, options?: Parameters<typeof customFetch>[1]): Promise<MakePuppet200> => {
+export const makePuppet = async (puppetInput: PuppetInput, options?: Parameters<typeof customFetch>[1]): Promise<PuppetResult> => {
 
-  return customFetch<MakePuppet200>(getMakePuppetUrl(),
+  return customFetch<PuppetResult>(getMakePuppetUrl(),
   {
     ...options,
     method: 'POST',
@@ -258,4 +258,98 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getMakePuppetMutationOptions(options), queryClient);
     }
+
+export const getGetPuppetJobUrl = (id: string,) => {
+
+
+
+
+  return `/api/puppet/jobs/${id}`
+}
+
+export const getPuppetJob = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<PuppetResult> => {
+
+  return customFetch<PuppetResult>(getGetPuppetJobUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPuppetJobQueryKey = (id: string,) => {
+    return [
+    `/api/puppet/jobs/${id}`
+    ] as const;
+    }
+
+
+export const getGetPuppetJobQueryOptions = <TData = Awaited<ReturnType<typeof getPuppetJob>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPuppetJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPuppetJobQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPuppetJob>>> = ({ signal }) => getPuppetJob(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPuppetJob>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPuppetJobQueryResult = NonNullable<Awaited<ReturnType<typeof getPuppetJob>>>
+export type GetPuppetJobQueryError = ErrorType<unknown>
+
+
+export function useGetPuppetJob<TData = Awaited<ReturnType<typeof getPuppetJob>>, TError = ErrorType<unknown>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPuppetJob>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPuppetJob>>,
+          TError,
+          Awaited<ReturnType<typeof getPuppetJob>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPuppetJob<TData = Awaited<ReturnType<typeof getPuppetJob>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPuppetJob>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPuppetJob>>,
+          TError,
+          Awaited<ReturnType<typeof getPuppetJob>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPuppetJob<TData = Awaited<ReturnType<typeof getPuppetJob>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPuppetJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPuppetJob<TData = Awaited<ReturnType<typeof getPuppetJob>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPuppetJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPuppetJobQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 

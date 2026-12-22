@@ -18,7 +18,7 @@ import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
 import * as Picker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
-import { useMakePuppet } from "@workspace/api-client-react";
+import { getPuppetJob, useMakePuppet } from "@workspace/api-client-react";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { readArt, sample, saveCard } from "@/components/studioFiles";
 import { Puppet } from "@/components/Puppet";
@@ -156,7 +156,26 @@ export default function Studio() {
         request.mutateAsync({
           data: { image, name: name.trim(), description, points: positions },
         });
-      let data = await submit(points);
+      const stages: Record<string, string> = {
+        start: "생성을 시작합니다",
+        prepare: "이미지를 준비하는 중",
+        draw: "캐릭터 파츠를 새로 그리는 중 (30~60초)",
+        base: "머리와 몸을 새로 그리는 중",
+        hair: "머리카락을 새로 그리는 중",
+        parts: "눈·눈썹·입을 새로 그리는 중",
+        rig: "파츠를 조립하고 움직임을 만드는 중",
+      };
+      const settle = async (first: Awaited<ReturnType<typeof submit>>) => {
+        let current = first;
+        for (let i = 0; current?.job && i < 150; i++) {
+          setNote(stages[current.stage ?? ""] ?? "생성 중");
+          await new Promise((done) => setTimeout(done, 2500));
+          current = await getPuppetJob(current.job);
+        }
+        if (current?.job) throw new Error("timeout");
+        return current;
+      };
+      let data = await settle(await submit(points));
       if (
         !stage &&
         data?.points?.length === 11 &&
@@ -170,7 +189,8 @@ export default function Studio() {
           height: data.height,
         });
         setPoints(data.points);
-        if (automatic && !data.review) data = await submit(data.points);
+        if (automatic && !data.review)
+          data = await settle(await submit(data.points));
       }
       if (!Array.isArray(data?.points) || typeof data.message !== "string") {
         setNote(

@@ -9,14 +9,7 @@ export interface HealthStatus {
   status: string;
 }
 
-export interface PuppetInput {
-  image: string;
-  name: string;
-  description: string;
-  points: number[];
-}
-
-export type MakePuppet200 = {
+export interface PuppetResult {
   points: number[];
   message: string;
   zip: string;
@@ -25,5 +18,14 @@ export type MakePuppet200 = {
   width?: number;
   height?: number;
   review?: boolean;
-};
+  job?: string;
+  stage?: string;
+}
+
+export interface PuppetInput {
+  image: string;
+  name: string;
+  description: string;
+  points: number[];
+}
 

@@ -140,3 +140,45 @@ mtime_ms = 1797943943009
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/e8837a8c-e49f-40cb-b2c4-877423087e1c/4449c7aa-ece6-4702-b8d7-0f685f15cc06"
 storage_version_token = "1797943988604124"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "queyDmX9abzIN1q7CQ3_A"
+uri = "file://generated-artifacts/e2e/view-mochi.png"
+type = "image"
+title = "첨부 캐릭터 생성 결과 (앱 서버 출력, 5가지 동작)"
+description = "기본, 눈 감기, 입 벌리기, 고개 기울이기 2종."
+logical_id = "bb135004-811e-41c1-ab34-90bae6360656"
+content_hash = "sha256:3f13194bec8996bea5ce51b2ff1d9e3699fc6d0fa945273cd3491efa7a6cb6d1"
+size = 671325
+mtime_ms = 1797947801387
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/bb135004-811e-41c1-ab34-90bae6360656/dd6c9fc2-067d-4b83-aad6-9ff36a1bec3d"
+storage_version_token = "1797947880771746"
+content_type = "image/png"
+
+[[outputs]]
+id = "Psj-xmEhalTwoq0cq7HOF"
+uri = "file://generated-artifacts/e2e/view-boy.png"
+type = "image"
+title = "다른 캐릭터(파란 머리 소년) 생성 결과"
+description = "같은 파이프라인으로 처음 보는 캐릭터를 처리한 결과."
+logical_id = "70dfd8ba-ca57-4ff3-a3d8-eb1b47d6b413"
+content_hash = "sha256:c12b9abe36f34a8fa647b161a91e85c19276313217fbd769d89f02964d426e9a"
+size = 614539
+mtime_ms = 1797947813195
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/70dfd8ba-ca57-4ff3-a3d8-eb1b47d6b413/4a570a1a-0eee-4679-818f-34a4a79d33e1"
+storage_version_token = "1797947882094131"
+content_type = "image/png"
+
+[[outputs]]
+id = "uHRRNbgvwbNnRnUfq32cI"
+uri = "file://generated-artifacts/e2e/mochi-AIRI.zip"
+type = "unspecified"
+title = "첨부 캐릭터 AIRI ZIP"
+description = "앱 서버가 생성한 AIRI 캐릭터 카드."
+logical_id = "0b9e7ada-f477-4da8-bd4e-4dea8e6953a0"
+content_hash = "sha256:69e0bf159ca5b042e18a8de3994f398a77b2ebe241f66a23a11f1c79388ccf0d"
+size = 2162924
+mtime_ms = 1797947725602
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/0b9e7ada-f477-4da8-bd4e-4dea8e6953a0/b66810e4-9a3f-4a42-9640-b35cc9f18371"
+storage_version_token = "1797947883458426"
+content_type = "application/octet-stream"

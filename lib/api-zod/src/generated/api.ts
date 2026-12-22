@@ -32,7 +32,27 @@ export const MakePuppetResponse = zod.object({
   "preview": zod.string().optional(),
   "width": zod.int().optional(),
   "height": zod.int().optional(),
-  "review": zod.boolean().optional()
+  "review": zod.boolean().optional(),
+  "job": zod.string().optional(),
+  "stage": zod.string().optional()
+})
+
+
+export const GetPuppetJobParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetPuppetJobResponse = zod.object({
+  "points": zod.array(zod.number()),
+  "message": zod.string(),
+  "zip": zod.string(),
+  "model": zod.string(),
+  "preview": zod.string().optional(),
+  "width": zod.int().optional(),
+  "height": zod.int().optional(),
+  "review": zod.boolean().optional(),
+  "job": zod.string().optional(),
+  "stage": zod.string().optional()
 })
 
 

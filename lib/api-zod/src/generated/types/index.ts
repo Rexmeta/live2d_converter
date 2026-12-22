@@ -7,5 +7,5 @@
  */
 
 export * from './healthStatus';
-export * from './makePuppet200';
 export * from './puppetInput';
+export * from './puppetResult';

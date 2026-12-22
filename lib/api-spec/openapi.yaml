@@ -39,17 +39,28 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required: [points, message, zip, model]
-                properties:
-                  points: {type: array, items: {type: number}}
-                  message: {type: string}
-                  zip: {type: string}
-                  model: {type: string}
-                  preview: {type: string}
-                  width: {type: integer}
-                  height: {type: integer}
-                  review: {type: boolean}
+                $ref: '#/components/schemas/PuppetResult'
+        '202':
+          description: generation started; poll the job
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PuppetResult'
+  /puppet/jobs/{id}:
+    get:
+      operationId: getPuppetJob
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: job progress or finished model
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PuppetResult'
 components:
   schemas:
     HealthStatus:
@@ -60,6 +71,20 @@ components:
       required:
         - status
 
+    PuppetResult:
+      type: object
+      required: [points, message, zip, model]
+      properties:
+        points: {type: array, items: {type: number}}
+        message: {type: string}
+        zip: {type: string}
+        model: {type: string}
+        preview: {type: string}
+        width: {type: integer}
+        height: {type: integer}
+        review: {type: boolean}
+        job: {type: string}
+        stage: {type: string}
     PuppetInput:
       type: object
       required: [image, name, description, points]
