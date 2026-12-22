@@ -70,3 +70,73 @@ mtime_ms = 1797935476329
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/469ee241-7aeb-4da7-9edb-86a9994e8281/69377dc9-3222-4001-9569-578a0bd83919"
 storage_version_token = "1797935608871021"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "SnVNrNYXS89taWuHSyrUt"
+uri = "file://generated-artifacts/redraw/poses.jpg"
+type = "image"
+title = "새 Live2D 모델 · 실제 렌더링 비교"
+description = "왼쪽은 기본 자세, 오른쪽은 눈 감기·입 벌리기·고개 기울이기를 동시에 적용한 상태입니다."
+logical_id = "389dee24-b438-4339-9186-f8bdef1322cf"
+content_hash = "sha256:e6659f4ce8cf6ec0019a63eb5a32e1b39200d10e06a2e5885fe04f507dccb257"
+size = 97334
+mtime_ms = 1797943972747
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/389dee24-b438-4339-9186-f8bdef1322cf/f200542e-3c06-4439-8c8e-b1fba8775dfe"
+storage_version_token = "1797943983148210"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "awZtKuYtixxrT9phbKdww"
+uri = "file://generated-artifacts/redraw/Iru.html"
+type = "html"
+title = "이루 · 파츠 검수 화면"
+description = "브라우저에서 눈과 입을 바꾸고 앞머리와 양갈래를 움직이거나 개별 레이어를 숨길 수 있습니다."
+logical_id = "89d009d2-fb70-429a-887e-80e595acdc4a"
+content_hash = "sha256:7b25b180a20c03d672683586b32e38b281b73a6c43c3c47c08c166c40f7de38e"
+size = 1981256
+mtime_ms = 1797943929644
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/89d009d2-fb70-429a-887e-80e595acdc4a/8267a545-950c-4936-b30c-3a2cf7924b06"
+storage_version_token = "1797943984467233"
+content_type = "text/html"
+
+[[outputs]]
+id = "Z-aEqVWTwowYWscdY3qWI"
+uri = "file://generated-artifacts/redraw/Iru-parts.zip"
+type = "unspecified"
+title = "이루 · 편집용 PSD와 투명 PNG"
+description = "같은 위치에 정렬한 17개 레이어, 합성 이미지, 비교 원화와 검수 화면입니다."
+logical_id = "467cf735-24d5-4692-8b09-6960e5a24f4c"
+content_hash = "sha256:6abcc4cd3606371624a379b5b6d9ffe5d927faa32a1156f6eb7bcdb89a1e06b5"
+size = 6777614
+mtime_ms = 1797943930075
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/467cf735-24d5-4692-8b09-6960e5a24f4c/75661874-d026-493b-8013-c4e1ca239c1c"
+storage_version_token = "1797943985905351"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "2vpTVQYvabOgoabCLC8Nq"
+uri = "file://generated-artifacts/redraw/Iru-redrawn-AIRI.zip"
+type = "unspecified"
+title = "이루 · 새 원화로 만든 AIRI 카드"
+description = "캐릭터 카드로 가져오는 ZIP입니다. 새로 만든 Live2D 모델을 포함합니다."
+logical_id = "79cd2030-28ec-492c-85fd-183a6edc1e64"
+content_hash = "sha256:f422224d137c252502f729fba563dea7b639dad6c0f4ec0242496b82b396421e"
+size = 2601858
+mtime_ms = 1797943943013
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/79cd2030-28ec-492c-85fd-183a6edc1e64/6a0ac6f7-70f2-47ab-8bcd-e036a052552b"
+storage_version_token = "1797943987250996"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "gWBLGx0CiZD62Hr_e6cmQ"
+uri = "file://generated-artifacts/redraw/Iru-redrawn-Live2D.zip"
+type = "unspecified"
+title = "이루 · Live2D 모델 단독 파일"
+description = "모델만 등록할 때 사용하는 ZIP입니다."
+logical_id = "e8837a8c-e49f-40cb-b2c4-877423087e1c"
+content_hash = "sha256:8c1dd9ccfcd6540603e1d8cbec94db7fa63b570412b563d754edca96501b2138"
+size = 2622132
+mtime_ms = 1797943943009
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/e8837a8c-e49f-40cb-b2c4-877423087e1c/4449c7aa-ece6-4702-b8d7-0f685f15cc06"
+storage_version_token = "1797943988604124"
+content_type = "application/octet-stream"
