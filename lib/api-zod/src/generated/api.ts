@@ -20,6 +20,8 @@ export const HealthCheckResponse = zod.object({
 export const MakePuppetBody = zod.object({
   "image": zod.string(),
   "repair": zod.boolean().optional(),
+  "masterId": zod.string().optional(),
+  "drawingStyle": zod.enum(['auto', 'faithful', 'mascot']).optional(),
   "name": zod.string(),
   "description": zod.string(),
   "points": zod.array(zod.number())
@@ -30,6 +32,7 @@ export const MakePuppetResponse = zod.object({
   "message": zod.string(),
   "zip": zod.string(),
   "model": zod.string(),
+  "masterId": zod.string().optional(),
   "preview": zod.string().optional(),
   "width": zod.int().optional(),
   "height": zod.int().optional(),
@@ -55,6 +58,7 @@ export const GetPuppetJobResponse = zod.object({
   "message": zod.string(),
   "zip": zod.string(),
   "model": zod.string(),
+  "masterId": zod.string().optional(),
   "preview": zod.string().optional(),
   "width": zod.int().optional(),
   "height": zod.int().optional(),

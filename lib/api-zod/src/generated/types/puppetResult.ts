@@ -12,6 +12,7 @@ export interface PuppetResult {
   message: string;
   zip: string;
   model: string;
+  masterId?: string;
   preview?: string;
   width?: number;
   height?: number;

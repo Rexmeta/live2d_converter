@@ -92,7 +92,7 @@ export async function editImage(
     });
     if (!res.ok) {
       failure = explain(res.status, await res.text());
-      if (res.status === 429 || res.status >= 500) continue;
+      if (res.status >= 500) continue;
       throw failure;
     }
     const json = (await res.json()) as {
@@ -111,7 +111,7 @@ export async function editImage(
     );
     if (part?.inlineData?.data)
       return Buffer.from(part.inlineData.data, "base64");
-    failure = new GeminiError(
+    throw new GeminiError(
       502,
       "Gemini가 이미지를 돌려주지 않았습니다. 다시 시도하세요.",
     );

@@ -8,6 +8,7 @@
 
 export * from './healthStatus';
 export * from './puppetInput';
+export * from './puppetInputDrawingStyle';
 export * from './puppetResult';
 export * from './puppetResultHistoryItem';
 export * from './settings';

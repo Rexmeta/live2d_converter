@@ -5,10 +5,13 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { PuppetInputDrawingStyle } from './puppetInputDrawingStyle';
 
 export interface PuppetInput {
   image: string;
   repair?: boolean;
+  masterId?: string;
+  drawingStyle?: PuppetInputDrawingStyle;
   name: string;
   description: string;
   points: number[];

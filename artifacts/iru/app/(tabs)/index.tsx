@@ -35,11 +35,29 @@ import { labels, issue, reviewPart, move } from "@/components/landmarks";
 import { LandmarkSurface } from "@/components/LandmarkSurface";
 
 const c = colors.light;
+const styles = [
+  [
+    "auto",
+    "자동",
+    "캐릭터는 특징을 살리고, 사진·동물·사물은 움직이기 좋은 캐릭터로 그립니다.",
+  ],
+  [
+    "faithful",
+    "원작 중심",
+    "의상과 색감, 화풍을 최대한 유지하면서 가려진 얼굴과 상반신을 새로 그립니다.",
+  ],
+  [
+    "mascot",
+    "마스코트",
+    "소재의 색과 형태를 활용해 큰 눈과 둥근 얼굴의 마스코트로 재해석합니다.",
+  ],
+] as const;
 const tips = [
-  "정면을 바라보는 캐릭터 한 명을 선택하세요. 배경이 투명하고 눈과 입이 뚜렷한 PNG가 가장 좋습니다. JPG도 지원합니다.",
-  "서버가 투명 여백을 자르고 AI로 얼굴을 찾은 뒤 눈과 입을 추정합니다. 각 부위를 선택하고 그림을 눌러 중심을 옮기세요. 크기를 조정해 눈과 입이 테두리 안에 들어오도록 맞추세요.",
-  "머리카락과 몸은 얼굴 경계와 색상을 기준으로 나뉩니다. 가려진 부분이나 복잡한 머리 모양은 부정확할 수 있습니다.",
-  "새 모델은 PSD2Live로 만들고 Mochi2D로 재생합니다. 원본은 변환에만 사용하고 임시 작업 파일은 처리 후 삭제합니다.",
+  "PNG, JPG, WebP, GIF, BMP, TIFF, AVIF를 지원합니다. 움직이는 이미지는 첫 장을 사용합니다. 여러 대상이 있으면 중앙의 주요 대상 하나를 참고합니다.",
+  "Gemini가 정면 기준 그림을 새로 그립니다. 원본과 외형이 달라질 수 있습니다. 배경이나 구도가 맞지 않으면 한 번 더 요청할 수 있습니다.",
+  "기준 그림에서 눈과 입, 턱 위치를 확인하세요. 점을 드래그하거나 원하는 위치를 누르세요. 눈 크기는 양쪽에 적용됩니다.",
+  "파츠 조립에는 추가 이미지 요청이 없습니다. 기준 그림은 서버에서 최대 1시간 보관합니다. 뒤로 가서 새로 그리면 비용이 발생합니다.",
+  "움직임 검사 후 AIRI 카드 또는 Live2D 모델 ZIP을 저장할 수 있습니다.",
 ];
 export default function Studio() {
   const { isSignedIn } = useAuth(),
@@ -70,8 +88,8 @@ export default function Studio() {
   const [saved, setSaved] = useState(false);
   const [history, setHistory] = useState<Entry[]>([]);
   const [advice, setAdvice] = useState("");
-  const [repair, setRepair] = useState<"auto" | "always" | "off">("auto");
-  const [corrected, setCorrected] = useState("");
+  const [styleIndex, setStyleIndex] = useState(0);
+  const [masterId, setMasterId] = useState("");
   const [automatic, setAutomatic] = useState(true);
   React.useEffect(
     () => () => {
@@ -116,7 +134,7 @@ export default function Studio() {
     setReview("");
     setHistory([]);
     setAdvice("");
-    setCorrected("");
+    setMasterId("");
     setNote("");
     setCrop(undefined);
     setSaved(false);
@@ -141,7 +159,7 @@ export default function Studio() {
       if (!name.trim() || (!art.uri && name === "Iru"))
         setName(a.fileName?.replace(/\.[^.]+$/, "").slice(0, 80) || "캐릭터");
     } catch {
-      setNote("갤러리에서 PNG 또는 JPG를 다시 선택하세요.");
+      setNote("갤러리에서 이미지를 다시 선택하세요.");
     }
   }
   async function run(modelOnly = false) {
@@ -165,7 +183,9 @@ export default function Studio() {
     };
     if (stage !== 2) {
       setAdvice("");
-      event(stage ? "기준점 적용" : "원본 얼굴과 눈·입 위치 분석 중");
+      event(
+        stage ? "기준점 적용" : `기준 그림 준비 · ${styles[styleIndex][1]}`,
+      );
     }
     try {
       if (stage === 2) {
@@ -176,26 +196,19 @@ export default function Studio() {
         setSaved(true);
         return;
       }
-      let image = corrected || (await readArt(art.uri, art.file));
-      if (
-        !image ||
-        (!image.startsWith("iVBORw0KGgo") && !image.startsWith("/9j/"))
-      ) {
-        setNote(
-          "지원하지 않는 이미지 형식입니다. PNG 또는 JPG로 변환한 뒤 선택하세요.",
-        );
-        return;
-      }
+      const image = stage ? "" : await readArt(art.uri, art.file);
       reading = false;
-      if (image.length > 11500000) {
-        setNote("8MB 이하 파일을 선택하세요.");
+      if (!stage && (!image || image.length > 11500000)) {
+        setNote("8MB 이하 이미지를 선택하세요.");
         return;
       }
-      const submit = (positions: number[], repair = false) =>
+      const submit = (positions: number[], sourceId = masterId) =>
         request.mutateAsync({
           data: {
-            image,
-            repair,
+            image: sourceId ? "" : image,
+            masterId: sourceId || undefined,
+            repair: !sourceId,
+            drawingStyle: styles[styleIndex][0],
             name: name.trim(),
             description,
             points: positions,
@@ -216,21 +229,6 @@ export default function Studio() {
         return current;
       };
       let data = await settle(await submit(points));
-      if (!stage) {
-        event(
-          data.review
-            ? `원본 검사: ${data.message.split(".")[0]}`
-            : "원본 기준점 확인 완료",
-          !!data.review,
-        );
-        if (repair === "always" || (repair === "auto" && data.review)) {
-          event("정면 상반신으로 다시 그리기 요청");
-          data = await settle(await submit([], true));
-          if (!data.preview) throw new Error("portrait missing");
-          image = data.preview;
-          setCorrected(image);
-        }
-      }
       if (
         !stage &&
         data?.points?.length === 11 &&
@@ -238,6 +236,8 @@ export default function Studio() {
         data.width &&
         data.height
       ) {
+        if (!data.masterId) throw new Error("Missing master");
+        setMasterId(data.masterId);
         setCrop({
           uri: "data:image/png;base64," + data.preview,
           width: data.width,
@@ -248,7 +248,7 @@ export default function Studio() {
         setReview(data.review ? data.message.split(".")[0] : "");
         setPoints(data.points);
         if (automatic && !data.review && !issue(data.points))
-          data = await settle(await submit(data.points));
+          data = await settle(await submit(data.points, data.masterId));
       }
       if (!Array.isArray(data?.points) || typeof data.message !== "string") {
         setNote(
@@ -573,7 +573,7 @@ export default function Studio() {
                     {},
                   )
                 ) : (
-                  <Text style={s.meta}>PNG · JPG / 최대 8MB</Text>
+                  <Text style={s.meta}>이미지 / 최대 8MB</Text>
                 )}
               </View>
               <View style={{ gap: 9 }}>
@@ -614,7 +614,7 @@ export default function Studio() {
             <>
               <View style={s.row}>
                 <Text style={s.label}>
-                  {corrected ? "정면 보정본" : "원본"} · 기준점 확인
+                  {masterId ? "기준 그림" : "원본"} · 기준점 확인
                 </Text>
                 {button(
                   "초기화",
@@ -703,27 +703,20 @@ export default function Studio() {
           )}
           {!stage && (
             <View style={{ gap: 9 }}>
-              <Text style={s.label}>정면 이미지 보정</Text>
+              <Text style={s.label}>기준 그림 스타일</Text>
               <View style={s.inline}>
-                {(["auto", "always", "off"] as const).map((v, i) =>
+                {styles.map(([, label], i) =>
                   button(
-                    ["자동", "항상 보정", "끄기"][i],
-                    () => setRepair(v),
-                    <Text style={[s.small, repair === v && s.tint]}>
-                      {["자동", "항상 보정", "끄기"][i]}
+                    label,
+                    () => setStyleIndex(i),
+                    <Text style={[s.small, styleIndex === i && s.tint]}>
+                      {label}
                     </Text>,
-                    [s.chip, repair === v && { borderColor: c.lavender }],
+                    [s.chip, styleIndex === i && { borderColor: c.lavender }],
                   ),
                 )}
               </View>
-              <Text style={s.meta}>
-                {repair === "off"
-                  ? "원본을 사용합니다. 기준점이 불확실하면 직접 맞춰 주세요."
-                  : (repair === "auto"
-                      ? "얼굴이 작거나 기준점이 불확실할 때만 "
-                      : "항상 ") +
-                    "Gemini로 정면을 다시 그립니다. 추가 비용이 발생하며 외형이 달라질 수 있습니다."}
-              </Text>
+              <Text style={s.meta}>{styles[styleIndex][2]}</Text>
             </View>
           )}
           {!stage &&
@@ -780,7 +773,7 @@ export default function Studio() {
                 <Text style={s.action}>
                   {
                     [
-                      automatic ? "Live2D 자동 생성" : "파츠 자동 분석",
+                      automatic ? "Live2D 자동 생성" : "기준 그림 만들기",
                       problem ? "기준점을 확인하세요" : "이 위치로 모델 생성",
                       Platform.OS === "web"
                         ? "AIRI ZIP 다운로드"
@@ -809,8 +802,8 @@ export default function Studio() {
           ) : (
             <Text style={[s.meta, { textAlign: "center" }]}>
               {stage
-                ? "재생성 시 Gemini 비용이 추가될 수 있습니다."
-                : "PNG · JPG 최대 8MB · 파츠 재생성 시 추가 비용 발생 가능"}
+                ? "같은 기준 그림으로 1시간 동안 추가 이미지 비용 없이 조정할 수 있습니다."
+                : "Gemini 기준 그림 1장 · 구도 불량 시 1회 추가 생성 비용 발생 가능"}
             </Text>
           )}
           {!busy && !!history.length && (

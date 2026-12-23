@@ -151,6 +151,7 @@ components:
         message: {type: string}
         zip: {type: string}
         model: {type: string}
+        masterId: {type: string}
         preview: {type: string}
         width: {type: integer}
         height: {type: integer}
@@ -174,6 +175,8 @@ components:
       properties:
         image: {type: string}
         repair: {type: boolean}
+        masterId: {type: string}
+        drawingStyle: {type: string, enum: [auto, faithful, mascot]}
         name: {type: string}
         description: {type: string}
         points: {type: array, items: {type: number}}

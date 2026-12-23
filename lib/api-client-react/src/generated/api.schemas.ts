@@ -43,6 +43,7 @@ export interface PuppetResult {
   message: string;
   zip: string;
   model: string;
+  masterId?: string;
   preview?: string;
   width?: number;
   height?: number;
@@ -53,9 +54,20 @@ export interface PuppetResult {
   advice?: string;
 }
 
+export type PuppetInputDrawingStyle = typeof PuppetInputDrawingStyle[keyof typeof PuppetInputDrawingStyle];
+
+
+export const PuppetInputDrawingStyle = {
+  auto: 'auto',
+  faithful: 'faithful',
+  mascot: 'mascot',
+} as const;
+
 export interface PuppetInput {
   image: string;
   repair?: boolean;
+  masterId?: string;
+  drawingStyle?: PuppetInputDrawingStyle;
   name: string;
   description: string;
   points: number[];
