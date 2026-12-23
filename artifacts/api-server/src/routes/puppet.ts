@@ -279,21 +279,59 @@ router.post(
     const parsed = MakePuppetBody.safeParse(req.body);
     const fail = (message: string, status = 422) =>
       res.status(status).json({ model: "", zip: "", points: [], message });
+    const fields = [
+      "왼쪽 눈 가로 위치",
+      "왼쪽 눈 세로 위치",
+      "오른쪽 눈 가로 위치",
+      "오른쪽 눈 세로 위치",
+      "입 가로 위치",
+      "입 세로 위치",
+      "턱 가로 위치",
+      "턱 세로 위치",
+      "눈 크기",
+      "입 크기",
+      "얼굴 크기",
+    ];
+    const badPoint = (index: number) =>
+      fail(
+        `${fields[index] ?? "기준점"} 값을 읽을 수 없습니다. 위치 초기화를 누른 뒤 다시 조정하세요.`,
+      );
     if (!parsed.success) {
-      fail("입력값을 확인하세요.");
+      const [field, index] = parsed.error.issues[0].path;
+      if (field === "points") badPoint(Number(index));
+      else if (field === "image")
+        fail(
+          "이미지가 전달되지 않았습니다. 뒤로 가서 이미지를 다시 선택하세요.",
+        );
+      else if (field === "name" || field === "description")
+        fail(
+          "캐릭터 이름이나 설명을 읽을 수 없습니다. 뒤로 가서 다시 입력하세요.",
+        );
+      else fail("보정 설정을 읽을 수 없습니다. 앱을 새로고침해 주세요.");
       return;
     }
     const { points, name, description, image } = parsed.data;
-    if (
-      !name.trim() ||
-      name.length > 80 ||
-      description.length > 4000 ||
-      image.length > 11500000 ||
-      (points.length &&
-        (points.length !== 11 || points.some((n) => n < 0.005 || n > 0.995)))
-    ) {
-      fail("이미지 용량이나 기준점 위치를 확인하세요.");
-      return;
+    if (!name.trim() || name.length > 80)
+      return void fail("캐릭터 이름을 1~80자로 입력하세요.");
+    if (description.length > 4000)
+      return void fail("캐릭터 설명을 4,000자 이내로 줄이세요.");
+    if (!image || image.length > 11500000)
+      return void fail("8MB 이하 PNG 또는 JPG를 다시 선택하세요.");
+    if (points.length) {
+      if (points.length !== fields.length)
+        return void fail(
+          "기준점이 부족합니다. 뒤로 가서 이미지를 다시 분석하세요.",
+        );
+      const invalid = points.findIndex((n) => n < 0.005 || n > 0.995);
+      if (invalid >= 0) return void badPoint(invalid);
+      if (points[0] >= points[2])
+        return void fail(
+          "화면 기준으로 왼쪽 눈을 오른쪽 눈보다 왼쪽에 놓으세요.",
+        );
+      if (points[5] <= Math.max(points[1], points[3]))
+        return void fail("입 중심을 양쪽 눈보다 아래에 놓으세요.");
+      if (points[7] <= points[5])
+        return void fail("턱 중심을 입 아래에 놓으세요.");
     }
     if (analyzing || active()) {
       fail("다른 변환이 진행 중입니다. 잠시 후 다시 시도하세요.", 429);

@@ -31,8 +31,10 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { readArt, sample, saveCard } from "@/components/studioFiles";
 import { Puppet } from "@/components/Puppet";
 import colors from "@/constants/colors";
+import { labels, issue, reviewPart, move } from "@/components/landmarks";
+import { LandmarkSurface } from "@/components/LandmarkSurface";
+
 const c = colors.light;
-const labels = ["왼쪽 눈", "오른쪽 눈", "입", "턱 중심"];
 const tips = [
   "정면을 바라보는 캐릭터 한 명을 선택하세요. 배경이 투명하고 눈과 입이 뚜렷한 PNG가 가장 좋습니다. JPG도 지원합니다.",
   "서버가 투명 여백을 자르고 AI로 얼굴을 찾은 뒤 눈과 입을 추정합니다. 각 부위를 선택하고 그림을 눌러 중심을 옮기세요. 크기를 조정해 눈과 입이 테두리 안에 들어오도록 맞추세요.",
@@ -63,6 +65,8 @@ export default function Studio() {
     width: number;
     height: number;
   }>();
+  const [initial, setInitial] = useState<number[]>([]);
+  const [review, setReview] = useState("");
   const [saved, setSaved] = useState(false);
   const [history, setHistory] = useState<Entry[]>([]);
   const [advice, setAdvice] = useState("");
@@ -78,6 +82,7 @@ export default function Studio() {
   );
   const request = useMakePuppet();
   const stage = result.zip ? 2 : points.length ? 1 : 0;
+  const problem = stage === 1 ? issue(points) : "";
   const width = Math.min(screen.width, 490) - 40;
   const height = stage
     ? Math.min(425, screen.height * 0.47)
@@ -97,7 +102,7 @@ export default function Studio() {
         key={id}
         accessibilityRole="button"
         accessibilityLabel={id}
-        disabled={busy}
+        disabled={busy || (id === "다음 단계" && !!problem)}
         testID={id}
         onPress={onPress}
         style={({ pressed }) => [style, pressed && { opacity: 0.65 }]}
@@ -107,6 +112,8 @@ export default function Studio() {
     );
   }
   const clear = () => {
+    setInitial([]);
+    setReview("");
     setHistory([]);
     setAdvice("");
     setCorrected("");
@@ -138,6 +145,7 @@ export default function Studio() {
     }
   }
   async function run(modelOnly = false) {
+    if (problem) return;
     if (!name.trim()) {
       setNote("캐릭터 이름을 입력하세요.");
       return;
@@ -235,8 +243,11 @@ export default function Studio() {
           width: data.width,
           height: data.height,
         });
+        setInitial(data.points);
+        setActive(reviewPart(data.message));
+        setReview(data.review ? data.message.split(".")[0] : "");
         setPoints(data.points);
-        if (automatic && !data.review)
+        if (automatic && !data.review && !issue(data.points))
           data = await settle(await submit(data.points));
       }
       if (!Array.isArray(data?.points) || typeof data.message !== "string") {
@@ -245,7 +256,7 @@ export default function Studio() {
         );
         return;
       }
-      setNote(data.message);
+      setNote(data.preview ? "" : data.message);
       if (data.zip && data.model) {
         setResult(data);
         setSaved(false);
@@ -271,8 +282,9 @@ export default function Studio() {
           );
         setAdvice(
           data?.advice ||
-            (data?.message ? "안내된 내용을 확인한 후 다시 시도하세요." : "") ||
-            "인터넷 연결과 이미지 크기를 확인하세요. 서버 작업이 진행 중이라면 잠시 후 다시 시도하세요.",
+            (data?.message
+              ? ""
+              : "인터넷 연결과 이미지 크기를 확인하세요. 서버 작업이 진행 중이라면 잠시 후 다시 시도하세요."),
         );
       }
       if (typeof data?.message === "string") {
@@ -300,11 +312,29 @@ export default function Studio() {
       setBusy(false);
     }
   }
+  function adjust(p: number[], index: number) {
+    setPoints(p);
+    setActive(index);
+    setAdvice("");
+    setNote("");
+    setReview("");
+  }
+  function nudge(dx: number, dy: number) {
+    adjust(
+      move(
+        points,
+        { index: active, dx: 0, dy: 0 },
+        points[2 * active] + dx / display.width,
+        points[2 * active + 1] + dy / display.height,
+      ),
+      active,
+    );
+  }
   function resize(delta: number) {
     const p = [...points],
       k = 8 + Math.max(0, active - 1);
     p[k] = Math.min(k === 10 ? 0.95 : 0.48, Math.max(0.01, p[k] + delta));
-    setPoints(p);
+    adjust(p, active);
   }
   const icon = (
     name: React.ComponentProps<typeof Feather>["name"],
@@ -363,6 +393,17 @@ export default function Studio() {
               s.round,
             )}
           </View>
+          <View style={s.steps}>
+            {["이미지 선택", "파츠 보정", "모델 저장"].map((label, i) => (
+              <React.Fragment key={label}>
+                {i > 0 && icon("chevron-right", 14, c.soft)}
+                <Text style={[s.meta, i === stage && s.tint]}>
+                  {i + 1}.{" "}
+                  {i === 1 && stage === 1 && busy ? "모델 생성" : label}
+                </Text>
+              </React.Fragment>
+            ))}
+          </View>
           <View style={[s.stage, { height }]}>
             <LinearGradient
               colors={[c.base, c.glow, c.base]}
@@ -419,27 +460,7 @@ export default function Studio() {
                 <Puppet model={result.model} />
               </View>
             ) : (
-              <Pressable
-                testID="art"
-                disabled={busy}
-                style={{ width: w, height: h }}
-                onPress={(e) => {
-                  if (!stage) {
-                    void choose();
-                    return;
-                  }
-                  const p = [...points];
-                  p[active * 2] = Math.min(
-                    0.99,
-                    Math.max(0.01, e.nativeEvent.locationX / w),
-                  );
-                  p[active * 2 + 1] = Math.min(
-                    0.99,
-                    Math.max(0.01, e.nativeEvent.locationY / h),
-                  );
-                  setPoints(p);
-                }}
-              >
+              <View style={{ width: w, height: h }}>
                 <Image
                   source={display.uri ? { uri: display.uri } : sample}
                   resizeMode="contain"
@@ -472,9 +493,11 @@ export default function Studio() {
                         />
                         <View
                           style={{
-                            width: 7,
-                            height: 7,
-                            margin: -3.5,
+                            width: 12,
+                            height: 12,
+                            margin: -6,
+                            borderColor: c.night,
+                            borderWidth: 2,
                             backgroundColor:
                               i === active ? c.accent2 : c.lavender,
                             borderRadius: 9,
@@ -483,7 +506,25 @@ export default function Studio() {
                       </View>
                     );
                   })}
-              </Pressable>
+                {stage === 1 && !busy && (
+                  <LandmarkSurface
+                    width={w}
+                    height={h}
+                    points={points}
+                    active={active}
+                    onChange={adjust}
+                  />
+                )}
+                {!stage && (
+                  <Pressable
+                    testID="art"
+                    accessibilityLabel="이미지 선택"
+                    disabled={busy}
+                    style={StyleSheet.absoluteFill}
+                    onPress={choose}
+                  />
+                )}
+              </View>
             )}
             {!stage && (
               <>
@@ -509,12 +550,10 @@ export default function Studio() {
               </>
             )}
           </View>
-          {!!history.length && (
+          {!!history.length && busy && (
             <GenerationLog entries={history} advice={advice} />
           )}
-          {!!corrected && stage === 1 && (
-            <Text style={s.tint}>정면 보정본 기준</Text>
-          )}
+
           {!stage ? (
             <>
               <View style={s.row}>
@@ -573,6 +612,22 @@ export default function Studio() {
             </Text>
           ) : stage === 1 ? (
             <>
+              <View style={s.row}>
+                <Text style={s.label}>
+                  {corrected ? "정면 보정본" : "원본"} · 기준점 확인
+                </Text>
+                {button(
+                  "초기화",
+                  () => adjust(initial, reviewPart(review)),
+                  <Text style={s.tint}>위치 초기화</Text>,
+                  { padding: 6 },
+                )}
+              </View>
+              {!!review && (
+                <Text style={[s.meta, { color: c.accent2 }]}>
+                  {review} · 표시된 위치가 맞으면 바로 생성해도 됩니다.
+                </Text>
+              )}
               <View pointerEvents={busy ? "none" : "auto"} style={s.row}>
                 {labels.map((l, i) =>
                   button(
@@ -588,12 +643,42 @@ export default function Studio() {
                 )}
               </View>
               <Text style={s.meta}>
-                그림을 눌러 {labels[active]} 위치를 옮기세요. 눈 크기는 양쪽에
-                적용됩니다.
+                {labels[active]} 점을 드래그하거나 원하는 위치를 누르세요. 다른
+                점을 잡으면 선택이 바뀝니다.
               </Text>
               <View style={s.row}>
+                <Text style={s.meta}>1px 이동</Text>
+                <View style={s.inline}>
+                  {button(
+                    "왼쪽 이동",
+                    () => nudge(-1, 0),
+                    icon("arrow-left", 18),
+                    s.round,
+                  )}
+                  {button(
+                    "위로 이동",
+                    () => nudge(0, -1),
+                    icon("arrow-up", 18),
+                    s.round,
+                  )}
+                  {button(
+                    "아래로 이동",
+                    () => nudge(0, 1),
+                    icon("arrow-down", 18),
+                    s.round,
+                  )}
+                  {button(
+                    "오른쪽 이동",
+                    () => nudge(1, 0),
+                    icon("arrow-right", 18),
+                    s.round,
+                  )}
+                </View>
+              </View>
+              <View style={s.row}>
                 <Text style={s.label}>
-                  {active === 3 ? "얼굴" : labels[active]} 영역 크기
+                  {active === 3 ? "얼굴" : active < 2 ? "양쪽 눈" : "입"} 영역
+                  크기
                 </Text>
                 <View style={s.inline}>
                   {button("작게", () => resize(-0.005), icon("minus"), s.round)}
@@ -658,9 +743,15 @@ export default function Studio() {
                 : "공유 창에서 파일에 저장을 선택하세요."}
             </Text>
           )}
-          {!!note && (!advice || !history.some((e) => e.text === note)) && (
-            <Text style={[s.meta, { color: c.alert }]}>{note}</Text>
+          {!!problem && (
+            <Text
+              accessibilityRole="alert"
+              style={[s.meta, { color: c.alert }]}
+            >
+              {problem}
+            </Text>
           )}
+          {!!note && <Text style={[s.meta, { color: c.alert }]}>{note}</Text>}
           {button(
             "다음 단계",
             () => run(),
@@ -690,7 +781,7 @@ export default function Studio() {
                   {
                     [
                       automatic ? "Live2D 자동 생성" : "파츠 자동 분석",
-                      "Live2D 모델 생성",
+                      problem ? "기준점을 확인하세요" : "이 위치로 모델 생성",
                       Platform.OS === "web"
                         ? "AIRI ZIP 다운로드"
                         : "AIRI ZIP 저장 및 공유",
@@ -700,7 +791,7 @@ export default function Studio() {
                 {stage !== 2 && icon("arrow-right", 19, c.night)}
               </>
             ),
-            s.main,
+            [s.main, problem ? { opacity: 0.45 } : null],
           )}
           {stage === 2 ? (
             <View style={s.row}>
@@ -721,6 +812,9 @@ export default function Studio() {
                 ? "재생성 시 Gemini 비용이 추가될 수 있습니다."
                 : "PNG · JPG 최대 8MB · 파츠 재생성 시 추가 비용 발생 가능"}
             </Text>
+          )}
+          {!busy && !!history.length && (
+            <GenerationLog entries={history} advice={advice} />
           )}
         </View>
       </KeyboardAwareScrollViewCompat>
@@ -779,6 +873,12 @@ const s = StyleSheet.create({
     width: 38,
     borderRadius: 20,
     backgroundColor: c.surface,
+  },
+  steps: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 4,
   },
   brand: { color: c.ink, fontSize: 24, fontWeight: "700", letterSpacing: -0.9 },
   stage: {

@@ -29,7 +29,7 @@ try:
         result=dict(reference=b64(buf.getvalue()))
     elif mode=='build':
         sheets={k:base64.b64decode(v) for k,v in data['sheets'].items()}
-        psd,_=rig.build(sheets,data['points'])
+        psd,_=rig.build(sheets,data['points'],img.height/img.width)
         psd.save('avatar.psd')
         model,card=compile_psd(data)
         result=dict(message='',points=data['points'],model=b64(model),zip=b64(card))

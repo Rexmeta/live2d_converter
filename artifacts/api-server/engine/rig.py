@@ -179,7 +179,7 @@ def grid(sheet):
 
 def clamp(v,lo,hi): return max(lo,min(hi,v))
 
-def build(sheets,points):
+def build(sheets,points,aspect=1.0):
     """sheets: dict of bytes. points: detector output (relative). Returns (rig PSDImage, proof dict)."""
     base=key(sheets['base']);m=head_metrics(base)
     back,front=split_hair(base,key(sheets['hair']),m)
@@ -199,26 +199,24 @@ def build(sheets,points):
         head[:min(m['cut'],top_hair+8),x]=0
     clothes=Image.fromarray(body);face=Image.fromarray(head)
 
-    lx,ly,rx,ry,mx,my,pcx,chin,_,mouth_r,radius=points
-    # Source image is normalized to <=1024 wide; ratios are relative, so use a unit frame.
-    unit=1024.0
-    source_box=2*radius*unit
-    hs=clamp(m['face']/source_box,.3,3.0)
-    gap=(rx-lx)*unit*hs
+    lx,ly,rx,ry,mx,my,pcx,chin,eye_r,mouth_r,radius=points
+    # All radii use image width, while y coordinates use image height.
+    sx=m['face']/(2*radius);sy=sx*aspect
+    gap=(rx-lx)*sx
     cx=m['cx'];cut=m['cut']
-    eye_y=cut-(chin-(ly+ry)/2)*unit*hs
-    mouth_y=cut-(chin-my)*unit*hs
-    mouth_x=cx+(mx-pcx)*unit*hs
-    ex=[cx-gap/2,cx+gap/2]
-    k_eye=clamp(.57*gap,.18*m['face'],.38*m['face'])/eyes[0].width
-    k_mouth=clamp(2*mouth_r*unit*hs,.08*m['face'],.24*m['face'])/max(p.width for p in mouths)
+    eye_y=[cut-(chin-y)*sy for y in (ly,ry)]
+    mouth_y=cut-(chin-my)*sy
+    mouth_x=cx+(mx-pcx)*sx
+    ex=[cx+(x-pcx)*sx for x in (lx,rx)]
+    k_eye=clamp(2*eye_r*sx,.12*m['face'],.4*m['face'])/eyes[0].width
+    k_mouth=clamp(2*mouth_r*sx,.08*m['face'],.24*m['face'])/max(p.width for p in mouths)
 
     stack=[('Back Hair',back),('Clothes',clothes),('Face',face)]
     names=['Left','Right']
     for i in range(2):
-        stack.append((names[i]+' Brow',put(brows[i],ex[i],eye_y-.36*gap,k_eye)))
-    eye_layers=[put(eyes[i],ex[i],eye_y,k_eye) for i in range(2)]
-    closed_layers=[put(closed[i],ex[i],eye_y+.09*eyes[i].width*k_eye,k_eye) for i in range(2)]
+        stack.append((names[i]+' Brow',put(brows[i],ex[i],eye_y[i]-.36*gap,k_eye)))
+    eye_layers=[put(eyes[i],ex[i],eye_y[i],k_eye) for i in range(2)]
+    closed_layers=[put(closed[i],ex[i],eye_y[i]+.09*eyes[i].width*k_eye,k_eye) for i in range(2)]
     for i in range(2): stack.append((names[i]+' Eye White',eye_layers[i]))
     mouth_layers=[put(p,mouth_x,mouth_y,k_mouth) for p in mouths]
     stack.append(('Mouth',mouth_layers[1]))
