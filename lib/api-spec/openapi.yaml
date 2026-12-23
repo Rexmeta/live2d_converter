@@ -24,6 +24,66 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /parts:
+    get:
+      operationId: partLibrary
+      responses:
+        '200':
+          description: Personal library
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [packs, recipes]
+                properties:
+                  packs:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, tags, shape]
+                      properties:
+                        id: {type: string}
+                        name: {type: string}
+                        tags: {type: string}
+                        shape: {type: array, items: {type: number}}
+                  recipes:
+                    type: array
+                    items: {$ref: '#/components/schemas/Mix'}
+  /parts/thumbs:
+    get:
+      operationId: partThumbs
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Visible parts only
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, thumbs]
+                  properties:
+                    id: {type: string}
+                    thumbs: {type: array, items: {type: string}}
+  /parts/mix:
+    post:
+      operationId: mixParts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Mix'}
+      responses:
+        '200':
+          description: Preview or model
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PuppetResult'}
   /puppet:
     post:
       operationId: makePuppet
@@ -108,6 +168,15 @@ paths:
                 $ref: '#/components/schemas/TestResult'
 components:
   schemas:
+    Mix:
+      type: object
+      required: [name, description, sources, color]
+      properties:
+        name: {type: string, maxLength: 80}
+        description: {type: string, maxLength: 4000}
+        sources: {type: array, minItems: 4, maxItems: 4, items: {type: string, maxLength: 64}}
+        color: {type: string, enum: [original, mint, violet, rose, ocean]}
+        build: {type: boolean}
     HealthStatus:
       type: object
       properties:
@@ -150,6 +219,7 @@ components:
         points: {type: array, items: {type: number}}
         message: {type: string}
         zip: {type: string}
+        packId: {type: string}
         model: {type: string}
         masterId: {type: string}
         preview: {type: string}

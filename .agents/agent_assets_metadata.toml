@@ -196,3 +196,17 @@ mtime_ms = 1798002592259
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/1b88c578-74f2-40b4-a303-b01169d81486/3f38f523-a6ce-4ddd-9b36-79040b8a9a1b"
 storage_version_token = "1798002603729294"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "djOw2wwSGo3m9YPosiCSb"
+uri = "file://generated-artifacts/mix-comparison.jpg"
+type = "image"
+title = "파츠 조합 비교 · 테스트 캐릭터 2종"
+description = "양 끝은 각 세트의 기본 조합, 가운데 두 장은 눈·입·의상을 서로 바꾸고 민트색을 적용한 미리보기입니다. 입은 열린 상태입니다."
+logical_id = "522f2cf1-2bac-4d95-bdca-a58355f76ba6"
+content_hash = "sha256:7d10086d63bd938a264d3ed67e007c3272a819fef4938850e72f9b63661c52c9"
+size = 58781
+mtime_ms = 1798066746646
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/522f2cf1-2bac-4d95-bdca-a58355f76ba6/d18eb97c-2045-4aa1-83c1-86c7261248aa"
+storage_version_token = "1798066770140435"
+content_type = "image/jpeg"

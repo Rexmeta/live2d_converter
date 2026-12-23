@@ -7,9 +7,9 @@ from PIL import Image
 
 ENGINE = Path(__file__).resolve().parent
 
-def run(**data):
+def run(script="generate",**data):
     with tempfile.TemporaryDirectory() as work:
-        proc = subprocess.run([sys.executable,ENGINE/'generate.py'],cwd=work,
+        proc = subprocess.run([sys.executable,ENGINE/(script+'.py')],cwd=work,
                               input=json.dumps(data).encode(),capture_output=True,check=True,timeout=100)
     return json.loads(proc.stdout)
 
@@ -39,11 +39,30 @@ def check(path,target):
         assert not card.testzip()
         assert card.read('models/body-model.zip')==base64.b64decode(result['model'])
 
+    assert len(result['pack']['thumbs'])==4
+    return result['pack']['layers']
+
+
+def verify_mix(directory,cards,bundles):
+    for a,b in [('0','1'),('1','0')]:
+        recipe=dict(packs=bundles,sources=[a,b,b,b],color='mint',name='mixed',description='')
+        preview=run('library',**recipe)
+        assert preview['preview'] and not preview['zip']
+        result=run('library',build=True,**recipe)
+        assert result['preview']==preview['preview']
+        target=Path(directory)/f'mixed-{a}.zip'
+        target.write_bytes(base64.b64decode(result['zip']))
+        with zipfile.ZipFile(target) as card:
+            assert not card.testzip()
+            assert card.read('models/body-model.zip')==base64.b64decode(result['model'])
+        cards.append(target)
+
 if __name__=='__main__':
     files=list(map(Path,sys.argv[1:]))
     assert files,'Supply test portraits'
     formats_test(files[0])
     with tempfile.TemporaryDirectory() as directory:
         cards=[Path(directory)/f'{i}.zip' for i in range(len(files))]
-        for file,card in zip(files,cards):check(file,card)
+        bundles={str(i):check(file,card) for i,(file,card) in enumerate(zip(files,cards))}
+        if len(files)>1: verify_mix(directory,cards,bundles)
         subprocess.run(['node',ENGINE/'verify.mjs',*cards],check=True)

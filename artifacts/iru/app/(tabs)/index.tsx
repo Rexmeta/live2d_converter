@@ -1,3 +1,4 @@
+import { RemixDraft } from "@/components/remixDraft";
 import React, { useState } from "react";
 import {
   View,
@@ -60,6 +61,7 @@ const tips = [
   "움직임 검사 후 AIRI 카드 또는 Live2D 모델 ZIP을 저장할 수 있습니다.",
 ];
 export default function Studio() {
+  const { draft, setDraft } = React.useContext(RemixDraft);
   const { isSignedIn } = useAuth(),
     router = useRouter();
   const inset = useSafeAreaInsets(),
@@ -77,7 +79,11 @@ export default function Studio() {
     [points, setPoints] = useState<number[]>([]),
     [active, setActive] = useState(0),
     [busy, setBusy] = useState(false),
-    [result, setResult] = useState({ zip: "", model: "" });
+    [result, setResult] = useState<{
+      zip: string;
+      model: string;
+      packId?: string;
+    }>({ zip: "", model: "" });
   const [crop, setCrop] = useState<{
     uri: string;
     width: number;
@@ -393,6 +399,87 @@ export default function Studio() {
               s.round,
             )}
           </View>
+          {draft && (
+            <View
+              style={{
+                backgroundColor: c.base,
+                borderRadius: 16,
+                padding: 16,
+                gap: 12,
+              }}
+            >
+              <Text style={s.tint}>새 참고 그림 · {draft.name}</Text>
+              <Image
+                resizeMode="contain"
+                style={{ height: 118, width: "100%" }}
+                source={{ uri: draft.uri }}
+              />
+              <Text style={s.meta}>
+                적용하면 현재 작업이 교체돼요. 필요한 ZIP은 먼저 저장하세요.
+                Gemini 비용은 생성을 누를 때만 발생해요.
+              </Text>
+              <View style={s.row}>
+                {button(
+                  "참고 그림 적용",
+                  () => {
+                    clear();
+                    setName(draft.name);
+                    setDescription(draft.description);
+                    setArt({
+                      uri: draft.uri,
+                      width: draft.width,
+                      height: draft.height,
+                    });
+                    setDraft(undefined);
+                  },
+                  <Text style={s.tint}>참고 그림 적용</Text>,
+                  { padding: 10 },
+                )}
+                {button(
+                  "취소",
+                  () => setDraft(undefined),
+                  <Text style={s.small}>취소</Text>,
+                  { padding: 10 },
+                )}
+              </View>
+            </View>
+          )}
+          {stage !== 1 &&
+            button(
+              "파츠 조합 열기",
+              () =>
+                router.push({
+                  pathname: "/library",
+                  params: {
+                    source: result.packId || "",
+                    visit: String(Date.now()),
+                  },
+                }),
+              <>
+                <Feather name="layers" size={20} color={c.accent2} />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={s.tint}>
+                    {result.packId
+                      ? "이 캐릭터로 새 조합 만들기"
+                      : "파츠 라이브러리 · 조합 마법사"}
+                  </Text>
+                  <Text style={s.meta}>
+                    {result.packId
+                      ? "4가지 파츠 저장 완료 · 다른 캐릭터와 섞어 보세요"
+                      : "생성한 파츠는 내 계정에 자동 저장돼요"}
+                  </Text>
+                </View>
+                {icon("chevron-right", 18, c.soft)}
+              </>,
+              {
+                backgroundColor: c.base,
+                padding: 14,
+                borderRadius: 16,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 12,
+              },
+            )}
           <View style={s.steps}>
             {["이미지 선택", "파츠 보정", "모델 저장"].map((label, i) => (
               <React.Fragment key={label}>

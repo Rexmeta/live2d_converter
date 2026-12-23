@@ -7,6 +7,12 @@
  */
 
 export * from './healthStatus';
+export * from './mix';
+export * from './mixColor';
+export * from './partLibrary200';
+export * from './partLibrary200PacksItem';
+export * from './partThumbs200Item';
+export * from './partThumbsParams';
 export * from './puppetInput';
 export * from './puppetInputDrawingStyle';
 export * from './puppetResult';

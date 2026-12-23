@@ -33,11 +33,12 @@ try:
         buf=io.BytesIO();flat.convert('RGB').save(buf,'PNG')
         result=dict(reference=b64(buf.getvalue()))
     elif mode=='assemble':
-        psd,views=master.layers(img,data['points'])
+        from library import pack
+        (psd,views),stack=master.layers(img,data['points'])
         proof={title:master.thumbnail(frame) for title,frame in views.items()}
         psd.save('avatar.psd')
         model,card=compile_psd(data)
-        result=dict(message='',points=data['points'],model=b64(model),zip=b64(card))
+        result=dict(pack=pack(stack,data['points']),message='',points=data['points'],model=b64(model),zip=b64(card))
     elif mode=='build':
         sheets={k:base64.b64decode(v) for k,v in data['sheets'].items()}
         psd,_=rig.build(sheets,data['points'],img.height/img.width)

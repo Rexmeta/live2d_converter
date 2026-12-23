@@ -143,6 +143,12 @@ def layers(image,points):
     face=layer(head&~inner,clean)
     stack=[('Clothes',body),('Face',face),*lids,*features]
     if (hair&(alpha>100)).sum()>300:stack.append(('Front Hair',layer(hair)))
+    return render(stack,(w,h)),stack
+
+
+def render(stack,size):
+    w,h=size
+    face=dict(stack)['Face'];body=dict(stack)['Clothes']
     psd=PSDImage.new('RGBA',(w,h));parts=Image.new('RGBA',(w,h));composite=Image.new('RGBA',(w,h))
     for name,img in stack:
         box=img.getbbox()

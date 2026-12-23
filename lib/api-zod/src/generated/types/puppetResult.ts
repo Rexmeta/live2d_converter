@@ -11,6 +11,7 @@ export interface PuppetResult {
   points: number[];
   message: string;
   zip: string;
+  packId?: string;
   model: string;
   masterId?: string;
   preview?: string;

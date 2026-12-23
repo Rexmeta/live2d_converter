@@ -17,6 +17,87 @@ export const HealthCheckResponse = zod.object({
 })
 
 
+export const partLibraryResponseRecipesItemNameMax = 80;
+
+export const partLibraryResponseRecipesItemDescriptionMax = 4000;
+
+export const partLibraryResponseRecipesItemSourcesItemMax = 64;
+
+export const partLibraryResponseRecipesItemSourcesMin = 4;
+export const partLibraryResponseRecipesItemSourcesMax = 4;
+
+
+
+export const PartLibraryResponse = zod.object({
+  "packs": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "tags": zod.string(),
+  "shape": zod.array(zod.number())
+})),
+  "recipes": zod.array(zod.object({
+  "name": zod.string().max(partLibraryResponseRecipesItemNameMax),
+  "description": zod.string().max(partLibraryResponseRecipesItemDescriptionMax),
+  "sources": zod.array(zod.string().max(partLibraryResponseRecipesItemSourcesItemMax)).min(partLibraryResponseRecipesItemSourcesMin).max(partLibraryResponseRecipesItemSourcesMax),
+  "color": zod.enum(['original', 'mint', 'violet', 'rose', 'ocean']),
+  "build": zod.boolean().optional()
+}))
+})
+
+
+export const PartThumbsQueryParams = zod.object({
+  "ids": zod.coerce.string()
+})
+
+export const PartThumbsResponseItem = zod.object({
+  "id": zod.string(),
+  "thumbs": zod.array(zod.string())
+})
+export const PartThumbsResponse = zod.array(PartThumbsResponseItem)
+
+
+export const mixPartsBodyNameMax = 80;
+
+export const mixPartsBodyDescriptionMax = 4000;
+
+export const mixPartsBodySourcesItemMax = 64;
+
+export const mixPartsBodySourcesMin = 4;
+export const mixPartsBodySourcesMax = 4;
+
+
+
+export const MixPartsBody = zod.object({
+  "name": zod.string().max(mixPartsBodyNameMax),
+  "description": zod.string().max(mixPartsBodyDescriptionMax),
+  "sources": zod.array(zod.string().max(mixPartsBodySourcesItemMax)).min(mixPartsBodySourcesMin).max(mixPartsBodySourcesMax),
+  "color": zod.enum(['original', 'mint', 'violet', 'rose', 'ocean']),
+  "build": zod.boolean().optional()
+})
+
+export const MixPartsResponse = zod.object({
+  "points": zod.array(zod.number()),
+  "message": zod.string(),
+  "zip": zod.string(),
+  "packId": zod.string().optional(),
+  "model": zod.string(),
+  "masterId": zod.string().optional(),
+  "preview": zod.string().optional(),
+  "width": zod.int().optional(),
+  "height": zod.int().optional(),
+  "review": zod.boolean().optional(),
+  "job": zod.string().optional(),
+  "stage": zod.string().optional(),
+  "history": zod.array(zod.object({
+  "at": zod.number(),
+  "text": zod.string(),
+  "image": zod.string().optional(),
+  "warning": zod.boolean().optional()
+})).optional(),
+  "advice": zod.string().optional()
+})
+
+
 export const MakePuppetBody = zod.object({
   "image": zod.string(),
   "repair": zod.boolean().optional(),
@@ -31,6 +112,7 @@ export const MakePuppetResponse = zod.object({
   "points": zod.array(zod.number()),
   "message": zod.string(),
   "zip": zod.string(),
+  "packId": zod.string().optional(),
   "model": zod.string(),
   "masterId": zod.string().optional(),
   "preview": zod.string().optional(),
@@ -57,6 +139,7 @@ export const GetPuppetJobResponse = zod.object({
   "points": zod.array(zod.number()),
   "message": zod.string(),
   "zip": zod.string(),
+  "packId": zod.string().optional(),
   "model": zod.string(),
   "masterId": zod.string().optional(),
   "preview": zod.string().optional(),

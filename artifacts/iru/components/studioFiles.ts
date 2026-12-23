@@ -8,10 +8,10 @@ export async function readArt(uri?: string, selected?: Blob) {
     const img = await Asset.fromModule(sample).downloadAsync();
     uri = img.localUri || img.uri;
   }
-  if (Platform.OS !== "web") return new File(uri).base64();
   if (!selected && uri.startsWith("data:") && uri.includes(";base64,")) {
     return uri.slice(uri.indexOf(",") + 1);
   }
+  if (Platform.OS !== "web") return new File(uri).base64();
   let blob = selected;
   if (!blob) {
     const response = await fetch(uri);

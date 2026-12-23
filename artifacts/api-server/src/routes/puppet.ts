@@ -9,7 +9,9 @@ import { drawMaster } from "../lib/redraw";
 import { requireAuth, type AuthedRequest } from "../middlewares/requireAuth";
 import { loadAccess } from "./settings";
 import { GeminiError } from "../lib/gemini";
+import { partsRouter, storePack } from "./parts";
 const router = Router();
+router.use("/parts", partsRouter(engine));
 const root = resolve(import.meta.dirname, "..");
 const base = resolve(root, "../../.cache/puppet");
 
@@ -192,7 +194,23 @@ async function generate(
   );
   proofs(job, built);
   if (built.error) throw new Failure(built.message, built.error);
+  let packId: string | undefined;
+  try {
+    packId = await storePack(
+      job.userId,
+      data.name,
+      built.pack as Parameters<typeof storePack>[2],
+    );
+    record(job, "내 라이브러리 · 얼굴과 머리, 눈, 입, 의상 저장 완료");
+  } catch {
+    record(
+      job,
+      "파츠 저장 실패 · ZIP은 정상입니다. 같은 기준 그림에서 다시 조립해 주세요.",
+      true,
+    );
+  }
   job.result = {
+    packId,
     points: data.points,
     message: "",
     zip: built.zip as string,
