@@ -38,9 +38,9 @@ router.put("/settings", async (req, res) => {
   const parsed = SaveSettingsBody.safeParse(req.body);
   const fail = (message: string) => res.status(422).json({ message });
   if (!parsed.success || !isModel(parsed.data.model)) return void fail("모델 선택을 확인하세요.");
-  const key = parsed.data.geminiKey?.trim();
+  const key = parsed.data.geminiKey?.trim().replace(/^["']|["']$/g, "");
   if (key !== undefined && key !== "") {
-    if (!/^[\w-]{20,200}$/.test(key)) return void fail("Gemini API 키 형식이 올바르지 않습니다.");
+    if (!/^[\x21-\x7e]{20,400}$/.test(key)) return void fail("Gemini API 키 형식이 올바르지 않습니다.");
     try {
       await checkKey(key);
     } catch (err) {
