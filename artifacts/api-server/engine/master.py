@@ -60,7 +60,7 @@ def refine_mouth(img,points):
     points[9]=round(float(np.clip((hi-lo)*.54,gap*.13,gap*.28)/w),6)
 
 
-def layers(image,points):
+def layers(image,points,guide=None):
     w,h=image.size
     lx,ly,rx,ry,mx,my,cx,chin,er,mr,r=[round(n*(h if i in (1,3,5,7) else w)) for i,n in enumerate(points)]
     gap=rx-lx
@@ -115,40 +115,14 @@ def layers(image,points):
         skin=np.percentile(rgb[cheek],65,axis=0)
         blend=cv.GaussianBlur(ellipse(x,y,er*1.05,er*.83).astype('float32'),(0,0),max(1,er*.085))
         clean=(clean+(skin-clean)*blend[:,:,None]).clip(0,255).astype('uint8')
-    # The chin and face width define the curved seam even with high collars,
-    # long hair, a wide mascot neck or a fully occluded neck.
-    jaw=chin+gap*.055-np.minimum(.33,((xx-cx)/r)**2*.23)*r
-    head=yy<=jaw
-    if np.sum(~head&(alpha>120))<.012*w*h:
-        raise ValueError('턱 아래에 몸체가 부족합니다. 턱을 확인하거나 상반신이 보이도록 다시 그려 보세요.')
-    # Fill a hidden overlap behind the jaw instead of duplicating a strip of chin.
-    under=(yy>jaw-.32*gap)&head
-    side=abs(xx-cx)>r*.78
-    under=under|((yy>jaw-.57*gap)&head&side)
-    torso=clean.copy(); rows=np.clip(np.ceil(jaw[0]+.06*gap).astype(int),0,h-1)
-    torso[under]=np.broadcast_to(clean[rows,np.arange(w)],rgb.shape)[under]
-    coverage=alpha.copy()
-    coverage[under]=np.broadcast_to(alpha[rows,np.arange(w)],alpha.shape)[under]
-    # The overlap must stay inside the existing silhouette at rest. Keep it
-    # narrow at the neck, and extend only where actual long locks continue.
-    limit=abs(xx-cx)<gap*.32
-    continuing=cv.erode(alpha,np.ones((5,5),np.uint8))>128
-    under &= continuing & (limit|side)
-    body=layer(~head|under,torso,coverage)
-    # Separate the outer crown and side locks; keep forehead and facial features clear.
-    inside=ellipse(cx,(ly+ry)/2,r*.93,max(chin-(ly+ry)/2,r*.82))
-    hair=head&~inside&~holes&((yy<min(ly,ry)-er*1.45)|(abs(xx-cx)>r*.96))
-    hair=cv.morphologyEx(hair.astype('uint8'),cv.MORPH_OPEN,np.ones((5,5),np.uint8))>0
-    inner=cv.erode(hair.astype('uint8'),np.ones((13,13),np.uint8))>0
-    face=layer(head&~inner,clean)
-    stack=[('Clothes',body),('Face',face),*lids,*features]
-    if (hair&(alpha>100)).sum()>300:stack.append(('Front Hair',layer(hair)))
-    return render(stack,(w,h)),stack
+    from independent import separate
+    stack,registered=separate(image,(lx,ly,rx,ry,mx,my,cx,chin,er,mr,r),clean,features,lids,guide)
+    return render(stack,(w,h)),stack,registered
 
 
 def render(stack,size):
     w,h=size
-    face=dict(stack)['Face'];body=dict(stack)['Clothes']
+    face=dict(stack)['Face'];body=dict(stack).get('Clothes')
     psd=PSDImage.new('RGBA',(w,h));parts=Image.new('RGBA',(w,h));composite=Image.new('RGBA',(w,h))
     for name,img in stack:
         box=img.getbbox()
@@ -156,4 +130,13 @@ def render(stack,size):
         psd.create_pixel_layer(img.crop(box),name=name,left=box[0],top=box[1])
         composite.alpha_composite(img)
         if name not in ('Face','Clothes','Front Hair'):parts.alpha_composite(img)
+    if 'Body' in dict(stack):
+        from independent import NAMES
+        def group(ids):
+            frame=Image.new('RGBA',size)
+            for name,img in stack:
+                if NAMES.index(name) in ids:frame.alpha_composite(img)
+            return frame.crop(frame.getbbox()) if frame.getbbox() else None
+        views={'몸체':dict(stack)['Body'],'의상':body,'얼굴 바탕':face,'앞머리':group([5]),'옆머리':group([6,7]),'뒷머리':group([8,9]),'머리 장식':group([10]),'눈썹':group([11,12]),'눈과 입':group([1,2,13,14,15,24,25,26,27]),'코와 귀':group([18,19,20]),'안경':group([21]),'조립 확인':composite}
+        return psd,{k:v for k,v in views.items() if v is not None}
     return psd,{'몸체':body,'얼굴 바탕':face,**({'머리 윤곽':stack[-1][1]} if stack[-1][0]=='Front Hair' else {}),'눈과 입':parts.crop(parts.getbbox()),'조립 확인':composite}

@@ -34,11 +34,12 @@ try:
         result=dict(reference=b64(buf.getvalue()))
     elif mode=='assemble':
         from library import pack
-        (psd,views),stack=master.layers(img,data['points'])
+        (psd,views),stack,registered=master.layers(img,data['points'],data.get('guide'))
         proof={title:master.thumbnail(frame) for title,frame in views.items()}
         psd.save('avatar.psd')
+        data['longLocks']=all(k in dict(stack) for k in ('Left Back Hair','Right Back Hair'))
         model,card=compile_psd(data)
-        result=dict(pack=pack(stack,data['points']),message='',points=data['points'],model=b64(model),zip=b64(card))
+        result=dict(registered=registered,pack=pack(stack,data['points']),message='',points=data['points'],model=b64(model),zip=b64(card))
     elif mode=='build':
         sheets={k:base64.b64decode(v) for k,v in data['sheets'].items()}
         psd,_=rig.build(sheets,data['points'],img.height/img.width)

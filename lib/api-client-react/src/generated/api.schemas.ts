@@ -23,7 +23,7 @@ export interface Mix {
   description: string;
   /**
      * @minItems 4
-     * @maxItems 4
+     * @maxItems 28
      * @items.maxLength 64
      */
   sources: string[];
@@ -105,6 +105,7 @@ export type PartLibrary200PacksItem = {
   name: string;
   tags: string;
   shape: number[];
+  slots: number[];
 };
 
 export type PartLibrary200 = {

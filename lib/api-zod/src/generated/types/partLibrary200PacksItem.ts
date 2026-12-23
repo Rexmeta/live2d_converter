@@ -11,4 +11,5 @@ export type PartLibrary200PacksItem = {
   name: string;
   tags: string;
   shape: number[];
+  slots: number[];
 };

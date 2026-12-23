@@ -210,3 +210,17 @@ mtime_ms = 1798066746646
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/522f2cf1-2bac-4d95-bdca-a58355f76ba6/d18eb97c-2045-4aa1-83c1-86c7261248aa"
 storage_version_token = "1798066770140435"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "8IpDGSm450DatK_naFW7Q"
+uri = "file://generated-artifacts/independent.jpg"
+type = "image"
+title = "긴 머리 캐릭터 · 독립 파츠 분리 검사"
+description = "위: 조립본, 얼굴 바탕, 몸통과 기본 이너, 겉옷. 아래: 앞머리, 옆머리, 뒷머리, 리본. 저장된 테스트 그림을 구분도 없이 자동 분리한 결과입니다."
+logical_id = "69a68a0e-60d1-4735-bfe1-d15a57d460bf"
+content_hash = "sha256:2e3602bcc904135de644acd819c04bdd33ac62a5c88affc94884c59582f181bc"
+size = 65759
+mtime_ms = 1798067919249
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/69a68a0e-60d1-4735-bfe1-d15a57d460bf/98ee7780-29b8-4c14-a872-7af9339829c8"
+storage_version_token = "1798067950267794"
+content_type = "image/jpeg"

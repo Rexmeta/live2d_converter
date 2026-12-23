@@ -2,7 +2,45 @@ import type {
   PartLibrary200PacksItem as Pack,
   Mix,
 } from "@workspace/api-client-react";
-export const groups = ["얼굴·머리", "눈", "입", "의상"];
+export const legacyGroups = ["얼굴·머리", "눈", "입", "의상"];
+export const detailedGroups = [
+  "얼굴 바탕",
+  "왼쪽 흰자",
+  "입 안",
+  "겉옷",
+  "몸통",
+  "앞머리",
+  "왼쪽 옆머리",
+  "오른쪽 옆머리",
+  "왼쪽 뒷머리",
+  "오른쪽 뒷머리",
+  "머리 장식",
+  "왼쪽 눈썹",
+  "오른쪽 눈썹",
+  "오른쪽 흰자",
+  "왼쪽 홍채",
+  "오른쪽 홍채",
+  "왼쪽 감은 눈",
+  "오른쪽 감은 눈",
+  "코",
+  "왼쪽 귀",
+  "오른쪽 귀",
+  "안경",
+  "왼쪽 볼",
+  "오른쪽 볼",
+  "왼쪽 눈빛",
+  "오른쪽 눈빛",
+  "혀",
+  "입술",
+];
+export const categories = [
+  { name: "얼굴", slots: [0, 18, 19, 20, 21, 22, 23] },
+  { name: "눈", slots: [1, 13, 14, 15, 24, 25, 16, 17, 11, 12] },
+  { name: "입", slots: [2, 26, 27] },
+  { name: "머리", slots: [5, 6, 7, 8, 9, 10] },
+  { name: "몸", slots: [4, 3] },
+];
+export const required = [0, 1, 2, 4, 13, 14, 15, 16, 17];
 export const tints: Record<Mix["color"], string> = {
   original: "원색",
   mint: "민트",
@@ -33,9 +71,35 @@ export function recommend(
   const sources = [...draft.sources];
   const matched = new Set<string>();
   let face = packs.find((p) => p.id === sources[0]) || packs[0];
+  const detailed = sources.length > 4;
+  const groups = detailed ? detailedGroups : legacyGroups;
   groups.forEach((group, i) => {
     if (locks[i]) return;
-    const ordered = packs
+    const related = [
+      [1, 13, 14, 15, 16, 17, 24, 25],
+      [2, 26, 27],
+      [5, 6, 7, 8, 9],
+      [11, 12],
+      [19, 20],
+      [22, 23],
+    ].find((set) => set.includes(i));
+    if (detailed && related && related[0] !== i) {
+      const preferred = packs.find((p) => p.id === sources[related[0]]);
+      if (preferred?.slots.includes(i)) {
+        sources[i] = preferred.id;
+        return;
+      }
+      if (!required.includes(i)) {
+        sources[i] = "";
+        return;
+      }
+    }
+    const available = packs.filter((p) => p.slots.includes(i));
+    if (!available.length) {
+      sources[i] = "";
+      return;
+    }
+    const ordered = available
       .map((p) => {
         const hits = tags.filter(
           (t) => p.tags.includes(t) && (t.endsWith("눈") ? i === 1 : i === 3),

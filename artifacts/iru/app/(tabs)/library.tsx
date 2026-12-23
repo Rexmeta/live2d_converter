@@ -26,7 +26,10 @@ import { KeyboardAwareScrollViewCompat as Scroll } from "@/components/KeyboardAw
 import { saveCard } from "@/components/studioFiles";
 import { Puppet } from "@/components/Puppet";
 import {
-  groups,
+  categories,
+  detailedGroups,
+  legacyGroups,
+  required,
   tints,
   palettes,
   recommend,
@@ -82,7 +85,13 @@ export default function Library() {
     }, [userId, refetch]),
   );
   const ready = !!userId && data && data.packs.length > 0;
-  const initial = data?.packs.find((p) => p.id === source)?.id;
+  const [older, chooseOlder] = useState<boolean>();
+  const hasLegacy = data?.packs.some((p) => p.slots.length === 4);
+  const hasNew = data?.packs.some((p) => p.slots.length > 4);
+  const legacy = !!hasLegacy && (!hasNew || !!older);
+  const sets =
+    data?.packs.filter((p) => (p.slots.length === 4) === legacy) ?? [];
+  const initial = sets.find((p) => p.id === source)?.id;
   return (
     <View
       style={{
@@ -96,7 +105,7 @@ export default function Library() {
           <Text style={s.title}>파츠 라이브러리</Text>
           <Text style={s.meta}>
             {ready
-              ? `${data.packs.length * 4}개 파츠   ·   ${data.recipes.length}개 레시피`
+              ? `${data.packs.reduce((n, p) => n + p.slots.length, 0)}개 파츠   ·   ${data.recipes.length}개 레시피`
               : "내 캐릭터로 만드는 새로운 조합"}
           </Text>
         </View>
@@ -106,12 +115,31 @@ export default function Library() {
           go={() => router.navigate("/")}
         />
       </View>
+      {ready && hasNew && hasLegacy && (
+        <View style={[s.wrap, s.row, { marginBottom: 12 }]}>
+          <Action
+            label="독립 파츠"
+            selected={!legacy}
+            go={() => chooseOlder(false)}
+          />
+          <Action
+            label="기존 세트"
+            selected={legacy}
+            go={() => chooseOlder(true)}
+          />
+        </View>
+      )}
       {ready ? (
         <Wizard
-          key={`${userId}-${visit}-${initial}`}
-          data={data}
+          key={`${userId}-${visit}-${initial}-${legacy}`}
+          data={{
+            packs: sets,
+            recipes: data.recipes.filter(
+              (r) => (r.sources.length === 4) === legacy,
+            ),
+          }}
           anchor={!!initial}
-          first={initial || data.packs[0].id}
+          first={initial || sets[0].id}
           reload={() => void refetch()}
         />
       ) : (
@@ -179,14 +207,19 @@ function Wizard({
   const { setDraft } = React.useContext(RemixDraft);
   const router = useRouter();
   const { packs, recipes } = data;
+  const selected = packs.find((p) => p.id === first) ?? packs[0];
+  const detailed = selected.slots.length > 4;
+  const groups = detailed ? detailedGroups : legacyGroups;
+  const [category, setCategory] = useState(0);
+  const positions = detailed ? categories[category].slots : [0, 1, 2, 3];
   const [mix, setMix] = useState<Mix>({
-    sources: Array(4).fill(first),
+    sources: groups.map((_, i) => (selected.slots.includes(i) ? first : "")),
     name: "새 캐릭터",
     description: "",
     color: "original",
   });
   const [step, go] = useState(0),
-    [locked, lock] = useState([anchor, false, false, false]),
+    [locked, lock] = useState(groups.map((_, i) => i === 0 && anchor)),
     [slot, select] = useState(0),
     [filter, search] = useState(""),
     [page, paginate] = useState(0),
@@ -199,16 +232,26 @@ function Wizard({
   const request = useMixParts();
   const face = packs.find((p) => p.id === mix.sources[0]) || packs[0];
   const pool = packs
+    .filter((p) => p.slots.includes(slot))
     .filter((p) =>
       `${p.name} ${p.tags}`.toLowerCase().includes(filter.trim().toLowerCase()),
     )
     .sort((a, b) => (slot ? distance(face, a) - distance(face, b) : 0));
   const visible = pool.slice(page * 9, page * 9 + 9);
-  const ids = [...new Set([...mix.sources, ...visible.map((p) => p.id)])].join(
-    ",",
-  );
+  const ids = [
+    ...new Set([...mix.sources.filter(Boolean), ...visible.map((p) => p.id)]),
+  ].join(",");
   const thumbs = usePartThumbs({ ids }, { query: { staleTime: 300000 } });
   function image(id: string, index: number) {
+    if (!id)
+      return (
+        <View
+          style={[s.image, { alignItems: "center", justifyContent: "center" }]}
+        >
+          <Feather name="minus" size={16} color={c.soft} />
+          <Text style={s.meta}>없음</Text>
+        </View>
+      );
     const png = thumbs.data?.find((t) => t.id === id)?.thumbs[index];
     return png ? (
       <Image
@@ -336,20 +379,46 @@ function Wizard({
                 <Action main icon="zap" label="추천 조합 만들기" go={suggest} />
                 <Action label="직접 파츠 고르기" go={() => go(1)} />
               </View>
-              <Text style={s.heading}>현재 조합</Text>
-              <View style={s.grid}>
-                {groups.map((g, i) => (
+              <Text style={s.heading}>
+                {detailed
+                  ? `현재 조합 · ${mix.sources.filter(Boolean).length}개 레이어`
+                  : "기존 세트 · 4그룹"}
+              </Text>
+              <Text style={s.meta}>
+                {detailed
+                  ? "머리카락과 장식, 몸통과 겉옷을 따로 고를 수 있어요."
+                  : "이전 세트는 4그룹으로 유지됩니다. 새 이미지로 만들면 독립 파츠로 저장돼요."}
+              </Text>
+              {detailed && (
+                <View style={s.row}>
+                  {categories.map((cat, k) => (
+                    <Action
+                      key={k}
+                      label={cat.name}
+                      selected={category === k}
+                      go={() => {
+                        setCategory(k);
+                        select(cat.slots[0]);
+                        search("");
+                        paginate(0);
+                      }}
+                    />
+                  ))}
+                </View>
+              )}
+              <View style={[s.grid, { flexWrap: "wrap" }]}>
+                {positions.map((i) => (
                   <Pressable
-                    testID={`시작 ${g}`}
-                    key={g}
-                    style={s.tile}
+                    testID={`시작 ${groups[i]}`}
+                    key={i}
+                    style={[s.tile, detailed && s.detail]}
                     onPress={() => {
                       select(i);
                       go(1);
                     }}
                   >
                     {image(mix.sources[i], i)}
-                    <Text style={s.copy}>{g}</Text>
+                    <Text style={s.copy}>{groups[i]}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -366,14 +435,14 @@ function Wizard({
                   style={s.card}
                   onPress={() => {
                     edit(r);
-                    lock([false, false, false, false]);
+                    lock(groups.map(() => false));
                     explain("저장한 레시피를 불러왔어요.");
                     go(1);
                   }}
                 >
                   <Text style={s.heading}>{r.name} ›</Text>
                   <Text style={s.meta}>
-                    {r.sources
+                    {[...new Set(r.sources.filter(Boolean))]
                       .map((id) => packs.find((p) => p.id === id)?.name)
                       .join(" · ")}{" "}
                     / {tints[r.color]}
@@ -400,12 +469,33 @@ function Wizard({
                   첫 세트예요. 의상 색을 바꾸거나 다른 이미지를 추가해 보세요.
                 </Text>
               )}
-              <View style={s.grid}>
-                {groups.map((g, i) => (
+              {detailed && (
+                <View style={s.row}>
+                  {categories.map((cat, k) => (
+                    <Action
+                      key={k}
+                      label={cat.name}
+                      selected={category === k}
+                      go={() => {
+                        setCategory(k);
+                        select(cat.slots[0]);
+                        search("");
+                        paginate(0);
+                      }}
+                    />
+                  ))}
+                </View>
+              )}
+              <View style={[s.grid, { flexWrap: "wrap" }]}>
+                {positions.map((i) => (
                   <Pressable
-                    key={g}
-                    testID={`선택 ${g}`}
-                    style={[s.tile, slot === i && s.active]}
+                    key={i}
+                    testID={`선택 ${groups[i]}`}
+                    style={[
+                      s.tile,
+                      detailed && s.detail,
+                      slot === i && s.active,
+                    ]}
                     onPress={() => {
                       select(i);
                       search("");
@@ -413,7 +503,7 @@ function Wizard({
                     }}
                   >
                     {image(mix.sources[i], i)}
-                    <Text style={s.copy}>{g}</Text>
+                    <Text style={s.copy}>{groups[i]}</Text>
                     <Text numberOfLines={1} style={s.meta}>
                       {packs.find((p) => p.id === mix.sources[i])?.name}
                     </Text>
@@ -436,6 +526,50 @@ function Wizard({
                   go={() => lock(locked.map((v, i) => (slot === i ? !v : v)))}
                 />
               </View>
+              {detailed && (
+                <View style={s.row}>
+                  {!required.includes(slot) && !!mix.sources[slot] && (
+                    <Action
+                      label={`${groups[slot]} 빼기`}
+                      icon="minus-circle"
+                      go={() => {
+                        edit({
+                          ...mix,
+                          sources: mix.sources.map((id, i) =>
+                            i === slot ? "" : id,
+                          ),
+                        });
+                        explain(
+                          "이 파츠를 뺐어요. 추천할 때도 비워 두려면 고정하세요.",
+                        );
+                      }}
+                    />
+                  )}
+                  {category !== 4 && (
+                    <Action
+                      label="선택 세트로 맞추기"
+                      go={() => {
+                        const p =
+                          packs.find((p) => p.id === mix.sources[slot]) || face;
+                        edit({
+                          ...mix,
+                          sources: mix.sources.map((id, i) =>
+                            positions.includes(i) &&
+                            !locked[i] &&
+                            i !== 4 &&
+                            i !== 3
+                              ? p.slots.includes(i)
+                                ? p.id
+                                : ""
+                              : id,
+                          ),
+                        });
+                        explain("고정한 파츠와 몸통·겉옷은 유지했어요.");
+                      }}
+                    />
+                  )}
+                </View>
+              )}
               <TextInput
                 style={s.field}
                 testID="파츠 검색"
@@ -640,6 +774,7 @@ const s = StyleSheet.create({
   copy: { color: c.ink, lineHeight: 21, fontSize: 14, flexShrink: 1 },
   row: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 9 },
   grid: { flexDirection: "row", gap: 7 },
+  detail: { flexBasis: "30%", flexGrow: 0, width: "30%" },
   tile: {
     flex: 1,
     minWidth: 0,

@@ -1,6 +1,6 @@
 import { Router, json } from "express";
 import { createHash, randomUUID } from "node:crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db, packs, recipes } from "@workspace/db";
 import { MixPartsBody } from "@workspace/api-zod";
 import { requireAuth, type AuthedRequest } from "../middlewares/requireAuth";
@@ -24,7 +24,7 @@ export async function storePack(owner: string, name: string, bundle: Bundle) {
   return row.id;
 }
 export async function ownedLayers(owner: string, sources: string[]) {
-  const ids = [...new Set(sources)];
+  const ids = [...new Set(sources.filter(Boolean))];
   const rows = await db
     .select({ id: packs.id, layers: packs.layers })
     .from(packs)
@@ -56,6 +56,9 @@ export function partsRouter(
           name: packs.name,
           tags: packs.tags,
           shape: packs.shape,
+          slots: sql<
+            number[]
+          >`(select coalesce(json_agg(pos-1 order by pos), '[]'::json) from jsonb_array_elements_text(${packs.thumbs}) with ordinality as piece(png,pos) where png <> '')`,
         })
         .from(packs)
         .where(eq(packs.owner, owner))
@@ -75,7 +78,7 @@ export function partsRouter(
   });
   api.get("/thumbs", async (req, res) => {
     const ids = String(req.query.ids || "").split(",");
-    if (ids.length > 16) return void res.sendStatus(400);
+    if (ids.length > 40) return void res.sendStatus(400);
     res.json(
       await db
         .select({ id: packs.id, thumbs: packs.thumbs })
@@ -93,7 +96,7 @@ export function partsRouter(
     if (!parsed.success || !parsed.data.name.trim())
       return void res
         .status(422)
-        .json({ message: "이름과 파츠 네 가지를 확인하세요." });
+        .json({ message: "이름과 파츠 선택을 확인하세요." });
     const { sources, name, description, color, build } = parsed.data;
     const owner = (req as AuthedRequest).userId;
     if (pending >= 3 || (build && building))
@@ -105,12 +108,22 @@ export function partsRouter(
     try {
       const layers = await ownedLayers(owner, sources);
       if (!layers)
+        return void res.status(404).json({
+          message:
+            "내 라이브러리에 없는 파츠입니다. 새로고침 후 다시 선택하세요.",
+        });
+      const detailed = sources.length === 28;
+      if (
+        (!detailed && sources.length !== 4) ||
+        !sources[0] ||
+        (!detailed && sources.includes("")) ||
+        Object.values(layers).some(
+          (v) => ((v as { version?: number }).version === 2) !== detailed,
+        )
+      )
         return void res
-          .status(404)
-          .json({
-            message:
-              "내 라이브러리에 없는 파츠입니다. 새로고침 후 다시 선택하세요.",
-          });
+          .status(422)
+          .json({ message: "기존 세트와 독립 파츠는 별도로 조합하세요." });
       const result = await engine(
         { ...parsed.data, packs: layers },
         build ? 90000 : 20000,
@@ -120,16 +133,14 @@ export function partsRouter(
         return void res.status(result.error).json({ message: result.message });
       if (build) {
         try {
-          await db
-            .insert(recipes)
-            .values({
-              id: randomUUID(),
-              owner,
-              sources,
-              name,
-              description,
-              color,
-            });
+          await db.insert(recipes).values({
+            id: randomUUID(),
+            owner,
+            sources,
+            name,
+            description,
+            color,
+          });
         } catch {
           result.message =
             "레시피를 저장하지 못했습니다. ZIP을 먼저 내려받아 주세요.";
@@ -137,12 +148,10 @@ export function partsRouter(
       }
       res.json(result);
     } catch {
-      res
-        .status(500)
-        .json({
-          message:
-            "파츠 조립을 완료하지 못했습니다. 다른 세트를 선택하거나 잠시 후 다시 시도하세요.",
-        });
+      res.status(500).json({
+        message:
+          "파츠 조립을 완료하지 못했습니다. 다른 세트를 선택하거나 잠시 후 다시 시도하세요.",
+      });
     } finally {
       pending--;
       if (build) building = false;

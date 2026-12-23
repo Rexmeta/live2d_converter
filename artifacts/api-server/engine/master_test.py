@@ -4,6 +4,8 @@ PYTHONPATH=$PWD/.cache/puppet/testlibs python3 artifacts/api-server/engine/maste
 import base64, io, json, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 from PIL import Image
+from independent import NAMES,REQUIRED
+from library import compose
 
 ENGINE = Path(__file__).resolve().parent
 
@@ -39,13 +41,23 @@ def check(path,target):
         assert not card.testzip()
         assert card.read('models/body-model.zip')==base64.b64decode(result['model'])
 
-    assert len(result['pack']['thumbs'])==4
+    thumbs=result['pack']['thumbs']
+    assert len(thumbs)==len(NAMES)==28
+    assert all(thumbs[i] for i in REQUIRED|{3,5,11,12,18,26,27})
+    assert result['pack']['layers']['version']==2
     return result['pack']['layers']
 
 
 def verify_mix(directory,cards,bundles):
     for a,b in [('0','1'),('1','0')]:
-        recipe=dict(packs=bundles,sources=[a,b,b,b],color='mint',name='mixed',description='')
+        base=[a if name in bundles[a]['items'] else '' for name in NAMES]
+        recipe=dict(packs=bundles,sources=base.copy(),color='mint',name='mixed',description='')
+        orig=dict(compose(recipe)[0]);recipe['sources'][3]=b
+        other=dict(compose(recipe)[0]);assert orig['Clothes'].tobytes()!=other['Clothes'].tobytes()
+        for k in orig.keys()-{'Clothes'}:assert orig[k].tobytes()==other[k].tobytes(),k
+        no_clothes=dict(compose({**recipe,'sources':[v if i not in (3,10) else '' for i,v in enumerate(base)]})[0]);assert 'Clothes' not in no_clothes and 'Headwear' not in no_clothes and 'Body' in no_clothes
+        for i in [5,6,7,8,9,10,14,15,24,25]:recipe['sources'][i]=b if NAMES[i] in bundles[b]['items'] else ''
+        mixed=dict(compose(recipe)[0]);assert orig['Face'].tobytes()==mixed['Face'].tobytes()
         preview=run('library',**recipe)
         assert preview['preview'] and not preview['zip']
         result=run('library',build=True,**recipe)

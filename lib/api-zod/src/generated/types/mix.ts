@@ -14,7 +14,7 @@ export interface Mix {
   description: string;
   /**
      * @minItems 4
-     * @maxItems 4
+     * @maxItems 28
      * @items.maxLength 64
      */
   sources: string[];

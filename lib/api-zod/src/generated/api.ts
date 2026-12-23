@@ -24,7 +24,7 @@ export const partLibraryResponseRecipesItemDescriptionMax = 4000;
 export const partLibraryResponseRecipesItemSourcesItemMax = 64;
 
 export const partLibraryResponseRecipesItemSourcesMin = 4;
-export const partLibraryResponseRecipesItemSourcesMax = 4;
+export const partLibraryResponseRecipesItemSourcesMax = 28;
 
 
 
@@ -33,7 +33,8 @@ export const PartLibraryResponse = zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "tags": zod.string(),
-  "shape": zod.array(zod.number())
+  "shape": zod.array(zod.number()),
+  "slots": zod.array(zod.int())
 })),
   "recipes": zod.array(zod.object({
   "name": zod.string().max(partLibraryResponseRecipesItemNameMax),
@@ -63,7 +64,7 @@ export const mixPartsBodyDescriptionMax = 4000;
 export const mixPartsBodySourcesItemMax = 64;
 
 export const mixPartsBodySourcesMin = 4;
-export const mixPartsBodySourcesMax = 4;
+export const mixPartsBodySourcesMax = 28;
 
 
 

@@ -5,7 +5,7 @@ import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
-import { drawMaster } from "../lib/redraw";
+import { drawMaster, drawGuide } from "../lib/redraw";
 import { requireAuth, type AuthedRequest } from "../middlewares/requireAuth";
 import { loadAccess } from "./settings";
 import { GeminiError } from "../lib/gemini";
@@ -27,6 +27,7 @@ type Result = {
   model: string;
 };
 type Job = {
+  guide?: string;
   userId: string;
   stage: string;
   history: Entry[];
@@ -176,6 +177,21 @@ async function generate(
           : result.message || "기준 그림 준비 완료",
         Boolean(result.review),
       );
+      record(job, `파츠 구분도 생성 · 이미지 ${attempt + 2}/3`);
+      try {
+        const mask = await drawGuide(
+          access,
+          Buffer.from(result.preview as string, "base64"),
+          (t) => record(job, t, true),
+        );
+        job.guide = mask.toString("base64");
+      } catch (e) {
+        record(
+          job,
+          `구분도 수신 실패 · ${e instanceof GeminiError ? e.message : "연결을 확인하세요."} 기준 그림으로 자동 분리합니다.`,
+          true,
+        );
+      }
       job.result = { ...result, masterId: id };
       return;
     }
@@ -185,15 +201,28 @@ async function generate(
   job.advice =
     "기준 그림은 다시 그리지 않습니다. 위치 초기화 후 두 눈과 입, 턱을 확인하고 다시 생성하세요.";
   record(job, "승인된 기준 그림 재사용 · Gemini 추가 호출 없음");
-  record(job, "턱선을 따라 머리와 몸체 분리 · 눈과 입 뒤의 바탕 복원");
+  record(job, "몸통과 의상 분리 · 이마와 목 바탕 복원");
+  record(job, "앞머리·좌우 옆머리·뒷머리 및 장식 분리 · 얼굴 레이어 구성");
   const built = await engine(
-    { ...data, image: master, mode: "assemble" },
+    {
+      ...data,
+      image: master,
+      guide: jobs.get(data.masterId ?? "")?.guide,
+      mode: "assemble",
+    },
     90000,
     "generate",
     (text) => record(job, text),
   );
   proofs(job, built);
   if (built.error) throw new Failure(built.message, built.error);
+  record(
+    job,
+    built.registered
+      ? "구분도 정렬 검사 통과"
+      : "구분도 미사용 · 자동 추정 결과에서 머리·장식·의상 경계를 확인하세요.",
+    !built.registered,
+  );
   let packId: string | undefined;
   try {
     packId = await storePack(
@@ -201,7 +230,10 @@ async function generate(
       data.name,
       built.pack as Parameters<typeof storePack>[2],
     );
-    record(job, "내 라이브러리 · 얼굴과 머리, 눈, 입, 의상 저장 완료");
+    record(
+      job,
+      `내 라이브러리 · 독립 파츠 ${(built.pack as { thumbs: string[] }).thumbs.filter(Boolean).length}개 저장 완료`,
+    );
   } catch {
     record(
       job,

@@ -40,12 +40,13 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, name, tags, shape]
+                      required: [id, name, tags, shape, slots]
                       properties:
                         id: {type: string}
                         name: {type: string}
                         tags: {type: string}
                         shape: {type: array, items: {type: number}}
+                        slots: {type: array, items: {type: integer}}
                   recipes:
                     type: array
                     items: {$ref: '#/components/schemas/Mix'}
@@ -174,7 +175,7 @@ components:
       properties:
         name: {type: string, maxLength: 80}
         description: {type: string, maxLength: 4000}
-        sources: {type: array, minItems: 4, maxItems: 4, items: {type: string, maxLength: 64}}
+        sources: {type: array, minItems: 4, maxItems: 28, items: {type: string, maxLength: 64}}
         color: {type: string, enum: [original, mint, violet, rose, ocean]}
         build: {type: boolean}
     HealthStatus:
