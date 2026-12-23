@@ -45,7 +45,7 @@ const styles = [
   [
     "faithful",
     "원작 중심",
-    "의상과 색감, 화풍을 최대한 유지하면서 가려진 얼굴과 상반신을 새로 그립니다.",
+    "원본의 색감과 특징을 우선해 지원하는 셀 애니메이션 형태로 재해석합니다.",
   ],
   [
     "mascot",
@@ -55,9 +55,9 @@ const styles = [
 ] as const;
 const tips = [
   "PNG, JPG, WebP, GIF, BMP, TIFF, AVIF를 지원합니다. 움직이는 이미지는 첫 장을 사용합니다. 여러 대상이 있으면 중앙의 주요 대상 하나를 참고합니다.",
-  "Gemini가 정면 기준 그림과 색상 구분도를 그립니다. 보통 2장, 구도 보완 시 3장입니다. 구분도가 맞지 않으면 기준 그림에서 경계를 추정합니다.",
-  "기준 그림에서 눈과 입, 턱 위치를 확인하세요. 점을 드래그하거나 원하는 위치를 누르세요. 눈 크기는 양쪽에 적용됩니다.",
-  "파츠 조립에는 추가 이미지 요청이 없습니다. 기준 그림은 서버에서 최대 1시간 보관합니다. 뒤로 가서 새로 그리면 비용이 발생합니다.",
+  "Gemini가 원본의 색과 형태를 설계하면 각 파츠를 빈 투명 레이어에 그립니다. 추가 채색은 선택한 파츠만 개별 요청하며 윤곽이 맞지 않으면 기본 작화를 유지합니다.",
+  "파츠 합성본에서 눈과 입, 턱 위치를 확인하세요. 점을 드래그하거나 원하는 위치를 누르세요. 눈 크기는 양쪽에 적용됩니다.",
+  "파츠 조립에는 추가 이미지 요청이 없습니다. 파츠 합성본은 서버에서 최대 1시간 보관합니다. 뒤로 가서 새로 그리면 비용이 발생합니다.",
   "움직임 검사 후 AIRI 카드 또는 Live2D 모델 ZIP을 저장할 수 있습니다.",
 ];
 export default function Studio() {
@@ -83,6 +83,7 @@ export default function Studio() {
       zip: string;
       model: string;
       packId?: string;
+      sourcesZip?: string;
     }>({ zip: "", model: "" });
   const [crop, setCrop] = useState<{
     uri: string;
@@ -96,6 +97,7 @@ export default function Studio() {
   const [advice, setAdvice] = useState("");
   const [styleIndex, setStyleIndex] = useState(0);
   const [masterId, setMasterId] = useState("");
+  const [details, setDetails] = useState<number[]>([]);
   const [automatic, setAutomatic] = useState(true);
   React.useEffect(
     () => () => {
@@ -168,7 +170,7 @@ export default function Studio() {
       setNote("갤러리에서 이미지를 다시 선택하세요.");
     }
   }
-  async function run(modelOnly = false) {
+  async function run(modelOnly = false, sources = false) {
     if (problem) return;
     if (!name.trim()) {
       setNote("캐릭터 이름을 입력하세요.");
@@ -190,14 +192,14 @@ export default function Studio() {
     if (stage !== 2) {
       setAdvice("");
       event(
-        stage ? "기준점 적용" : `기준 그림 준비 · ${styles[styleIndex][1]}`,
+        stage ? "기준점 적용" : `파츠 합성본 준비 · ${styles[styleIndex][1]}`,
       );
     }
     try {
       if (stage === 2) {
         await saveCard(
-          modelOnly ? result.model : result.zip,
-          `${name.trim()}-${modelOnly ? "Live2D" : "AIRI"}`,
+          sources ? result.sourcesZip! : modelOnly ? result.model : result.zip,
+          `${name.trim()}-${sources ? "Layers" : modelOnly ? "Live2D" : "AIRI"}`,
         );
         setSaved(true);
         return;
@@ -214,6 +216,7 @@ export default function Studio() {
             image: sourceId ? "" : image,
             masterId: sourceId || undefined,
             repair: !sourceId,
+            detailSlots: sourceId ? [] : details,
             drawingStyle: styles[styleIndex][0],
             name: name.trim(),
             description,
@@ -701,7 +704,7 @@ export default function Studio() {
             <>
               <View style={s.row}>
                 <Text style={s.label}>
-                  {masterId ? "기준 그림" : "원본"} · 기준점 확인
+                  {masterId ? "파츠 합성본" : "원본"} · 기준점 확인
                 </Text>
                 {button(
                   "초기화",
@@ -790,7 +793,7 @@ export default function Studio() {
           )}
           {!stage && (
             <View style={{ gap: 9 }}>
-              <Text style={s.label}>기준 그림 스타일</Text>
+              <Text style={s.label}>캐릭터 설계 방식</Text>
               <View style={s.inline}>
                 {styles.map(([, label], i) =>
                   button(
@@ -804,6 +807,45 @@ export default function Studio() {
                 )}
               </View>
               <Text style={s.meta}>{styles[styleIndex][2]}</Text>
+              <Text style={[s.label, { marginTop: 10 }]}>
+                파츠별 정밀 채색 · 선택
+              </Text>
+              <Text style={s.meta}>
+                기본 작화에서도 각 파츠를 따로 그립니다. 질감과 명암을 더할
+                파츠만 선택하세요.
+              </Text>
+              <View style={[s.inline, { flexWrap: "wrap" }]}>
+                {[
+                  "의상",
+                  "앞머리",
+                  "왼쪽 옆머리",
+                  "오른쪽 옆머리",
+                  "왼쪽 뒷머리",
+                  "오른쪽 뒷머리",
+                  "머리 장식",
+                ].map((label, i) => {
+                  const id = [3, 5, 6, 7, 8, 9, 10][i],
+                    selected = details.includes(id);
+                  return button(
+                    label,
+                    () =>
+                      setDetails((prev) =>
+                        prev.includes(id)
+                          ? prev.filter((k) => k !== id)
+                          : [...prev, id],
+                      ),
+                    <Text style={[s.small, selected && s.tint]}>
+                      {selected ? "✓ " : ""}
+                      {label}
+                    </Text>,
+                    [s.chip, selected && { borderColor: c.lavender }],
+                  );
+                })}
+              </View>
+              <Text style={s.meta}>
+                추가 이미지 요청 최대 {details.length}회 · 없는 파츠는
+                건너뜁니다. 검사에서 제외된 채색에도 비용이 발생할 수 있습니다.
+              </Text>
             </View>
           )}
           {!stage &&
@@ -815,6 +857,14 @@ export default function Studio() {
                 <Text style={s.small}>생성 전에 파츠 위치 직접 보정</Text>
               </View>,
               { paddingVertical: 4 },
+            )}
+          {stage === 2 &&
+            result.sourcesZip &&
+            button(
+              "파츠 원본 저장",
+              () => run(false, true),
+              <Text style={s.tint}>파츠 원본 저장 · PSD + 투명 PNG</Text>,
+              s.chip,
             )}
           {stage === 2 && saved && (
             <Text style={[s.meta, { color: c.accent2 }]}>
@@ -860,7 +910,7 @@ export default function Studio() {
                 <Text style={s.action}>
                   {
                     [
-                      automatic ? "Live2D 자동 생성" : "기준 그림 만들기",
+                      automatic ? "Live2D 자동 생성" : "파츠 그리기",
                       problem ? "기준점을 확인하세요" : "이 위치로 모델 생성",
                       Platform.OS === "web"
                         ? "AIRI ZIP 다운로드"
@@ -889,8 +939,8 @@ export default function Studio() {
           ) : (
             <Text style={[s.meta, { textAlign: "center" }]}>
               {stage
-                ? "같은 기준 그림으로 1시간 동안 추가 이미지 비용 없이 조정할 수 있습니다."
-                : "Gemini 기준 그림 + 파츠 구분도 2장 · 구도 보완 시 최대 3장 비용 발생"}
+                ? "같은 파츠 합성본으로 1시간 동안 추가 이미지 비용 없이 조정할 수 있습니다."
+                : "Gemini 설계 1회 + 선택한 파츠별 추가 채색 비용이 발생합니다."}
             </Text>
           )}
           {!busy && !!history.length && (

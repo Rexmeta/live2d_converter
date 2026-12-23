@@ -69,6 +69,7 @@ export interface PuppetResult {
   message: string;
   zip: string;
   packId?: string;
+  sourcesZip?: string;
   model: string;
   masterId?: string;
   preview?: string;
@@ -95,6 +96,8 @@ export interface PuppetInput {
   repair?: boolean;
   masterId?: string;
   drawingStyle?: PuppetInputDrawingStyle;
+  /** @maxItems 7 */
+  detailSlots?: number[];
   name: string;
   description: string;
   points: number[];

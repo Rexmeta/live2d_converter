@@ -18,7 +18,7 @@ export class GeminiError extends Error {
 
 export type GeminiAccess = { key: string; model: string };
 
-function explain(status: number, detail: string): GeminiError {
+export function explain(status: number, detail: string): GeminiError {
   if (status === 400 && /API key|API_KEY/i.test(detail))
     return new GeminiError(
       422,
@@ -77,44 +77,36 @@ export async function editImage(
       imageConfig: { aspectRatio: "1:1" },
     },
   };
-  let failure: GeminiError | undefined;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt) retry(`${failure?.message} API 재시도 ${attempt}/2`);
-    if (attempt) await new Promise((r) => setTimeout(r, 2500 * attempt));
-    const res = await fetch(`${API}/models/${access.model}:generateContent`, {
-      method: "POST",
-      headers: {
-        "x-goog-api-key": access.key,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(120000),
-    });
-    if (!res.ok) {
-      failure = explain(res.status, await res.text());
-      if (res.status >= 500) continue;
-      throw failure;
-    }
-    const json = (await res.json()) as {
-      promptFeedback?: { blockReason?: string };
-      candidates?: { finishReason?: string; content?: { parts?: Part[] } }[];
-    };
-    const reason =
-      json.promptFeedback?.blockReason ?? json.candidates?.[0]?.finishReason;
-    if (reason && /SAFETY|BLOCK|PROHIBITED|RECITATION/.test(reason))
-      throw new GeminiError(
-        422,
-        "Gemini가 안전 또는 콘텐츠 정책에 따라 이미지 생성을 거절했습니다. 사용 권한이 있는 다른 캐릭터를 선택하세요.",
-      );
-    const part = json.candidates?.[0]?.content?.parts?.find(
-      (p) => p.inlineData?.data,
-    );
-    if (part?.inlineData?.data)
-      return Buffer.from(part.inlineData.data, "base64");
-    throw new GeminiError(
-      502,
-      "Gemini가 이미지를 돌려주지 않았습니다. 다시 시도하세요.",
-    );
+  const res = await fetch(`${API}/models/${access.model}:generateContent`, {
+    method: "POST",
+    headers: {
+      "x-goog-api-key": access.key,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(120000),
+  });
+  if (!res.ok) {
+    throw explain(res.status, await res.text());
   }
-  throw failure!;
+  const json = (await res.json()) as {
+    promptFeedback?: { blockReason?: string };
+    candidates?: { finishReason?: string; content?: { parts?: Part[] } }[];
+  };
+  const reason =
+    json.promptFeedback?.blockReason ?? json.candidates?.[0]?.finishReason;
+  if (reason && /SAFETY|BLOCK|PROHIBITED|RECITATION/.test(reason))
+    throw new GeminiError(
+      422,
+      "Gemini가 안전 또는 콘텐츠 정책에 따라 이미지 생성을 거절했습니다. 사용 권한이 있는 다른 캐릭터를 선택하세요.",
+    );
+  const part = json.candidates?.[0]?.content?.parts?.find(
+    (p) => p.inlineData?.data,
+  );
+  if (part?.inlineData?.data)
+    return Buffer.from(part.inlineData.data, "base64");
+  throw new GeminiError(
+    502,
+    "Gemini가 이미지를 돌려주지 않았습니다. 다시 시도하세요.",
+  );
 }

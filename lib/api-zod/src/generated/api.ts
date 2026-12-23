@@ -81,6 +81,7 @@ export const MixPartsResponse = zod.object({
   "message": zod.string(),
   "zip": zod.string(),
   "packId": zod.string().optional(),
+  "sourcesZip": zod.string().optional(),
   "model": zod.string(),
   "masterId": zod.string().optional(),
   "preview": zod.string().optional(),
@@ -99,11 +100,16 @@ export const MixPartsResponse = zod.object({
 })
 
 
+export const makePuppetBodyDetailSlotsMax = 7;
+
+
+
 export const MakePuppetBody = zod.object({
   "image": zod.string(),
   "repair": zod.boolean().optional(),
   "masterId": zod.string().optional(),
   "drawingStyle": zod.enum(['auto', 'faithful', 'mascot']).optional(),
+  "detailSlots": zod.array(zod.int()).max(makePuppetBodyDetailSlotsMax).optional(),
   "name": zod.string(),
   "description": zod.string(),
   "points": zod.array(zod.number())
@@ -114,6 +120,7 @@ export const MakePuppetResponse = zod.object({
   "message": zod.string(),
   "zip": zod.string(),
   "packId": zod.string().optional(),
+  "sourcesZip": zod.string().optional(),
   "model": zod.string(),
   "masterId": zod.string().optional(),
   "preview": zod.string().optional(),
@@ -141,6 +148,7 @@ export const GetPuppetJobResponse = zod.object({
   "message": zod.string(),
   "zip": zod.string(),
   "packId": zod.string().optional(),
+  "sourcesZip": zod.string().optional(),
   "model": zod.string(),
   "masterId": zod.string().optional(),
   "preview": zod.string().optional(),

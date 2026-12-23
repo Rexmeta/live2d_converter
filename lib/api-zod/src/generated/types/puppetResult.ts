@@ -12,6 +12,7 @@ export interface PuppetResult {
   message: string;
   zip: string;
   packId?: string;
+  sourcesZip?: string;
   model: string;
   masterId?: string;
   preview?: string;

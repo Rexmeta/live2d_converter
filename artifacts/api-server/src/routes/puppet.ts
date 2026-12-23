@@ -5,7 +5,7 @@ import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
-import { drawMaster, drawGuide } from "../lib/redraw";
+import { design, paintDetail, detailNames } from "../lib/redraw";
 import { requireAuth, type AuthedRequest } from "../middlewares/requireAuth";
 import { loadAccess } from "./settings";
 import { GeminiError } from "../lib/gemini";
@@ -27,7 +27,7 @@ type Result = {
   model: string;
 };
 type Job = {
-  guide?: string;
+  art?: { plan: Record<string, unknown>; items: unknown; base: unknown };
   userId: string;
   stage: string;
   history: Entry[];
@@ -118,111 +118,123 @@ async function generate(
   data: PuppetInput,
   job: Job,
   id: string,
-  master?: string,
+  art?: Job["art"],
 ) {
-  if (!master) {
+  if (!art) {
     job.stage = "portrait";
     job.advice =
-      "한 장의 이미지에서 가장 큰 피사체를 기준으로 그립니다. 캐릭터가 아닌 경우 마스코트 방식을 선택하세요.";
+      "이미지를 읽고 형태와 색을 설계합니다. 원본 픽셀은 모델에 사용하지 않습니다.";
     const access = await loadAccess(job.userId);
     if (!access) throw new Failure("설정에서 Gemini API 키를 등록하세요.", 428);
-    record(job, `입력 파일 확인 · ${access.model}`);
+    record(job, "입력 확인 · 캐릭터 디자인 분석");
     const prepared = await engine({ ...data, mode: "prepare" }, 40000);
     if (prepared.error) throw new Failure(prepared.message, prepared.error);
-    const reference = Buffer.from(prepared.reference as string, "base64");
-    let correction = "";
-    for (let attempt = 0; attempt < 2; attempt++) {
-      record(
-        job,
-        attempt
-          ? "구도 변경 · 기준 그림 1회 보완"
-          : "정면 기준 그림 생성 · 얼굴과 상반신 배치",
-      );
-      let raw: Buffer;
-      try {
-        raw = await drawMaster(
-          access,
-          reference,
-          data.drawingStyle ?? "auto",
-          correction,
-          (t) => record(job, t, true),
-        );
-      } catch (e) {
-        if (e instanceof GeminiError) {
-          job.advice = e.message;
-          throw new Failure(e.message, e.status);
+    const plan = await design(
+      access,
+      prepared.reference as string,
+      data.drawingStyle ?? "auto",
+      (t) => record(job, t),
+    ).catch((e) => {
+      const msg =
+        e instanceof GeminiError
+          ? e.message
+          : "Gemini 설계 응답이 지연되었습니다. 연결 상태를 확인하세요.";
+      job.advice = msg;
+      throw new Failure(msg, e instanceof GeminiError ? e.status : 502);
+    });
+    const slots = [...new Set(data.detailSlots ?? [])].filter((n) =>
+      Object.hasOwn(detailNames, n),
+    );
+    record(job, "투명 캔버스별 작화 · 두상, 눈과 입, 목과 의상, 머리카락");
+    const draft = await engine({ mode: "draft", plan, slots }, 50000, "studio");
+    if (draft.error) throw new Failure(draft.message, draft.error);
+    const guides = draft.guides as Record<number, string>;
+    const passes: Record<number, string> = {};
+    const failed: string[] = [];
+    const pending = slots.filter((n) => guides[n]);
+    record(
+      job,
+      `독립 레이어 ${Object.keys(draft.items as object).length}개 완성 · 추가 작화 ${pending.length}개`,
+    );
+    let stop = false;
+    const worker = async () => {
+      while (pending.length && !stop) {
+        const index = pending.shift()!;
+        const label = detailNames[index][0];
+        record(job, `${label} 단독 채색 요청 · ${access.model}`);
+        try {
+          const painted = await paintDetail(
+            access,
+            index,
+            guides[index],
+            String(plan.artDirection),
+            (t) => record(job, t, true),
+          );
+          passes[index] = painted.toString("base64");
+          record(job, `${label} 채색 수신`);
+        } catch (e) {
+          const info = e instanceof GeminiError ? e.message : "응답 시간 초과";
+          failed.push(label);
+          record(job, `${label} · ${info} 기본 작화를 유지합니다.`, true);
+          if (e instanceof GeminiError && [403, 404, 429].includes(e.status))
+            stop = true;
         }
-        throw new Failure(
-          "Gemini 응답을 받지 못했습니다. 네트워크 연결을 확인하세요.",
-          502,
-        );
       }
-      record(job, "배경 분리 · 얼굴 크기와 눈·입·턱 확인");
-      const result = await engine(
-        { image: raw.toString("base64"), mode: "master" },
-        40000,
-      );
-      proofs(job, result);
-      if (result.error) {
-        if (attempt)
-          throw new Failure(`기준 그림 검사: ${result.message}`, result.error);
-        correction = result.message;
-        record(job, correction, true);
-        continue;
-      }
+    };
+    await Promise.all([worker(), worker()]);
+    for (const index of pending) failed.push(detailNames[index][0]);
+    record(job, "각 파츠의 윤곽·여백·색상 검사 후 첫 합성");
+    const proof = await engine(
+      {
+        mode: "proof",
+        items: draft.items,
+        base: draft.points,
+        points: draft.points,
+        passes,
+      },
+      55000,
+      "studio",
+    );
+    proofs(job, proof);
+    if (proof.error) throw new Failure(proof.message, proof.error);
+    for (const n of proof.rejected as number[]) {
+      failed.push(detailNames[n][0]);
       record(
         job,
-        result.review
-          ? `기준점 확인 필요 · ${result.message}`
-          : result.message || "기준 그림 준비 완료",
-        Boolean(result.review),
+        `${detailNames[n][0]} · 윤곽이나 색상이 달라 추가 채색 제외`,
+        true,
       );
-      record(job, `파츠 구분도 생성 · 이미지 ${attempt + 2}/3`);
-      try {
-        const mask = await drawGuide(
-          access,
-          Buffer.from(result.preview as string, "base64"),
-          (t) => record(job, t, true),
-        );
-        job.guide = mask.toString("base64");
-      } catch (e) {
-        record(
-          job,
-          `구분도 수신 실패 · ${e instanceof GeminiError ? e.message : "연결을 확인하세요."} 기준 그림으로 자동 분리합니다.`,
-          true,
-        );
-      }
-      job.result = { ...result, masterId: id };
-      return;
     }
+    job.art = { plan, items: proof.items, base: draft.points };
+    delete proof.items;
+    delete proof.rejected;
+    if (failed.length) {
+      proof.review = true;
+      proof.message = `${failed.join(", ")}: 추가 채색을 적용하지 않았습니다. 기본 작화를 확인한 뒤 조립하세요.`;
+      record(job, proof.message, true);
+    } else record(job, "독립 작화와 조립 위치 확인 완료");
+    job.result = { ...proof, masterId: id };
     return;
   }
   job.stage = "rig";
   job.advice =
-    "기준 그림은 다시 그리지 않습니다. 위치 초기화 후 두 눈과 입, 턱을 확인하고 다시 생성하세요.";
-  record(job, "승인된 기준 그림 재사용 · Gemini 추가 호출 없음");
-  record(job, "몸통과 의상 분리 · 이마와 목 바탕 복원");
-  record(job, "앞머리·좌우 옆머리·뒷머리 및 장식 분리 · 얼굴 레이어 구성");
+    "완성된 개별 레이어는 유지됩니다. 위치 초기화 후 다시 조립하세요.";
+  record(job, "원본 이미지 없이 독립 레이어 조립 · 추가 Gemini 호출 없음");
   const built = await engine(
     {
-      ...data,
-      image: master,
-      guide: jobs.get(data.masterId ?? "")?.guide,
-      mode: "assemble",
+      mode: "build",
+      ...art,
+      points: data.points,
+      name: data.name,
+      description: data.description,
     },
-    90000,
-    "generate",
+    110000,
+    "studio",
     (text) => record(job, text),
   );
   proofs(job, built);
   if (built.error) throw new Failure(built.message, built.error);
-  record(
-    job,
-    built.registered
-      ? "구분도 정렬 검사 통과"
-      : "구분도 미사용 · 자동 추정 결과에서 머리·장식·의상 경계를 확인하세요.",
-    !built.registered,
-  );
+  record(job, "파츠 원본 PSD 및 투명 PNG 묶음 제작 완료");
   let packId: string | undefined;
   try {
     packId = await storePack(
@@ -243,6 +255,7 @@ async function generate(
   }
   job.result = {
     packId,
+    sourcesZip: built.sourcesZip,
     points: data.points,
     message: "",
     zip: built.zip as string,
@@ -365,23 +378,14 @@ router.post(
     res.set("Cache-Control", "no-store");
     if (points.length || parsed.data.repair) {
       const { userId } = req as AuthedRequest;
-      let master: string | undefined;
+      let art: Job["art"];
       if (points.length) {
         const source = jobs.get(parsed.data.masterId ?? "");
-        if (
-          !source ||
-          source.userId !== userId ||
-          !source.result ||
-          !("preview" in source.result) ||
-          typeof source.result.preview !== "string"
-        ) {
-          fail(
-            "기준 그림 보관 시간이 지났습니다. 뒤로 가서 다시 시작하세요.",
-            410,
-          );
+        if (!source?.art || source.userId !== userId) {
+          fail("독립 작화 보관 시간이 지났습니다. 새로 설계하세요.", 410);
           return;
         }
-        master = source.result.preview;
+        art = source.art;
       }
       const id = randomUUID();
       const job: Job = {
@@ -391,7 +395,7 @@ router.post(
         updated: Date.now(),
       };
       jobs.set(id, job);
-      generate(parsed.data, job, id, master)
+      generate(parsed.data, job, id, art)
         .catch((err) => {
           job.failure =
             err instanceof Failure

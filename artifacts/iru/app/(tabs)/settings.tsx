@@ -129,7 +129,8 @@ export default function Settings() {
               <Pressable accessibilityRole="link" onPress={() => Linking.openURL("https://aistudio.google.com/apikey")}>
                 <Text style={{ color: c.lavender, fontSize: 13 }}>Google AI Studio에서 키 발급받기</Text>
               </Pressable>
-              <Text style={ui.label}>이미지 모델</Text>
+              <Text style={ui.label}>파츠 정밀 채색 모델</Text>
+              <Text style={ui.meta}>설계에는 사용 가능한 Gemini 이미지 분석 모델을 자동 선택합니다. 아래 모델은 추가 채색에만 사용합니다.</Text>
               <View style={{ gap: 8 }}>
                 {data.models.map((m) => (
                   <Pressable

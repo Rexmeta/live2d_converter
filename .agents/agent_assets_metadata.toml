@@ -224,3 +224,45 @@ mtime_ms = 1798067919249
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/69a68a0e-60d1-4735-bfe1-d15a57d460bf/98ee7780-29b8-4c14-a872-7af9339829c8"
 storage_version_token = "1798067950267794"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "RYwdmJOkpoFFxfVsrdUHW"
+uri = "file://generated-artifacts/cel-motion.jpg"
+type = "image"
+title = "테스트 모델 2종 · 동작 비교"
+description = "테스트 설계로 만든 모델의 메시와 텍스처를 이용한 비교 렌더링입니다. 왼쪽부터 기본, 눈 감기, 입 벌리기, 고개 기울이기입니다."
+logical_id = "dac1093e-a6fa-4372-b3b0-1c02c8e15a39"
+content_hash = "sha256:0a8d34f1e39f0a2d50977cc2da2f2ca2a3f129a946fb341293e781183395b169"
+size = 270923
+mtime_ms = 1798069035704
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/dac1093e-a6fa-4372-b3b0-1c02c8e15a39/0035e1d5-355b-495c-a5da-24357435cd06"
+storage_version_token = "1798069047053704"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "8TY2Nn0N2X1cImIoaeNxF"
+uri = "file://generated-artifacts/cel-layers.zip"
+type = "unspecified"
+title = "트윈테일 모델 · 독립 파츠 27개"
+description = "레이어 PSD, 파츠별 투명 PNG, 위치와 설계 정보가 들어 있습니다."
+logical_id = "ba9c78dd-4b45-44f6-9b3c-3be1030cafec"
+content_hash = "sha256:01fd361941e7cc9691ef019c43a334517056d9f713cd00866e4a49abc0e71d79"
+size = 1709826
+mtime_ms = 1798069035708
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/ba9c78dd-4b45-44f6-9b3c-3be1030cafec/d6f4d265-f3c6-41e3-8c0d-e8b93a19705a"
+storage_version_token = "1798069048324392"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "FoyfIp5gkNvGtFvBtnTAP"
+uri = "file://generated-artifacts/cel-model.zip"
+type = "unspecified"
+title = "트윈테일 모델 · Live2D ZIP"
+description = "독립 작화로 제작해 모션을 확인한 테스트 모델입니다."
+logical_id = "937e1382-dedd-4a1f-b550-e64dce6b4e65"
+content_hash = "sha256:19670abbf14b7d0dc8ee3e4c872dc6cc2668c275d69f3920ffda5e000875a7dd"
+size = 994207
+mtime_ms = 1798069035716
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/937e1382-dedd-4a1f-b550-e64dce6b4e65/05349289-8cea-45fc-91f3-db106be7823d"
+storage_version_token = "1798069049599283"
+content_type = "application/octet-stream"

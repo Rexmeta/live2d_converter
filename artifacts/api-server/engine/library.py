@@ -48,6 +48,18 @@ def compose(data):
     if len(ids)!=len(NAMES) or any(not ids[i] for i in REQUIRED):
         raise ValueError('얼굴, 몸통, 양쪽 눈과 입을 선택하세요.')
     face=packs[ids[0]];size=tuple(face['size']);dst=face['anchors']
+    if face.get('origin')=='cel':
+        from studio import position,preview as flatten
+        selected={}
+        for key in set(ids)-{''}:
+            source=packs[key]
+            subset={NAMES[i]:source['items'][NAMES[i]] for i in ORDER if ids[i]==key}
+            selected.update(position(subset,source['anchors'],dst,absolute=True))
+        if data['color']!='original' and 'Clothes' in selected:
+            img=selected['Clothes'];tone=ImageOps.colorize(img.convert('L'),'#171326','white',COLORS[data['color']]).convert('RGBA')
+            tone.putalpha(img.getchannel('A'));selected['Clothes']=Image.blend(img,tone,.75)
+        stack=[(NAMES[i],selected[NAMES[i]]) for i in ORDER if ids[i]]
+        return stack,size,flatten(stack)
     stack=[];preview=Image.new('RGBA',size)
     for i in ORDER:
         if not ids[i]:continue
@@ -148,6 +160,10 @@ def finish(data,stack,size,preview):
         psd,_=master.render(stack,size);psd.save('avatar.psd')
         data['longLocks']=all(k in dict(stack) for k in ('Left Back Hair','Right Back Hair'))
         model,card=compile_psd(data)
+        face=data['packs'][data['sources'][0]]
+        if face.get('origin')=='cel':
+            from studio import source_files
+            result['sourcesZip']=source_files(stack,[v/size[1 if i in (1,3,5,7) else 0] for i,v in enumerate(face['anchors'])])
         result.update(model=base64.b64encode(model).decode(),zip=base64.b64encode(card).decode())
     return result
 

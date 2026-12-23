@@ -85,12 +85,15 @@ export default function Library() {
     }, [userId, refetch]),
   );
   const ready = !!userId && data && data.packs.length > 0;
-  const [older, chooseOlder] = useState<boolean>();
-  const hasLegacy = data?.packs.some((p) => p.slots.length === 4);
-  const hasNew = data?.packs.some((p) => p.slots.length > 4);
-  const legacy = !!hasLegacy && (!hasNew || !!older);
-  const sets =
-    data?.packs.filter((p) => (p.slots.length === 4) === legacy) ?? [];
+  const [choice, choose] = useState<number>();
+  const generation = (p: { slots: number[]; tags: string }) =>
+    p.slots.length === 4 ? 0 : p.tags.startsWith("독립 작화") ? 2 : 1;
+  const modes = [2, 1, 0].filter((k) =>
+    data?.packs.some((p) => generation(p) === k),
+  );
+  const mode =
+    choice !== undefined && modes.includes(choice) ? choice : modes[0];
+  const sets = data?.packs.filter((p) => generation(p) === mode) ?? [];
   const initial = sets.find((p) => p.id === source)?.id;
   return (
     <View
@@ -115,27 +118,25 @@ export default function Library() {
           go={() => router.navigate("/")}
         />
       </View>
-      {ready && hasNew && hasLegacy && (
-        <View style={[s.wrap, s.row, { marginBottom: 12 }]}>
-          <Action
-            label="독립 파츠"
-            selected={!legacy}
-            go={() => chooseOlder(false)}
-          />
-          <Action
-            label="기존 세트"
-            selected={legacy}
-            go={() => chooseOlder(true)}
-          />
+      {ready && modes.length > 1 && (
+        <View style={[s.wrap, s.row, { marginBottom: 12, flexWrap: "wrap" }]}>
+          {modes.map((k) => (
+            <Action
+              key={k}
+              label={["기존 세트", "이전 분리", "독립 작화"][k]}
+              selected={mode === k}
+              go={() => choose(k)}
+            />
+          ))}
         </View>
       )}
       {ready ? (
         <Wizard
-          key={`${userId}-${visit}-${initial}-${legacy}`}
+          key={`${userId}-${visit}-${initial}-${mode}`}
           data={{
             packs: sets,
-            recipes: data.recipes.filter(
-              (r) => (r.sources.length === 4) === legacy,
+            recipes: data.recipes.filter((r) =>
+              r.sources.every((id) => !id || sets.some((p) => p.id === id)),
             ),
           }}
           anchor={!!initial}
@@ -293,12 +294,12 @@ function Wizard({
       );
     }
   }
-  async function download(model: boolean) {
+  async function download(model: boolean, sources = false) {
     if (!result) return;
     try {
       await saveCard(
-        model ? result.model : result.zip,
-        `${mix.name}-${model ? "Live2D" : "AIRI"}`,
+        sources ? result.sourcesZip! : model ? result.model : result.zip,
+        `${mix.name}-${sources ? "Layers" : model ? "Live2D" : "AIRI"}`,
       );
       notify("저장 요청을 보냈어요.");
     } catch {
@@ -736,6 +737,12 @@ function Wizard({
                 label="AIRI ZIP 저장"
                 go={() => download(false)}
               />
+              {result.sourcesZip && (
+                <Action
+                  label="파츠 원본 저장 · PSD + 투명 PNG"
+                  go={() => download(false, true)}
+                />
+              )}
               <Action label="Live2D ZIP 저장" go={() => download(true)} />
               <Action
                 icon="layers"

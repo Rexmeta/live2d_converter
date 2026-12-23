@@ -12,6 +12,7 @@
   "dependencies": {
     "@clerk/express": "^2.1.112",
     "@clerk/shared": "^4.55.0",
+    "@resvg/resvg-js": "^2.6.2",
     "@workspace/api-zod": "workspace:*",
     "@workspace/db": "workspace:*",
     "cookie-parser": "^1.4.7",

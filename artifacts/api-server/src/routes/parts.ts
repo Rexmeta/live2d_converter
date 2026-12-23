@@ -114,6 +114,9 @@ export function partsRouter(
         });
       const detailed = sources.length === 28;
       if (
+        new Set(
+          Object.values(layers).map((v) => (v as { origin?: string }).origin),
+        ).size > 1 ||
         (!detailed && sources.length !== 4) ||
         !sources[0] ||
         (!detailed && sources.includes("")) ||

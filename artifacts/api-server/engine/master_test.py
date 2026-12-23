@@ -1,6 +1,4 @@
-"""Offline smoke test. Pass already-rendered reference portraits, not API keys.
-PYTHONPATH=$PWD/.cache/puppet/testlibs python3 artifacts/api-server/engine/master_test.py generated-artifacts/{boy,mochi}/input.png
-"""
+"""Offline end-to-end independent drawing and cross-wardrobe regression test."""
 import base64, io, json, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 from PIL import Image
@@ -26,55 +24,47 @@ def formats_test(path):
         assert 'reference' in result,(fmt,result.get('message'))
         assert Image.open(io.BytesIO(base64.b64decode(result['reference']))).format=='PNG'
         print(fmt,'normalized',flush=True)
-    empty=io.BytesIO();Image.new('RGB',(320,320),'lime').save(empty,'PNG')
-    assert run(mode='master',image=b64(empty.getvalue()))['error']==422
+config=dict(skin='#ffdecb',hair='#624666',iris='#219eac',secondIris='#219eac',cloth='#38476b',trim='#f2e2cf',accent='#eb567a',face='oval',eyeSize=100,spacing=112,tilt=-4,mouthSize=92,browArch=16,outfit='jacket',embroidery=[],length='twin',wave=26,fringe='swept',parting=12,tuft=True,ornament='ribbon',glasses=False)
 
-def check(path,target):
-    ref=run(mode='master',image=b64(path.read_bytes()))
-    assert 'preview' in ref, ref.get('message')
-    assert len(ref['points'])==11
-    result=run(mode='assemble',image=ref['preview'],points=ref['points'],name='test',description='')
-    assert 'zip' in result,result.get('message')
-    assert {'눈과 입','얼굴 바탕','몸체','조립 확인'} <= set(result['proof'])
-    target.write_bytes(base64.b64decode(result['zip']))
-    with zipfile.ZipFile(target) as card:
-        assert not card.testzip()
-        assert card.read('models/body-model.zip')==base64.b64decode(result['model'])
-
-    thumbs=result['pack']['thumbs']
-    assert len(thumbs)==len(NAMES)==28
-    assert all(thumbs[i] for i in REQUIRED|{3,5,11,12,18,26,27})
-    assert result['pack']['layers']['version']==2
+def check(plan):
+    d=run('studio',mode='draft',plan=plan,slots=[3,5,6,7,8,9,10])
+    assert {NAMES[i] for i in REQUIRED}<=set(d['items'])
+    args=dict(items=d['items'],points=d['points'],base=d['points'])
+    proof=run('studio',mode='proof',passes={'3':d['guides']['3'],'5':d['guides']['3']},**args)
+    assert proof['rejected']==[5] and proof['items']['Front Hair']==d['items']['Front Hair']
+    bad=d['points'].copy();bad[2]=bad[0]+.01
+    assert run('studio',mode='proof',**{**args,'points':bad})['error']==422
+    result=run('studio',mode='build',plan=plan,name='test',description='',**args)
+    validate(result)
     return result['pack']['layers']
 
 
-def verify_mix(directory,cards,bundles):
-    for a,b in [('0','1'),('1','0')]:
-        base=[a if name in bundles[a]['items'] else '' for name in NAMES]
-        recipe=dict(packs=bundles,sources=base.copy(),color='mint',name='mixed',description='')
-        orig=dict(compose(recipe)[0]);recipe['sources'][3]=b
-        other=dict(compose(recipe)[0]);assert orig['Clothes'].tobytes()!=other['Clothes'].tobytes()
-        for k in orig.keys()-{'Clothes'}:assert orig[k].tobytes()==other[k].tobytes(),k
-        no_clothes=dict(compose({**recipe,'sources':[v if i not in (3,10) else '' for i,v in enumerate(base)]})[0]);assert 'Clothes' not in no_clothes and 'Headwear' not in no_clothes and 'Body' in no_clothes
-        for i in [5,6,7,8,9,10,14,15,24,25]:recipe['sources'][i]=b if NAMES[i] in bundles[b]['items'] else ''
-        mixed=dict(compose(recipe)[0]);assert orig['Face'].tobytes()==mixed['Face'].tobytes()
-        preview=run('library',**recipe)
-        assert preview['preview'] and not preview['zip']
-        result=run('library',build=True,**recipe)
-        assert result['preview']==preview['preview']
-        target=Path(directory)/f'mixed-{a}.zip'
-        target.write_bytes(base64.b64decode(result['zip']))
-        with zipfile.ZipFile(target) as card:
-            assert not card.testzip()
-            assert card.read('models/body-model.zip')==base64.b64decode(result['model'])
-        cards.append(target)
+def validate(result):
+    assert not result.get('error'),result.get('message')
+    for k in ['model','zip','sourcesZip']:
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(result[k]))) as z:
+            assert not z.testzip()
+            if k=='sourcesZip':
+                assert 'character.psd' in z.namelist()
+                pngs=[n for n in z.namelist() if n.endswith('.png')]
+                assert len(pngs)>=25
+                for png in pngs:
+                    img=Image.open(io.BytesIO(z.read(png)))
+                    assert img.mode=='RGBA' and img.size==(1024,1200)
+                    l,t,r,b=img.getbbox()
+                    assert l>0 and t>0 and r<1024 and (b<1200 or 'Body' in png or 'Clothes' in png),png
+    with tempfile.TemporaryDirectory() as directory:
+        file=Path(directory)/'card.zip';file.write_bytes(base64.b64decode(result['zip']))
+        subprocess.run(['node',ENGINE/'verify.mjs',file],check=True)
 
 if __name__=='__main__':
-    files=list(map(Path,sys.argv[1:]))
-    assert files,'Supply test portraits'
-    formats_test(files[0])
-    with tempfile.TemporaryDirectory() as directory:
-        cards=[Path(directory)/f'{i}.zip' for i in range(len(files))]
-        bundles={str(i):check(file,card) for i,(file,card) in enumerate(zip(files,cards))}
-        if len(files)>1: verify_mix(directory,cards,bundles)
-        subprocess.run(['node',ENGINE/'verify.mjs',*cards],check=True)
+    if len(sys.argv)>1:formats_test(sys.argv[1])
+    a=check(config)
+    b=check({**config,'hair':'#3178b5','outfit':'hoodie','cloth':'#209374','length':'crop','tuft':False,'ornament':'none','fringe':'spiky','glasses':True,'face':'tapered','spacing':122,'eyeSize':86})
+    sources=['a' if n in a['items'] else '' for n in NAMES]
+    args=dict(sources=sources,packs={'a':a,'b':b},color='original')
+    one=dict(compose(args)[0]);sources[3]='b';sources[10]='';two=dict(compose(args)[0])
+    assert 'Headwear' not in two and one['Clothes'].tobytes()!=two['Clothes'].tobytes()
+    assert all(one[n].tobytes()==part.tobytes() for n,part in two.items() if n!='Clothes')
+    validate(run('library',build=True,name='cross',description='',**args))
+    print('Independent wardrobe and ornament change passed')
