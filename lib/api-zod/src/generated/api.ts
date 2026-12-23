@@ -56,3 +56,47 @@ export const GetPuppetJobResponse = zod.object({
 })
 
 
+export const GetSettingsResponse = zod.object({
+  "configured": zod.boolean(),
+  "keyHint": zod.string(),
+  "model": zod.string(),
+  "models": zod.array(zod.object({
+  "id": zod.string(),
+  "label": zod.string()
+}))
+})
+
+
+export const SaveSettingsBody = zod.object({
+  "geminiKey": zod.string().optional(),
+  "model": zod.string()
+})
+
+export const SaveSettingsResponse = zod.object({
+  "configured": zod.boolean(),
+  "keyHint": zod.string(),
+  "model": zod.string(),
+  "models": zod.array(zod.object({
+  "id": zod.string(),
+  "label": zod.string()
+}))
+})
+
+
+export const DeleteGeminiKeyResponse = zod.object({
+  "configured": zod.boolean(),
+  "keyHint": zod.string(),
+  "model": zod.string(),
+  "models": zod.array(zod.object({
+  "id": zod.string(),
+  "label": zod.string()
+}))
+})
+
+
+export const TestGeminiKeyResponse = zod.object({
+  "ok": zod.boolean(),
+  "message": zod.string()
+})
+
+

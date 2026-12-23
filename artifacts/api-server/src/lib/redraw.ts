@@ -1,5 +1,4 @@
-import { openai } from "@workspace/integrations-openai-ai-server";
-import { toFile } from "openai";
+import { editImage, type GeminiAccess } from "./gemini";
 
 export type Sheets = {
   base: Buffer;
@@ -39,37 +38,28 @@ const prompts: Record<SheetName, string> = {
     style,
 };
 
-async function draw(name: SheetName, refs: Buffer[]): Promise<Buffer> {
-  const images = await Promise.all(
-    refs.map((b, i) => toFile(b, `ref${i}.png`, { type: "image/png" })),
-  );
-  const res = await openai.images.edit({
-    model: "gpt-image-2",
-    image: images,
-    prompt: prompts[name],
-    size: "1024x1024",
-  });
-  const b64 = res.data?.[0]?.b64_json;
-  if (!b64) throw new Error("이미지 생성 결과가 비어 있습니다.");
-  return Buffer.from(b64, "base64");
-}
+const draw = (access: GeminiAccess, name: SheetName, refs: Buffer[]) =>
+  editImage(access, prompts[name], refs);
 
 export async function redrawSheets(
+  access: GeminiAccess,
   original: Buffer,
   onStage: (stage: string) => void = () => {},
 ): Promise<Sheets> {
   onStage("base");
-  const partsJob = draw("parts", [original]);
-  const base = await draw("base", [original]);
+  const partsJob = draw(access, "parts", [original]);
+  partsJob.catch(() => {}); // surfaced when awaited below
+  const base = await draw(access, "base", [original]);
   onStage("hair");
-  const hair = await draw("hair", [original, base]);
+  const hair = await draw(access, "hair", [original, base]);
   onStage("parts");
   return { base, hair, parts: await partsJob };
 }
 
 export const redrawSheet = (
+  access: GeminiAccess,
   name: SheetName,
   original: Buffer,
   base: Buffer,
 ): Promise<Buffer> =>
-  draw(name, name === "hair" ? [original, base] : [original]);
+  draw(access, name, name === "hair" ? [original, base] : [original]);

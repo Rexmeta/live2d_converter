@@ -11,6 +11,9 @@ import {
   type SheetName,
   type Sheets,
 } from "../lib/redraw";
+import { requireAuth, type AuthedRequest } from "../middlewares/requireAuth";
+import { loadAccess } from "./settings";
+import { GeminiError, type GeminiAccess } from "../lib/gemini";
 const router = Router();
 const root = resolve(import.meta.dirname, "..");
 const base = resolve(root, "../../.cache/puppet");
@@ -29,6 +32,7 @@ type Result = {
   model: string;
 };
 type Job = {
+  userId: string;
   stage: string;
   result?: Result;
   failure?: { status: number; message: string };
@@ -82,6 +86,7 @@ function engine(input: unknown, timeout: number): Promise<Output> {
 async function generate(
   data: { image: string; name: string; description: string; points: number[] },
   job: Job,
+  access: GeminiAccess,
 ) {
   const touch = (stage: string) => {
     job.stage = stage;
@@ -94,7 +99,7 @@ async function generate(
   touch("draw");
   let sheets: Sheets;
   try {
-    sheets = await redrawSheets(reference, touch);
+    sheets = await redrawSheets(access, reference, touch);
     for (let attempt = 0; ; attempt++) {
       touch("rig");
       const built = await engine(
@@ -128,10 +133,11 @@ async function generate(
       const names: SheetName[] =
         built.sheet === "base" ? ["base", "hair"] : [built.sheet];
       for (const name of names)
-        sheets[name] = await redrawSheet(name, reference, sheets.base);
+        sheets[name] = await redrawSheet(access, name, reference, sheets.base);
     }
   } catch (err) {
     if (err instanceof Failure) throw err;
+    if (err instanceof GeminiError) throw new Failure(err.message, err.status);
     console.error("image generation failed", err);
     throw new Failure(
       "이미지 생성 서비스를 사용할 수 없습니다. 잠시 후 다시 시도하세요.",
@@ -149,10 +155,10 @@ router.get("/puppet/view.js", async (_, res) => {
     );
 });
 
-router.get("/puppet/jobs/:id", (req, res) => {
+router.get("/puppet/jobs/:id", requireAuth, (req, res) => {
   res.set("Cache-Control", "no-store");
-  const job = jobs.get(req.params.id);
-  if (!job) {
+  const job = jobs.get(String(req.params.id));
+  if (!job || job.userId !== (req as AuthedRequest).userId) {
     res.status(404).json({
       points: [],
       model: "",
@@ -180,7 +186,7 @@ router.get("/puppet/jobs/:id", (req, res) => {
   }
 });
 
-router.post("/puppet", json({ limit: "12mb" }), async (req, res) => {
+router.post("/puppet", requireAuth, json({ limit: "12mb" }), async (req, res) => {
   const parsed = MakePuppetBody.safeParse(req.body);
   const fail = (message: string, status = 422) =>
     res.status(status).json({ model: "", zip: "", points: [], message });
@@ -206,10 +212,16 @@ router.post("/puppet", json({ limit: "12mb" }), async (req, res) => {
   }
   res.set("Cache-Control", "no-store");
   if (points.length) {
+    const { userId } = req as AuthedRequest;
+    const access = await loadAccess(userId);
+    if (!access) {
+      fail("Gemini API 키가 없습니다. 설정 탭에서 키를 등록하세요.", 428);
+      return;
+    }
     const id = randomUUID();
-    const job: Job = { stage: "start", updated: Date.now() };
+    const job: Job = { userId, stage: "start", updated: Date.now() };
     jobs.set(id, job);
-    generate(parsed.data, job)
+    generate(parsed.data, job, access)
       .catch((err) => {
         job.failure =
           err instanceof Failure

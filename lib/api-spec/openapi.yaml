@@ -61,6 +61,51 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PuppetResult'
+  /settings:
+    get:
+      operationId: getSettings
+      responses:
+        '200':
+          description: current settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+    put:
+      operationId: saveSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingsInput'
+      responses:
+        '200':
+          description: saved settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+  /settings/key:
+    delete:
+      operationId: deleteGeminiKey
+      responses:
+        '200':
+          description: settings without a key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+  /settings/test:
+    post:
+      operationId: testGeminiKey
+      responses:
+        '200':
+          description: key check result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestResult'
 components:
   schemas:
     HealthStatus:
@@ -71,6 +116,33 @@ components:
       required:
         - status
 
+    Settings:
+      type: object
+      required: [configured, keyHint, model, models]
+      properties:
+        configured: {type: boolean}
+        keyHint: {type: string}
+        model: {type: string}
+        models:
+          type: array
+          items:
+            type: object
+            required: [id, label]
+            properties:
+              id: {type: string}
+              label: {type: string}
+    SettingsInput:
+      type: object
+      required: [model]
+      properties:
+        geminiKey: {type: string}
+        model: {type: string}
+    TestResult:
+      type: object
+      required: [ok, message]
+      properties:
+        ok: {type: boolean}
+        message: {type: string}
     PuppetResult:
       type: object
       required: [points, message, zip, model]

@@ -19,6 +19,8 @@ import { StatusBar } from "expo-status-bar";
 import * as Picker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
 import { getPuppetJob, useMakePuppet } from "@workspace/api-client-react";
+import { useAuth } from "@clerk/expo";
+import { useRouter } from "expo-router";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { readArt, sample, saveCard } from "@/components/studioFiles";
 import { Puppet } from "@/components/Puppet";
@@ -32,6 +34,8 @@ const tips = [
   "새 모델은 PSD2Live로 만들고 Mochi2D로 재생합니다. 원본은 변환에만 사용하고 임시 작업 파일은 처리 후 삭제합니다.",
 ];
 export default function Studio() {
+  const { isSignedIn } = useAuth(),
+    router = useRouter();
   const inset = useSafeAreaInsets(),
     screen = useWindowDimensions();
   const [art, setArt] = useState<{
@@ -125,6 +129,11 @@ export default function Studio() {
       setNote("캐릭터 이름을 입력하세요.");
       return;
     }
+    if (stage !== 2 && !isSignedIn) {
+      setNote("모델을 만들려면 로그인하고 Gemini API 키를 등록하세요.");
+      router.push("/settings");
+      return;
+    }
     setNote("");
     setBusy(true);
     let reading = stage !== 2;
@@ -209,6 +218,7 @@ export default function Studio() {
         (error as { status?: number; data?: { message?: string } }) || {};
       if (typeof data?.message === "string") {
         setNote(data.message);
+        if (status === 401 || status === 428) router.push("/settings");
         return;
       }
       if (stage === 2)

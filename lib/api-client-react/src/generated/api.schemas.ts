@@ -9,6 +9,28 @@ export interface HealthStatus {
   status: string;
 }
 
+export type SettingsModelsItem = {
+  id: string;
+  label: string;
+};
+
+export interface Settings {
+  configured: boolean;
+  keyHint: string;
+  model: string;
+  models: SettingsModelsItem[];
+}
+
+export interface SettingsInput {
+  geminiKey?: string;
+  model: string;
+}
+
+export interface TestResult {
+  ok: boolean;
+  message: string;
+}
+
 export interface PuppetResult {
   points: number[];
   message: string;
