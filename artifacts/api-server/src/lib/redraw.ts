@@ -28,6 +28,7 @@ const prompts: Record<SheetName, string> = {
     "Do not add eyes, eyebrows, a nose or a mouth; the face stays blank. " +
     style,
   parts:
+    "Image 2 is a schematic placement guide only. Replace every symbol with the corresponding detailed feature from image 1. Do not copy the guide style. " +
     "Draw a sprite sheet of this character's facial parts on green, every item separated by wide empty green gaps, never touching or overlapping. " +
     "Exactly 4 horizontal rows, top to bottom: " +
     "Row 1: the left eyebrow and the right eyebrow, each as a thin separate item. " +
@@ -38,28 +39,41 @@ const prompts: Record<SheetName, string> = {
     style,
 };
 
-const draw = (access: GeminiAccess, name: SheetName, refs: Buffer[]) =>
-  editImage(access, prompts[name], refs);
-
-export async function redrawSheets(
+export const titles = {
+  base: "몸체",
+  hair: "머리카락",
+  parts: "얼굴 파츠",
+  portrait: "정면 보정본",
+};
+export type Drawing = keyof typeof titles;
+export const guidance: Record<Drawing, string> = {
+  portrait:
+    "한 명의 얼굴 전체가 보이는 이미지를 사용하세요. 보정이 반복되면 자동 보정을 끄고 눈·입·턱을 직접 지정하세요.",
+  base: "몸체 그림에서 머리와 어깨 사이에 목이 보이는지 확인하세요. 높은 옷깃이나 손이 턱을 가리면 정면 보정을 사용하세요.",
+  hair: "몸체와 머리카락 그림의 옷·어깨 위치를 비교하세요. 자세가 다르면 정면 보정을 켜거나 다른 Gemini 이미지 모델로 시도하세요.",
+  parts:
+    "눈썹 2개, 뜬 눈 2개, 감은 눈 2개, 입 3개가 떨어져 있어야 합니다. 눈을 가리는 장식을 줄이거나 정면 보정 또는 다른 이미지 모델을 사용하세요.",
+};
+const corrections = {
+  base: "Leave a clearly visible narrow neck between chin and shoulders. No hair, hands or high collar over the neck.",
+  hair: "Edit only the scalp and locks in image 2. Preserve every clothing detail and shoulder position pixel for pixel. Do not resize.",
+  parts:
+    "Exactly nine separate sprites, no labels or dividers. Row centers at 13%, 37%, 62%, 87%. Pair centers at 31%, 69%; mouths at 22%, 50%, 78%. Leave solid green gutters.",
+};
+export function draw(
   access: GeminiAccess,
-  original: Buffer,
-  onStage: (stage: string) => void = () => {},
-): Promise<Sheets> {
-  onStage("base");
-  const partsJob = draw(access, "parts", [original]);
-  partsJob.catch(() => {}); // surfaced when awaited below
-  const base = await draw(access, "base", [original]);
-  onStage("hair");
-  const hair = await draw(access, "hair", [original, base]);
-  onStage("parts");
-  return { base, hair, parts: await partsJob };
+  name: Drawing,
+  refs: Buffer[],
+  previous: string,
+  retry: (text: string) => void,
+) {
+  const prompt =
+    name === "portrait"
+      ? "Redraw the same single character as a centered, front-facing, waist-up model reference on solid light gray. Preserve their identity, style, hair, colors, proportions, accessories and outfit. Show the entire head, open eyes, eyebrows, visible mouth, chin, neck and shoulders. Level gaze. Move obstructions away from the face. Face width about 40% of canvas. No text."
+      : prompts[name] +
+        (name === "parts" ? corrections.parts : "") +
+        (previous
+          ? ` Previous output failed validation: ${previous} Correct this: ${corrections[name]} Pure #00FF00 background without shadows.`
+          : "");
+  return editImage(access, prompt, refs, retry);
 }
-
-export const redrawSheet = (
-  access: GeminiAccess,
-  name: SheetName,
-  original: Buffer,
-  base: Buffer,
-): Promise<Buffer> =>
-  draw(access, name, name === "hair" ? [original, base] : [original]);

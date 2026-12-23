@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { PuppetResultHistoryItem } from './puppetResultHistoryItem';
 
 export interface PuppetResult {
   points: number[];
@@ -17,4 +18,6 @@ export interface PuppetResult {
   review?: boolean;
   job?: string;
   stage?: string;
+  history?: PuppetResultHistoryItem[];
+  advice?: string;
 }

@@ -31,6 +31,13 @@ export interface TestResult {
   message: string;
 }
 
+export type PuppetResultHistoryItem = {
+  at: number;
+  text: string;
+  image?: string;
+  warning?: boolean;
+};
+
 export interface PuppetResult {
   points: number[];
   message: string;
@@ -42,10 +49,13 @@ export interface PuppetResult {
   review?: boolean;
   job?: string;
   stage?: string;
+  history?: PuppetResultHistoryItem[];
+  advice?: string;
 }
 
 export interface PuppetInput {
   image: string;
+  repair?: boolean;
   name: string;
   description: string;
   points: number[];

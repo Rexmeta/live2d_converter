@@ -157,11 +157,23 @@ components:
         review: {type: boolean}
         job: {type: string}
         stage: {type: string}
+        history:
+          type: array
+          items:
+            type: object
+            required: [at, text]
+            properties:
+              at: {type: number}
+              text: {type: string}
+              image: {type: string}
+              warning: {type: boolean}
+        advice: {type: string}
     PuppetInput:
       type: object
       required: [image, name, description, points]
       properties:
         image: {type: string}
+        repair: {type: boolean}
         name: {type: string}
         description: {type: string}
         points: {type: array, items: {type: number}}

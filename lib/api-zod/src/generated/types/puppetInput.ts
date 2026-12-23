@@ -8,6 +8,7 @@
 
 export interface PuppetInput {
   image: string;
+  repair?: boolean;
   name: string;
   description: string;
   points: number[];

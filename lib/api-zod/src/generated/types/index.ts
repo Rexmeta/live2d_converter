@@ -9,6 +9,7 @@
 export * from './healthStatus';
 export * from './puppetInput';
 export * from './puppetResult';
+export * from './puppetResultHistoryItem';
 export * from './settings';
 export * from './settingsInput';
 export * from './settingsModelsItem';

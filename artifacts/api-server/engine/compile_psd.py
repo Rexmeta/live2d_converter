@@ -12,8 +12,10 @@ def archive(files):
     return buf.getvalue()
 
 def compile_psd(data):
+    print("IRU_COMPILE",file=sys.stderr,flush=True)
     subprocess.run([ROOT/'ps2/bin/psd2live-headless','--input','avatar.psd','--output','out','--atlas','2048','--no-cmo3'],check=True,stdout=sys.stderr,timeout=55)
     out=Path('out'); settings=out/'avatar.model3.json'
+    print("IRU_VERIFY",file=sys.stderr,flush=True)
     subprocess.run(['node',Path(__file__).with_name('check.mjs'),settings],check=True,stdout=sys.stderr,timeout=12)
     refs=json.loads(settings.read_text())['FileReferences']
     files=[settings.name,refs['Moc'],refs['Physics'],refs['DisplayInfo'],*refs['Textures'],*[e['File'] for e in refs['Expressions']],*[v['File'] for group in refs['Motions'].values() for v in group]]

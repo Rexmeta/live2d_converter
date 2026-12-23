@@ -20,7 +20,7 @@ def b64(data): return base64.b64encode(data).decode()
 try:
     data=json.load(sys.stdin)
     img=Image.open(io.BytesIO(base64.b64decode(data['image'],validate=True)),formats=['PNG','JPEG'])
-    if min(img.size)<200 or img.width*img.height>16000000: raise ValueError('한 변 200px 이상, 1600만 화소 이하 이미지를 선택하세요.')
+    if min(img.size)<64 or img.width*img.height>16000000: raise ValueError('한 변 64px 이상, 1600만 화소 이하 이미지를 선택하세요.')
     img=normalize(img)
     mode=data.get('mode')
     if mode=='prepare':
@@ -35,9 +35,10 @@ try:
         result=dict(message='',points=data['points'],model=b64(model),zip=b64(card))
     else:
         message='배경이 불투명합니다. 배경도 함께 움직일 수 있습니다.' if img.getextrema()[3][0]>100 else ''
-        points,review=detect(img,ROOT)
+        reasons=['해상도가 낮음'] if min(img.size)<200 else []
+        points,review=detect(img,ROOT,reasons)
         buf=io.BytesIO();img.save(buf,'PNG')
-        if review: message='얼굴이나 입 위치가 불확실합니다. 눈·입·턱을 직접 맞춘 뒤 생성하세요.'
+        if review: message=', '.join(reasons)+'. 눈·입·턱을 직접 맞춘 뒤 생성하세요.'
         result=dict(message=message,model='',zip='',points=points,review=review,width=img.width,height=img.height,preview=b64(buf.getvalue()))
     print(json.dumps(result))
 except (Image.UnidentifiedImageError,Image.DecompressionBombError):

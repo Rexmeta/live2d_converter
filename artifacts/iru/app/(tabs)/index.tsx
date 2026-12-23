@@ -18,7 +18,13 @@ import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
 import * as Picker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
-import { getPuppetJob, useMakePuppet } from "@workspace/api-client-react";
+import { GenerationLog } from "@/components/GenerationLog";
+import {
+  getPuppetJob,
+  useMakePuppet,
+  type PuppetResult,
+  type PuppetResultHistoryItem as Entry,
+} from "@workspace/api-client-react";
 import { useAuth } from "@clerk/expo";
 import { useRouter } from "expo-router";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
@@ -58,6 +64,10 @@ export default function Studio() {
     height: number;
   }>();
   const [saved, setSaved] = useState(false);
+  const [history, setHistory] = useState<Entry[]>([]);
+  const [advice, setAdvice] = useState("");
+  const [repair, setRepair] = useState<"auto" | "always" | "off">("auto");
+  const [corrected, setCorrected] = useState("");
   const [automatic, setAutomatic] = useState(true);
   React.useEffect(
     () => () => {
@@ -97,6 +107,9 @@ export default function Studio() {
     );
   }
   const clear = () => {
+    setHistory([]);
+    setAdvice("");
+    setCorrected("");
     setNote("");
     setCrop(undefined);
     setSaved(false);
@@ -137,6 +150,15 @@ export default function Studio() {
     setNote("");
     setBusy(true);
     let reading = stage !== 2;
+    let prefix: Entry[] = stage ? history : [];
+    const event = (text: string, warning = false) => {
+      prefix = [...prefix, { at: Date.now(), text, warning }];
+      setHistory(prefix);
+    };
+    if (stage !== 2) {
+      setAdvice("");
+      event(stage ? "기준점 적용" : "원본 얼굴과 눈·입 위치 분석 중");
+    }
     try {
       if (stage === 2) {
         await saveCard(
@@ -146,7 +168,7 @@ export default function Studio() {
         setSaved(true);
         return;
       }
-      const image = await readArt(art.uri, art.file);
+      let image = corrected || (await readArt(art.uri, art.file));
       if (
         !image ||
         (!image.startsWith("iVBORw0KGgo") && !image.startsWith("/9j/"))
@@ -161,30 +183,46 @@ export default function Studio() {
         setNote("8MB 이하 파일을 선택하세요.");
         return;
       }
-      const submit = (positions: number[]) =>
+      const submit = (positions: number[], repair = false) =>
         request.mutateAsync({
-          data: { image, name: name.trim(), description, points: positions },
+          data: {
+            image,
+            repair,
+            name: name.trim(),
+            description,
+            points: positions,
+          },
         });
-      const stages: Record<string, string> = {
-        start: "생성을 시작합니다",
-        prepare: "이미지를 준비하는 중",
-        draw: "캐릭터 파츠를 새로 그리는 중 (30~60초)",
-        base: "머리와 몸을 새로 그리는 중",
-        hair: "머리카락을 새로 그리는 중",
-        parts: "눈·눈썹·입을 새로 그리는 중",
-        rig: "파츠를 조립하고 움직임을 만드는 중",
-      };
-      const settle = async (first: Awaited<ReturnType<typeof submit>>) => {
+      const settle = async (first: PuppetResult) => {
         let current = first;
-        for (let i = 0; current?.job && i < 150; i++) {
-          setNote(stages[current.stage ?? ""] ?? "생성 중");
-          await new Promise((done) => setTimeout(done, 2500));
-          current = await getPuppetJob(current.job);
+        const previous = prefix;
+        while (current.job) {
+          const id = current.job;
+          await new Promise((done) => setTimeout(done, 2200));
+          current = await getPuppetJob(id);
+          if (current.history) {
+            prefix = [...previous, ...current.history];
+            setHistory(prefix);
+          }
         }
-        if (current?.job) throw new Error("timeout");
         return current;
       };
       let data = await settle(await submit(points));
+      if (!stage) {
+        event(
+          data.review
+            ? `원본 검사: ${data.message.split(".")[0]}`
+            : "원본 기준점 확인 완료",
+          !!data.review,
+        );
+        if (repair === "always" || (repair === "auto" && data.review)) {
+          event("정면 상반신으로 다시 그리기 요청");
+          data = await settle(await submit([], true));
+          if (!data.preview) throw new Error("portrait missing");
+          image = data.preview;
+          setCorrected(image);
+        }
+      }
       if (
         !stage &&
         data?.points?.length === 11 &&
@@ -215,7 +253,28 @@ export default function Studio() {
       if (Platform.OS !== "web") void Haptics.selectionAsync().catch(() => {});
     } catch (error) {
       const { status, data } =
-        (error as { status?: number; data?: { message?: string } }) || {};
+        (error as { status?: number; data?: Partial<PuppetResult> }) || {};
+      if (stage !== 2) {
+        if (data?.history) {
+          const start = data.history[0]?.at;
+          const idx = prefix.findIndex(
+            (e) => e.at === start && e.text === data.history?.[0]?.text,
+          );
+          setHistory([
+            ...(idx < 0 ? prefix : prefix.slice(0, idx)),
+            ...data.history,
+          ]);
+        } else
+          event(
+            data?.message || "처리 중단 · 연결 또는 파일 상태를 확인하세요.",
+            true,
+          );
+        setAdvice(
+          data?.advice ||
+            (data?.message ? "안내된 내용을 확인한 후 다시 시도하세요." : "") ||
+            "인터넷 연결과 이미지 크기를 확인하세요. 서버 작업이 진행 중이라면 잠시 후 다시 시도하세요.",
+        );
+      }
       if (typeof data?.message === "string") {
         setNote(data.message);
         if (status === 401 || status === 428) router.push("/settings");
@@ -450,6 +509,12 @@ export default function Studio() {
               </>
             )}
           </View>
+          {!!history.length && (
+            <GenerationLog entries={history} advice={advice} />
+          )}
+          {!!corrected && stage === 1 && (
+            <Text style={s.tint}>정면 보정본 기준</Text>
+          )}
           {!stage ? (
             <>
               <View style={s.row}>
@@ -504,7 +569,7 @@ export default function Studio() {
             </>
           ) : stage === 1 && busy ? (
             <Text style={s.meta}>
-              위치를 분석했습니다. 파츠를 분리하고 동작을 검사하고 있습니다.
+              생성 기록에서 파츠별 진행 상황을 확인하세요.
             </Text>
           ) : stage === 1 ? (
             <>
@@ -551,6 +616,31 @@ export default function Studio() {
               </Text>
             </>
           )}
+          {!stage && (
+            <View style={{ gap: 9 }}>
+              <Text style={s.label}>정면 이미지 보정</Text>
+              <View style={s.inline}>
+                {(["auto", "always", "off"] as const).map((v, i) =>
+                  button(
+                    ["자동", "항상 보정", "끄기"][i],
+                    () => setRepair(v),
+                    <Text style={[s.small, repair === v && s.tint]}>
+                      {["자동", "항상 보정", "끄기"][i]}
+                    </Text>,
+                    [s.chip, repair === v && { borderColor: c.lavender }],
+                  ),
+                )}
+              </View>
+              <Text style={s.meta}>
+                {repair === "off"
+                  ? "원본을 사용합니다. 기준점이 불확실하면 직접 맞춰 주세요."
+                  : (repair === "auto"
+                      ? "얼굴이 작거나 기준점이 불확실할 때만 "
+                      : "항상 ") +
+                    "Gemini로 정면을 다시 그립니다. 추가 비용이 발생하며 외형이 달라질 수 있습니다."}
+              </Text>
+            </View>
+          )}
           {!stage &&
             button(
               "자동 생성 전 파츠 보정",
@@ -568,7 +658,9 @@ export default function Studio() {
                 : "공유 창에서 파일에 저장을 선택하세요."}
             </Text>
           )}
-          {!!note && <Text style={[s.meta, { color: c.alert }]}>{note}</Text>}
+          {!!note && (!advice || !history.some((e) => e.text === note)) && (
+            <Text style={[s.meta, { color: c.alert }]}>{note}</Text>
+          )}
           {button(
             "다음 단계",
             () => run(),
@@ -577,7 +669,7 @@ export default function Studio() {
                 <ActivityIndicator color={c.night} />
                 <Text style={s.action}>
                   {
-                    ["부위 분석 중…", "모델 생성 및 검사 중…", "저장 중…"][
+                    ["이미지 처리 중…", "모델 생성 및 검사 중…", "저장 중…"][
                       stage
                     ]
                   }
@@ -626,8 +718,8 @@ export default function Studio() {
           ) : (
             <Text style={[s.meta, { textAlign: "center" }]}>
               {stage
-                ? "생성에 수십 초가 걸릴 수 있습니다."
-                : "PNG · JPG 최대 8MB · 분석 시 서버로 전송합니다."}
+                ? "재생성 시 Gemini 비용이 추가될 수 있습니다."
+                : "PNG · JPG 최대 8MB · 파츠 재생성 시 추가 비용 발생 가능"}
             </Text>
           )}
         </View>

@@ -19,6 +19,7 @@ export const HealthCheckResponse = zod.object({
 
 export const MakePuppetBody = zod.object({
   "image": zod.string(),
+  "repair": zod.boolean().optional(),
   "name": zod.string(),
   "description": zod.string(),
   "points": zod.array(zod.number())
@@ -34,7 +35,14 @@ export const MakePuppetResponse = zod.object({
   "height": zod.int().optional(),
   "review": zod.boolean().optional(),
   "job": zod.string().optional(),
-  "stage": zod.string().optional()
+  "stage": zod.string().optional(),
+  "history": zod.array(zod.object({
+  "at": zod.number(),
+  "text": zod.string(),
+  "image": zod.string().optional(),
+  "warning": zod.boolean().optional()
+})).optional(),
+  "advice": zod.string().optional()
 })
 
 
@@ -52,7 +60,14 @@ export const GetPuppetJobResponse = zod.object({
   "height": zod.int().optional(),
   "review": zod.boolean().optional(),
   "job": zod.string().optional(),
-  "stage": zod.string().optional()
+  "stage": zod.string().optional(),
+  "history": zod.array(zod.object({
+  "at": zod.number(),
+  "text": zod.string(),
+  "image": zod.string().optional(),
+  "warning": zod.boolean().optional()
+})).optional(),
+  "advice": zod.string().optional()
 })
 
 

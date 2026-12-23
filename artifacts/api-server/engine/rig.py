@@ -19,8 +19,13 @@ def key(data):
     """Chroma-key a green-screen sheet into RGBA."""
     rgb=np.array(Image.open(io.BytesIO(data)).convert('RGB').resize((1024,1024),L),np.float32)
     r,g,b=rgb.transpose(2,0,1)
-    alpha=np.clip((244-(g-np.maximum(r,b)))/232,0,1)
-    clean=(rgb-(1-alpha[:,:,None])*[0,255,0])/np.maximum(.01,alpha[:,:,None])
+    # Estimate the actual key color; Gemini often returns muted green or JPEG.
+    border=np.concatenate((rgb[:16].reshape(-1,3),rgb[:,:16].reshape(-1,3),rgb[:,-16:].reshape(-1,3)))
+    bg=np.median(border,axis=0)
+    strength=bg[1]-max(bg[0],bg[2])
+    if strength<65: bg=np.array([0,255,0]);strength=255
+    alpha=np.clip((strength-11-(g-np.maximum(r,b)))/max(40,strength-23),0,1)
+    clean=(rgb-(1-alpha[:,:,None])*bg)/np.maximum(.01,alpha[:,:,None])
     clean[:,:,1]=np.minimum(clean[:,:,1],np.maximum(clean[:,:,0],clean[:,:,2])+4)
     out=Image.fromarray(np.dstack([clean,alpha*255]).clip(0,255).astype('uint8'))
     # Drop faint green fringe specks so they do not count as parts.
@@ -38,13 +43,15 @@ def head_metrics(base):
     smooth=np.convolve(rows,np.ones(9)/9,'same')
     lo,hi=top+int(height*.12),top+int(height*.5)
     neck_row=lo+int(np.argmin(np.where(smooth[lo:hi]>3,smooth[lo:hi],1e9)))
+    if lo>=height: raise SheetError('base','머리 윗부분이 잘려 목 위치를 계산하지 못했습니다.')
     neck=float(smooth[neck_row]);peak=float(smooth[top:neck_row].max())
     if neck<=0 or neck>peak*.62: raise SheetError('base','머리와 목의 경계를 찾지 못했습니다.')
     cut=neck_row
     while cut>top and smooth[cut]<=neck*1.3: cut-=1
-    cols=np.nonzero(a[top:cut].any(axis=0))[0]
+    if cut-top<70: raise SheetError("base","얼굴 높이가 너무 작아 목과 분리되지 않습니다.")
     mid=top+int((cut-top)*.5)
     row=np.nonzero(a[mid])[0]
+    if len(row)<40: raise SheetError("base","얼굴 중심의 윤곽이 끊어져 있습니다.")
     return dict(top=top,cut=cut,cx=float(np.median(np.nonzero(a[top:cut])[1])),face=float(row[-1]-row[0]+1))
 
 def register(base,dressed,m):
@@ -55,6 +62,10 @@ def register(base,dressed,m):
         return cv.cvtColor(np.asarray(flat.convert('RGB')),cv.COLOR_RGB2GRAY)
     g0,g1=gray(base,(128,128,128,255)),gray(dressed,(128,128,128,255))
     mask=np.zeros(g0.shape,'uint8');mask[m['cut']+20:]=255
+    # A pixel-aligned edit needs no feature matching, even on flat clothing.
+    body=(np.asarray(base.getchannel('A'))>128)&(mask>0)
+    if body.sum()>5000 and np.mean(cv.absdiff(g0,g1)[body]<10)>.96:
+        return dressed
     orb=cv.ORB_create(3000)
     k0,d0=orb.detectAndCompute(g0,mask);k1,d1=orb.detectAndCompute(g1,None)
     if d0 is None or d1 is None or len(k0)<20 or len(k1)<20: raise SheetError('hair','머리카락 이미지를 몸체와 맞추지 못했습니다.')
@@ -62,7 +73,8 @@ def register(base,dressed,m):
     if len(pairs)<20: raise SheetError('hair','머리카락 이미지를 몸체와 맞추지 못했습니다.')
     src=np.float32([k1[p.queryIdx].pt for p in pairs]);dst=np.float32([k0[p.trainIdx].pt for p in pairs])
     matrix,inliers=cv.estimateAffinePartial2D(src,dst,ransacReprojThreshold=3)
-    if matrix is None or inliers.sum()<15: raise SheetError('hair','머리카락 이미지를 몸체와 맞추지 못했습니다.')
+    if matrix is None or inliers.sum()<15:
+        raise SheetError('hair',f'옷과 어깨의 일치 지점이 {int(inliers.sum()) if inliers is not None else 0}개입니다. 정렬에 15개가 필요합니다.')
     scale=float(np.hypot(matrix[0,0],matrix[1,0]))
     if not .6<scale<1.6: raise SheetError('hair','머리카락 이미지 크기가 맞지 않습니다.')
     warped=cv.warpAffine(np.asarray(dressed),matrix,base.size,flags=cv.INTER_LANCZOS4,borderValue=(0,0,0,0))
@@ -93,7 +105,8 @@ def split_hair(base,dressed,m):
     for i in range(1,count):
         if stats[i,4]<120: mask[labels==i]=0
     size=base.size;empty=lambda:Image.new('RGBA',size)
-    if mask.sum()<400: return empty(),empty()
+    if mask[:m['cut']].sum()<400:
+        raise SheetError('hair','머리 영역에서 몸체와 다른 머리카락을 분리하지 못했습니다.')
     head=np.zeros(sil.shape,'uint8');head[:m['cut']+1]=sil[:m['cut']+1]
     radius=max(3,int(m['face']*.15))
     hull=cv.dilate(head,cv.getStructuringElement(cv.MORPH_ELLIPSE,(2*radius+1,2*radius+1)))
@@ -103,16 +116,16 @@ def split_hair(base,dressed,m):
     # Soften the cut so edges keep their anti-aliasing.
     front=pixels.copy();front[hull==0]=0
     back=pixels.copy();back[hull>0]=0
-    hair_color=np.median(pixels[pixels[:,:,3]>200][:,:3],axis=0)
+    hair_color=np.median(pixels[pixels[:,:,3]>128][:,:3],axis=0)
     under=cv.erode(head,np.ones((9,9),np.uint8))
     fill=np.zeros_like(pixels);fill[under>0]=[*hair_color.astype('uint8'),255]
     back_layer=Image.fromarray(fill);back_layer.alpha_composite(Image.fromarray(back))
     # Hair behind the head that sat inside the head hull in the painting would otherwise vanish.
     return back_layer,Image.fromarray(front)
 
-def components(sheet,name,minimum=260):
+def components(sheet,name,minimum=260,kernel=9):
     a=np.asarray(sheet.getchannel('A'))
-    mask=cv.dilate((a>90).astype('uint8'),np.ones((9,9),np.uint8))
+    mask=cv.dilate((a>90).astype('uint8'),np.ones((kernel,kernel),np.uint8))
     count,labels,stats,_=cv.connectedComponentsWithStats(mask,connectivity=8)
     found=[(i,*stats[i,:4]) for i in range(1,count) if stats[i,4]>minimum]
     if not found: raise SheetError(name,'얼굴 파츠 시트가 비어 있습니다.')
@@ -129,18 +142,37 @@ def clusters(spans,gap):
 def grid(sheet):
     """Return rows (brow, open, closed, mouth) of left-to-right cropped pieces."""
     labels,found=components(sheet,'parts')
-    rows=clusters([(y,y+h,c) for c in found for (_,x,y,w,h) in [c]],18)
-    if len(rows)!=4: raise SheetError('parts','눈·눈썹·입 파츠 배치를 읽지 못했습니다.')
-    want=[2,2,2,3];result=[]
-    for band,n in zip(rows,want):
-        cols=clusters([(x,x+w,c) for c in band for (_,x,y,w,h) in [c]],20)
-        if len(cols)!=n: raise SheetError('parts','눈·눈썹·입 파츠 개수가 맞지 않습니다.')
+    # Try progressively tighter grouping before spending another generation.
+    names=['눈썹','뜬 눈','감은 눈','입'];want=[2,2,2,3]
+    problem=None
+    for gap in (18,8,0,-1):
+        if gap<0:
+            labels,found=components(sheet,"parts",120,3);gap=0
+        clean=[c for c in found if max(c[3:])>=26]
+        rows=clusters([(c[2],c[2]+c[4],c) for c in clean],gap)
+        if len(rows)!=4: continue
+        groups=[]
+        for band,n,title in zip(rows,want,names):
+            for spacing in (20,8,0,32):
+                cols=clusters([(c[1],c[1]+c[3],c) for c in band],spacing)
+                if len(cols)==n: break
+            if len(cols)!=n:
+                problem=f'{title} 행: {n}개가 필요하지만 {len(cols)}개로 분리됐습니다. 누락 또는 겹침을 확인하세요.'
+                break
+            groups.append(cols)
+        if len(groups)==4: break
+    else:
+        raise SheetError('parts',problem or f'얼굴 시트에서 {len(rows)}개 행을 찾았습니다. 눈썹·뜬 눈·감은 눈·입 4행이 필요합니다.')
+    result=[]
+    for title,cols in zip(names,groups):
         pieces=[]
         for col in cols:
             ids=[c[0] for c in col]
             mask=np.isin(labels,ids)
             tile=np.array(sheet);tile[~mask]=0
             img=Image.fromarray(tile);box=img.getchannel('A').point(lambda v:255 if v>90 else 0).getbbox()
+            if not box or box[2]-box[0]<18 or box[2]-box[0]>420:
+                raise SheetError('parts',f'{title} {len(pieces)+1}번째 그림의 폭이 너무 작거나 다른 파츠와 붙었습니다.')
             pieces.append(img.crop(box))
         result.append(pieces)
     return result
@@ -196,7 +228,7 @@ def build(sheets,points):
     union=None
     for name,im in stack:
         b=im.getbbox()
-        if not b: raise SheetError('parts','조립한 파츠가 비어 있습니다.')
+        if not b: raise ValueError('조립 영역 밖으로 파츠가 벗어났습니다. 눈·입·턱 위치를 다시 맞추세요.')
         union=b if union is None else (min(union[0],b[0]),min(union[1],b[1]),max(union[2],b[2]),max(union[3],b[3]))
     pad=24;crop=(max(0,union[0]-pad),max(0,union[1]-pad),min(size[0],union[2]+pad),min(size[1],union[3]+pad))
     rig=PSDImage.new('RGBA',(crop[2]-crop[0],crop[3]-crop[1]))
@@ -221,7 +253,7 @@ def build(sheets,points):
         frame=plane()
         for im in layers: frame.alpha_composite(im)
         return frame.crop(crop)
-    mp={n:im for n,im in stack}
+    mp={'Back Hair':back,'Front Hair':front,**dict(stack)}
     proof=dict(
         rest=compose([mp['Back Hair'],mp['Clothes'],mp['Face'],mp['Left Brow'],mp['Right Brow'],*eye_layers,mouth_layers[0],mp['Front Hair']]),
         blink=compose([mp['Back Hair'],mp['Clothes'],mp['Face'],mp['Left Brow'],mp['Right Brow'],*closed_layers,mouth_layers[2],mp['Front Hair']]),
