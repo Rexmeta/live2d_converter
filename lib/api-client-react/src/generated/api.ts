@@ -25,6 +25,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AgentRequest,
+  AskAgent200,
   HealthStatus,
   PuppetInput,
   PuppetResult,
@@ -81,6 +83,74 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getAskAgentUrl = () => {
+
+
+
+
+  return `/api/agent`
+}
+
+export const askAgent = async (agentRequest: AgentRequest, options?: Parameters<typeof customFetch>[1]): Promise<AskAgent200> => {
+
+  return customFetch<AskAgent200>(getAskAgentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(agentRequest)
+  }
+);}
+
+
+
+
+
+export const getAskAgentMutationKey = () => ['askAgent'] as const;
+
+export const getAskAgentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askAgent>>, TError,AskAgentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof askAgent>>, TError,AskAgentMutationVariables, TContext> => {
+
+const mutationKey = getAskAgentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof askAgent>>, AskAgentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  askAgent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AskAgentMutationResult = NonNullable<Awaited<ReturnType<typeof askAgent>>>
+    export type AskAgentMutationBody = BodyType<AgentRequest>
+    export type AskAgentMutationError = ErrorType<unknown>
+    export type AskAgentMutationVariables = {data: BodyType<AgentRequest>}
+
+    export const useAskAgent = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askAgent>>, TError,AskAgentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof askAgent>>,
+        TError,
+        AskAgentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAskAgentMutationOptions(options), queryClient);
+    }
 
 export const getHealthCheckUrl = () => {
 

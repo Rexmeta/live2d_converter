@@ -13,6 +13,10 @@ class IruAvatarModule : Module() {
   private val context: Context get() = requireNotNull(appContext.reactContext).applicationContext
   override fun definition() = ModuleDefinition {
     Name("IruAvatar")
+    Function("unlocked") {
+      (context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive &&
+        !(context.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked
+    }
     Function("allowed") { Settings.canDrawOverlays(context) }
     Function("settings") {
       val activity = requireNotNull(appContext.currentActivity)

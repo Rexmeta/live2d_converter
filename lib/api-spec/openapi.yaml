@@ -11,6 +11,29 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /agent:
+    post:
+      operationId: askAgent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentRequest'
+      responses:
+        '200':
+          description: Proposed action only; never authorizes execution
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, target]
+                properties:
+                  kind: {type: string, enum: [reply, open, directions, event, sms]}
+                  target: {type: string, minLength: 1, maxLength: 500}
+                  body: {type: string, maxLength: 500}
+                  start: {type: string, maxLength: 16}
+                  end: {type: string, maxLength: 16}
   /healthz:
     get:
       operationId: healthCheck
@@ -125,6 +148,14 @@ paths:
                 $ref: '#/components/schemas/Settings'
 components:
   schemas:
+    AgentRequest:
+      type: object
+      required: [text, localTime, confirmed]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 600}
+        previous: {type: string, maxLength: 1200}
+        localTime: {type: string, pattern: '^\d{4}-\d\d-\d\dT\d\d:\d\d$'}
+        confirmed: {type: boolean}
     SpeechInput:
       type: object
       required: [text, selection, mode, confirmed]

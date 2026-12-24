@@ -11,13 +11,14 @@ const native =
         publish(id: string, png: string): void;
         clear(): void;
         allowed(): boolean;
+        unlocked?(): boolean;
         settings(): void;
         start(id: string, html: string, size: number, dock: boolean): void;
         stop(): void;
       }>("IruAvatar");
 export const overlay = Platform.OS === "android" ? native : null;
 export const widget = Platform.OS === "ios" ? native : null;
-function storage(key: string) {
+export function storage(key: string) {
   if (Platform.OS === "web")
     return {
       read: () => localStorage.getItem(key),

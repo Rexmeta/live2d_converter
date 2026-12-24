@@ -1,3 +1,4 @@
+import { AgentPanel } from "./AgentPanel";
 import React, { createContext, useContext, useEffect, useState } from "react";
 import {
   AppState,
@@ -25,6 +26,7 @@ type Controls = {
   select: (model: string, name: string) => void;
   change: (l: Layout) => void;
   menu: () => void;
+  chat: () => void;
 };
 const Context = createContext<Controls | null>(null);
 function warn(message: string) {
@@ -49,6 +51,11 @@ export function Floating({
   const store = React.useMemo(() => (user ? account(user) : null), [user]);
   const [avatar, setAvatar] = useState<Avatar | null>(null),
     [layout, setLayout] = useState(initial);
+  const [talk, setTalk] = useState(false);
+  const chat = () => {
+    setPanel(false);
+    setTalk(true);
+  };
   const [panel, setPanel] = useState(false),
     [confirm, setConfirm] = useState(false),
     [note, setNote] = useState("");
@@ -180,7 +187,7 @@ export function Floating({
     setPanel(true);
   };
   return (
-    <Context.Provider value={{ avatar, layout, change, select, menu }}>
+    <Context.Provider value={{ avatar, layout, change, select, menu, chat }}>
       {children}
       {active && avatar && layout.mode !== "off" && (
         <Mini
@@ -192,153 +199,180 @@ export function Floating({
           menu={menu}
         />
       )}
-      {avatar && (
+      {(avatar || talk) && (
         <Modal
-          visible={panel}
+          visible={panel || talk}
           transparent
           animationType="fade"
-          onRequestClose={() => setPanel(false)}
+          onRequestClose={() => {
+            setPanel(false);
+            setTalk(false);
+          }}
         >
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: c.dim,
-              justifyContent: "center",
-              padding: 22,
-            }}
-          >
-            <ScrollView
-              style={{
-                maxHeight: "84%",
-                backgroundColor: c.surface,
-                borderRadius: 22,
-                width: "100%",
-                maxWidth: 410,
-                alignSelf: "center",
-              }}
-              contentContainerStyle={{ padding: 20, gap: 12 }}
-            >
-              <Text style={ui.title}>{avatar.name}</Text>
-              <Text style={ui.meta}>
-                앱 안에서 끌어 이동하고 탭해서 설정하세요.
-              </Text>
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                {[96, 120, 144, 168].map((size, i) => (
-                  <Pressable
-                    testID={"size-" + size}
-                    key={size}
-                    onPress={() => change({ ...layout, size })}
-                    style={{
-                      flex: 1,
-                      backgroundColor: size === layout.size ? c.glow : c.base,
-                      paddingVertical: 12,
-                      borderRadius: 12,
-                    }}
-                  >
-                    <Text style={{ color: c.ink, textAlign: "center" }}>
-                      {["작게", "기본", "크게", "최대"][i]}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-              <Btn
-                title={"가장자리 고정 · " + (layout.dock ? "켜짐" : "꺼짐")}
-                kind="quiet"
-                onPress={() =>
-                  change(
-                    move({ ...layout, dock: !layout.dock }, 0, 0, 1, 1, true),
-                  )
-                }
-              />
-              <Btn
-                title={
-                  layout.mode === "open" ? "미니창 숨기기" : "미니창 다시 열기"
-                }
-                onPress={() => {
-                  overlay?.stop();
-                  change({
-                    ...layout,
-                    mode: layout.mode === "open" ? "hidden" : "open",
-                  });
-                  setPanel(false);
+          {talk && user ? (
+            <AgentPanel user={user} close={() => setTalk(false)} />
+          ) : (
+            avatar && (
+              <View
+                style={{
+                  flex: 1,
+                  backgroundColor: c.dim,
+                  justifyContent: "center",
+                  padding: 22,
                 }}
-              />
-              {overlay ? (
-                <>
+              >
+                <ScrollView
+                  style={{
+                    maxHeight: "84%",
+                    backgroundColor: c.surface,
+                    borderRadius: 22,
+                    width: "100%",
+                    maxWidth: 410,
+                    alignSelf: "center",
+                  }}
+                  contentContainerStyle={{ padding: 20, gap: 12 }}
+                >
+                  <Text style={ui.title}>{avatar.name}</Text>
+                  <Btn title="AI 에이전트와 대화" onPress={chat} />
                   <Text style={ui.meta}>
-                    Android · 다른 앱 위에 움직이는 아바타를 표시합니다. 표시
-                    권한과 종료 알림이 필요합니다. 변경한 크기와 고정은 다시
-                    시작하면 적용됩니다.
+                    앱 안에서 끌어 이동하고 탭해서 설정하세요.
                   </Text>
-                  <Btn title="다른 앱 위에 표시 시작" onPress={start} />
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    {[96, 120, 144, 168].map((size, i) => (
+                      <Pressable
+                        testID={"size-" + size}
+                        key={size}
+                        onPress={() => change({ ...layout, size })}
+                        style={{
+                          flex: 1,
+                          backgroundColor:
+                            size === layout.size ? c.glow : c.base,
+                          paddingVertical: 12,
+                          borderRadius: 12,
+                        }}
+                      >
+                        <Text style={{ color: c.ink, textAlign: "center" }}>
+                          {["작게", "기본", "크게", "최대"][i]}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
                   <Btn
+                    title={"가장자리 고정 · " + (layout.dock ? "켜짐" : "꺼짐")}
                     kind="quiet"
-                    title="외부 표시 중지"
-                    onPress={() => {
-                      overlay?.stop();
-                      setNote("외부 표시를 중지했습니다.");
-                    }}
+                    onPress={() =>
+                      change(
+                        move(
+                          { ...layout, dock: !layout.dock },
+                          0,
+                          0,
+                          1,
+                          1,
+                          true,
+                        ),
+                      )
+                    }
                   />
                   <Btn
-                    kind="quiet"
-                    title="표시 권한 관리"
+                    title={
+                      layout.mode === "open"
+                        ? "미니창 숨기기"
+                        : "미니창 다시 열기"
+                    }
                     onPress={() => {
+                      overlay?.stop();
+                      change({
+                        ...layout,
+                        mode: layout.mode === "open" ? "hidden" : "open",
+                      });
+                      setPanel(false);
+                    }}
+                  />
+                  {overlay ? (
+                    <>
+                      <Text style={ui.meta}>
+                        Android · 다른 앱 위에 움직이는 아바타를 표시합니다.
+                        말풍선 버튼을 누르면 외부 표시를 종료하고 대화로
+                        이동합니다. 표시 권한과 종료 알림이 필요합니다. 변경한
+                        크기와 고정은 다시 시작하면 적용됩니다.
+                      </Text>
+                      <Btn title="다른 앱 위에 표시 시작" onPress={start} />
+                      <Btn
+                        kind="quiet"
+                        title="외부 표시 중지"
+                        onPress={() => {
+                          overlay?.stop();
+                          setNote("외부 표시를 중지했습니다.");
+                        }}
+                      />
+                      <Btn
+                        kind="quiet"
+                        title="표시 권한 관리"
+                        onPress={() => {
+                          try {
+                            overlay?.settings();
+                          } catch {
+                            setNote("기기 설정에서 표시 권한을 확인하세요.");
+                          }
+                        }}
+                      />
+                      {!!note && (
+                        <>
+                          <Text style={ui.meta}>{note}</Text>
+                          <Btn
+                            title="앱 설정 열기"
+                            kind="quiet"
+                            onPress={() =>
+                              void Linking.openSettings().catch(() =>
+                                setNote("기기 설정을 직접 열어 주세요."),
+                              )
+                            }
+                          />
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <Text style={ui.meta}>
+                      {widget
+                        ? "홈 화면에서 이루 위젯을 추가하세요. 정지 이미지를 누르면 미니창과 AI 대화가 열립니다."
+                        : "이 미리보기에서는 앱 안에서만 사용할 수 있습니다."}
+                      {Platform.OS === "ios"
+                        ? " iOS는 다른 앱 위 자유 이동과 위젯 상시 실시간 재생을 지원하지 않습니다. 미니창을 숨겨도 위젯은 유지됩니다."
+                        : ""}
+                    </Text>
+                  )}
+                  <Btn
+                    title="모든 표시 종료"
+                    kind="quiet"
+                    onPress={() => change({ ...layout, mode: "off" })}
+                  />
+                  <Btn
+                    title={
+                      confirm ? "이 기기에서 삭제 확인" : "저장한 아바타 삭제"
+                    }
+                    kind="danger"
+                    onPress={() => {
+                      if (!confirm) return setConfirm(true);
+                      clearExternal();
+                      current.current = null;
+                      setAvatar(null);
+                      setPanel(false);
                       try {
-                        overlay?.settings();
+                        store?.remove();
                       } catch {
-                        setNote("기기 설정에서 표시 권한을 확인하세요.");
+                        warn("기기 저장본을 삭제하지 못했습니다.");
                       }
                     }}
                   />
-                  {!!note && (
-                    <>
-                      <Text style={ui.meta}>{note}</Text>
-                      <Btn
-                        title="앱 설정 열기"
-                        kind="quiet"
-                        onPress={() =>
-                          void Linking.openSettings().catch(() =>
-                            setNote("기기 설정을 직접 열어 주세요."),
-                          )
-                        }
-                      />
-                    </>
-                  )}
-                </>
-              ) : (
-                <Text style={ui.meta}>
-                  {widget
-                    ? "홈 화면에서 이루 위젯을 추가하세요. 정지 이미지를 누르면 라이브 미니창이 열립니다."
-                    : "이 미리보기에서는 앱 안에서만 사용할 수 있습니다."}
-                  {Platform.OS === "ios"
-                    ? " iOS는 다른 앱 위 자유 이동과 위젯 상시 실시간 재생을 지원하지 않습니다. 미니창을 숨겨도 위젯은 유지됩니다."
-                    : ""}
-                </Text>
-              )}
-              <Btn
-                title="모든 표시 종료"
-                kind="quiet"
-                onPress={() => change({ ...layout, mode: "off" })}
-              />
-              <Btn
-                title={confirm ? "이 기기에서 삭제 확인" : "저장한 아바타 삭제"}
-                kind="danger"
-                onPress={() => {
-                  if (!confirm) return setConfirm(true);
-                  clearExternal();
-                  current.current = null;
-                  setAvatar(null);
-                  setPanel(false);
-                  try {
-                    store?.remove();
-                  } catch {
-                    warn("기기 저장본을 삭제하지 못했습니다.");
-                  }
-                }}
-              />
-              <Btn title="닫기" kind="quiet" onPress={() => setPanel(false)} />
-            </ScrollView>
-          </View>
+                  <Btn
+                    title="닫기"
+                    kind="quiet"
+                    onPress={() => setPanel(false)}
+                  />
+                </ScrollView>
+              </View>
+            )
+          )}
         </Modal>
       )}
     </Context.Provider>
@@ -374,6 +408,9 @@ export function AvatarSettings() {
   return (
     <Card>
       <Text style={ui.label}>미니 아바타</Text>
+      {controls && (
+        <Btn title="AI 에이전트 · 대화와 연결" onPress={controls.chat} />
+      )}
       {controls?.avatar ? (
         <>
           <Text style={ui.meta}>{controls.avatar.name}</Text>
@@ -400,8 +437,11 @@ export function WidgetLink() {
   const router = useRouter();
   useEffect(() => {
     if (!id || !controls?.avatar) return;
-    if (id === controls.avatar.id && controls.layout.mode === "hidden")
-      controls.change({ ...controls.layout, mode: "open" });
+    if (id === controls.avatar.id && controls.layout.mode !== "off") {
+      controls.chat();
+      if (controls.layout.mode === "hidden")
+        controls.change({ ...controls.layout, mode: "open" });
+    }
     router.setParams({ avatar: undefined });
   }, [id, controls?.avatar?.id]);
   return null;

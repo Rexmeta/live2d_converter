@@ -5,6 +5,19 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface AgentRequest {
+  /**
+     * @minLength 1
+     * @maxLength 600
+     */
+  text: string;
+  /** @maxLength 1200 */
+  previous?: string;
+  /** @pattern ^\d{4}-\d\d-\d\dT\d\d:\d\d$ */
+  localTime: string;
+  confirmed: boolean;
+}
+
 export type SpeechInputMode = typeof SpeechInputMode[keyof typeof SpeechInputMode];
 
 
@@ -138,6 +151,32 @@ export interface PuppetInput {
   name: string;
   description: string;
 }
+
+export type AskAgent200Kind = typeof AskAgent200Kind[keyof typeof AskAgent200Kind];
+
+
+export const AskAgent200Kind = {
+  reply: 'reply',
+  open: 'open',
+  directions: 'directions',
+  event: 'event',
+  sms: 'sms',
+} as const;
+
+export type AskAgent200 = {
+  kind: AskAgent200Kind;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  target: string;
+  /** @maxLength 500 */
+  body?: string;
+  /** @maxLength 16 */
+  start?: string;
+  /** @maxLength 16 */
+  end?: string;
+};
 
 export type Synthesize200 = {
   wav: string;

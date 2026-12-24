@@ -8,6 +8,41 @@
 import * as zod from 'zod';
 
 
+export const askAgentBodyTextMin = 1;
+export const askAgentBodyTextMax = 600;
+
+export const askAgentBodyPreviousMax = 1200;
+
+export const askAgentBodyLocalTimeRegExp = new RegExp('^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d$');
+
+
+export const AskAgentBody = zod.object({
+  "text": zod.string().min(askAgentBodyTextMin).max(askAgentBodyTextMax),
+  "previous": zod.string().max(askAgentBodyPreviousMax).optional(),
+  "localTime": zod.string().regex(askAgentBodyLocalTimeRegExp),
+  "confirmed": zod.boolean()
+})
+
+export const askAgentResponseTargetMin = 1;
+export const askAgentResponseTargetMax = 500;
+
+export const askAgentResponseBodyMax = 500;
+
+export const askAgentResponseStartMax = 16;
+
+export const askAgentResponseEndMax = 16;
+
+
+
+export const AskAgentResponse = zod.object({
+  "kind": zod.enum(['reply', 'open', 'directions', 'event', 'sms']),
+  "target": zod.string().min(askAgentResponseTargetMin).max(askAgentResponseTargetMax),
+  "body": zod.string().max(askAgentResponseBodyMax).optional(),
+  "start": zod.string().max(askAgentResponseStartMax).optional(),
+  "end": zod.string().max(askAgentResponseEndMax).optional()
+})
+
+
 /**
  * Returns server health status
  * @summary Health check

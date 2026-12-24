@@ -99,6 +99,23 @@ class AvatarService : Service() {
     frame.addView(web, FrameLayout.LayoutParams(-1,-1))
     val handle = View(this)
     frame.addView(handle, FrameLayout.LayoutParams(-1,-1))
+    val chat = ImageButton(this).apply {
+      contentDescription = "AI 에이전트 대화"
+      setImageResource(android.R.drawable.ic_dialog_email)
+      setBackgroundColor(0xAA151325.toInt())
+      setOnClickListener {
+        if (asleep || (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked) return@setOnClickListener
+        try {
+          val link = android.net.Uri.parse("iru:///?avatar=${android.net.Uri.encode(scene.id)}")
+          startActivity(Intent(Intent.ACTION_VIEW, link).setPackage(packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+          finishOverlay()
+        } catch (_: RuntimeException) {
+          Toast.makeText(this@AvatarService,"이루 앱에서 대화를 열어 주세요.",Toast.LENGTH_SHORT).show()
+        }
+      }
+    }
+    frame.addView(chat, FrameLayout.LayoutParams(dp(42),dp(42),Gravity.BOTTOM or Gravity.LEFT))
     val close = ImageButton(this).apply {
       contentDescription = "외부 표시 종료"
       setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
