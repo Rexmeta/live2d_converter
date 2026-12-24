@@ -1,4 +1,4 @@
-"""Extract appearance variables only. Never use source pixels as animation geometry."""
+"""Separate the foreground and measure features for the selected rig compiler."""
 import io,base64,json,sys
 from pathlib import Path
 import cv2 as cv
@@ -145,7 +145,7 @@ def prepare(data):
     original=decode(data['image'])
     im=isolate(original.copy())
     out=dict(image=encode(im),profile=profile(im),proof={'외형 참고':thumbnail(original)})
-    if data.get('fit'):
+    if data.get('fit') or data.get('identity'):
         from fitting import observe
         out['observation'],out['warning']=observe(im,ROOT,out['profile'],data.get('depth'))
         out['proof']['배경 분리']=thumbnail(im)

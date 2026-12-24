@@ -145,7 +145,10 @@ export function Mini({
         accessibilityLabel={hidden ? "아바타 다시 열기" : "아바타 이동 및 설정"}
         onAccessibilityTap={tap}
         testID="avatar-drag"
-        style={[StyleSheet.absoluteFill, { touchAction: "none" }]}
+        style={{
+          ...StyleSheet.absoluteFill,
+          ...(Platform.OS === "web" ? { touchAction: "none" } : {}),
+        }}
       />
       {!hidden && (
         <Pressable

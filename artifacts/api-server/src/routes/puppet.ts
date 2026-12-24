@@ -104,6 +104,23 @@ async function generate(data: PuppetInput, job: Job) {
   job.advice =
     "한 사람의 얼굴과 헤어스타일이 선명하게 보이는 참고 이미지를 선택하세요.";
   record(job, "배경 제외 · 캐릭터 외형 분석");
+  const identity =
+    data.restoration === "identity" ||
+    (!data.restoration &&
+      !data.complete &&
+      !data.volume &&
+      !data.description.trim() &&
+      (!data.style || data.style === "illustration"));
+  if (
+    identity &&
+    (data.volume ||
+      data.complete ||
+      data.description.trim() ||
+      (data.style && data.style !== "illustration"))
+  )
+    throw new Failure(
+      "원본 유지 모드는 2D 전용입니다. 외형 변경이나 3D는 다시 그리기를 선택하세요.",
+    );
   const depth = data.restoration === "depth";
   const fit = depth || data.restoration === "fit";
   if (
@@ -114,7 +131,7 @@ async function generate(data: PuppetInput, job: Job) {
   if (fit && data.complete)
     throw new Failure("실험 모드에서는 AI 디자인 보완을 꺼 주세요.");
   const source = await engine(
-    { image: data.image, fit, depth },
+    { image: data.image, fit, depth, identity },
     45000,
     "prepare",
   );
@@ -124,7 +141,11 @@ async function generate(data: PuppetInput, job: Job) {
   const scope = data.scope ?? "upper",
     style = data.style ?? "illustration";
   let design: unknown;
-  if (scope === "full" && (source.profile as { inferred: boolean }).inferred)
+  if (
+    !identity &&
+    scope === "full" &&
+    (source.profile as { inferred: boolean }).inferred
+  )
     record(
       job,
       "원본에서 하체 전체를 확인하지 못해 다리 비율과 하의·신발을 추정했습니다.",
@@ -167,9 +188,15 @@ async function generate(data: PuppetInput, job: Job) {
     design = candidate.profile;
   }
   job.stage = "pose";
-  job.advice =
-    "생성 기록의 참고 이미지를 확인하세요. 안경·헤어 길이 등은 설명으로 지정할 수 있습니다.";
-  record(job, "중립 포즈 설계 · 정면 시선, 입 다물기, 어깨와 팔 정렬");
+  job.advice = identity
+    ? "원본과 기본 자세를 비교하세요. 눈이나 입이 어긋나면 정면에서 두 눈과 입이 잘 보이는 이미지를 사용하세요."
+    : "생성 기록의 참고 이미지를 확인하세요. 안경·헤어 길이 등은 설명으로 지정할 수 있습니다.";
+  record(
+    job,
+    identity
+      ? "원본 윤곽과 색 영역 벡터화 · 눈과 입 분리"
+      : "중립 포즈 설계 · 정면 시선, 입 다물기, 어깨와 팔 정렬",
+  );
   let scenery: string | undefined;
   if (data.backdrop === "custom") {
     if (!data.scenery) throw new Failure("배경 이미지를 선택하세요.");
@@ -195,7 +222,8 @@ async function generate(data: PuppetInput, job: Job) {
       style,
       profile: source.profile,
       observation: source.observation,
-      reference: fit ? source.image : undefined,
+      identity,
+      reference: identity || fit ? source.image : undefined,
       depth,
       design,
       description: data.description,

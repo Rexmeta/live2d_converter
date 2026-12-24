@@ -254,7 +254,7 @@ components:
         style: {type: string, enum: [portrait,cartoon,illustration]}
         complete: {type: boolean}
         volume: {type: boolean}
-        restoration: {type: string, enum: [classic,fit,depth]}
+        restoration: {type: string, enum: [identity,classic,fit,depth]}
         backdrop: {type: string, enum: [studio,sky,mint,green,transparent,custom]}
         scenery: {type: string, maxLength: 6500000}
         name: {type: string}

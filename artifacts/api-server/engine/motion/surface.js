@@ -11,7 +11,7 @@ function armWeights(rig, x, y) {
     balance: 1 - ease((height - 195) / 568),
   };
 }
-// The rest pose defines the projection; no source-image coordinates are used.
+// Project the rest pose in rig coordinates.
 function makeMesh(rig) {
   const [w, h] = rig.size,
     eye = rig.eye,

@@ -10,6 +10,7 @@ export type PuppetInputRestoration = typeof PuppetInputRestoration[keyof typeof 
 
 
 export const PuppetInputRestoration = {
+  identity: 'identity',
   classic: 'classic',
   fit: 'fit',
   depth: 'depth',

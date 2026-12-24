@@ -23,6 +23,7 @@ def package(image,rear,rig,options):
         rig['volume'],meshes=build_volume(image,rear,rig)
     payload=json.dumps(rig,ensure_ascii=True,separators=(',',':'),allow_nan=False).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
     scripts={file:(ASSETS/file).read_text() for file in ('motion.js','volume.js','surface.js','camera.js','design.js','renderer.js','agent.js','call.js','movie-mix.js','movie.js','player.js')}
+    if rig.get('identity'):scripts['identity.js']=(ASSETS/'identity.js').read_text()
     if rig.get('head'):scripts['head.js']=(ASSETS/'head.js').read_text()
     html=(ASSETS/'player.html').read_text().replace('/*__ENGINE__*/','\n'.join(scripts.values())).replace('__RIG__',payload)
     files={'index.html':html.encode(),'source/rig.json':payload.encode(),'source/player.html':(ASSETS/'player.html').read_bytes(),'사용법.txt':(ASSETS/'guide.txt').read_bytes()}

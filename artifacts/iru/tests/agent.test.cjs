@@ -162,6 +162,7 @@ test("widget connection, selection, refusal, explicit confirmation and disconnec
       AppState: { addEventListener: (_, fn) => (listener = fn) },
     },
     "react-native-keyboard-controller": {},
+    "@workspace/api-client-react": { useGetSettings: () => ({}) },
     "react-native-safe-area-context": {
       useSafeAreaInsets: () => ({ top: 0, bottom: 0 }),
     },
