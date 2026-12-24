@@ -35,8 +35,8 @@ import { readArt, sample, saveCard } from "@/components/studioFiles";
 import colors from "@/constants/colors";
 const c = colors.light;
 const tips = [
-  "한 명이 보이는 사진이나 일러스트를 선택하세요. 배경과 기존 자세는 사용하지 않습니다.",
-  "색상과 비율을 참고해 정면 기본 자세로 다시 그립니다. 머리 모양·옷·장식은 단순화되며 보이지 않는 신체는 추정합니다.",
+  "두 눈과 입이 잘 보이는 캐릭터 한 명을 선택하세요. 배경은 분리합니다.",
+  "원본 유지는 그림의 윤곽과 색을 벡터로 변환합니다. 다시 그리기는 정면 자세와 보이지 않는 신체를 추정하며 외형이 달라질 수 있습니다.",
   "AI 디자인을 켜면 외부 이미지 편집 비용이 발생합니다. 끄면 서버에서 외형을 분석해 코드로 바로 그립니다.",
   "ZIP을 풀어 index.html을 실행하세요. 음성 탭에서 대화를 시연하거나 에이전트의 음성을 코드로 연결할 수 있습니다.",
 ];
@@ -64,6 +64,7 @@ export default function Studio() {
   const [history, setHistory] = useState<Entry[]>([]);
   const [advice, setAdvice] = useState("");
   const [options, updateOptions] = useState(defaults);
+  const identity = options.restoration === "identity";
   React.useEffect(
     () => () => {
       if (Platform.OS === "web" && art.uri.startsWith("blob:"))
@@ -149,7 +150,11 @@ export default function Studio() {
     };
     if (!done) {
       setAdvice("");
-      event("외형 분석 요청 · 기본 자세 자동 설계");
+      event(
+        identity
+          ? "외형 분석 요청 · 원본 유지"
+          : "외형 분석 요청 · 기본 자세 자동 설계",
+      );
     }
     try {
       if (done) {
@@ -185,8 +190,9 @@ export default function Studio() {
             scenery: settings.backdrop === "custom" ? scenery : undefined,
             image,
             name: name.trim(),
-            description:
-              settings.scope === "full" && outfit
+            description: identity
+              ? ""
+              : settings.scope === "full" && outfit
                 ? `${description}\n하의: ${outfit}`
                 : description,
           },
@@ -463,22 +469,24 @@ export default function Studio() {
                   placeholderTextColor={c.soft}
                 />
               </View>
-              <View style={{ gap: 9 }}>
-                <Text style={s.label}>
-                  캐릭터 설명 <Text style={s.meta}>선택</Text>
-                </Text>
-                <TextInput
-                  multiline
-                  testID="description"
-                  maxLength={3980}
-                  editable={!busy}
-                  style={[s.input, { height: 60, textAlignVertical: "top" }]}
-                  value={description}
-                  onChangeText={setDescription}
-                  placeholder="예: 금발, 파란 눈, 초커, 하얀 후드티"
-                  placeholderTextColor={c.soft}
-                />
-              </View>
+              {!identity && (
+                <View style={{ gap: 9 }}>
+                  <Text style={s.label}>
+                    캐릭터 설명 <Text style={s.meta}>선택</Text>
+                  </Text>
+                  <TextInput
+                    multiline
+                    testID="description"
+                    maxLength={3980}
+                    editable={!busy}
+                    style={[s.input, { height: 60, textAlignVertical: "top" }]}
+                    value={description}
+                    onChangeText={setDescription}
+                    placeholder="예: 금발, 파란 눈, 초커, 하얀 후드티"
+                    placeholderTextColor={c.soft}
+                  />
+                </View>
+              )}
             </>
           ) : (
             <>
@@ -533,14 +541,15 @@ export default function Studio() {
           )}
           {done ? (
             <View style={s.row}>
-              {options.scope === "full" &&
+              {!identity &&
+                options.scope === "full" &&
                 button(
                   "의상 다시 설정",
                   clear,
                   <Text style={s.tint}>의상 다시 설정</Text>,
                   { padding: 10 },
                 )}
-              {options.scope !== "full" &&
+              {(identity || options.scope !== "full") &&
                 button(
                   "처음으로",
                   clear,

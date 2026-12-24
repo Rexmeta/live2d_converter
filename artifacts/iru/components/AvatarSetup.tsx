@@ -30,7 +30,7 @@ export const defaults: Options = {
   style: "illustration",
   complete: false,
   volume: false,
-  restoration: "classic",
+  restoration: "identity",
   backdrop: "studio",
   scenery: "",
   preview: "",
@@ -49,6 +49,7 @@ export function AvatarSetup({
 
   report: (text: string) => void;
 }) {
+  const identity = o.restoration === "identity";
   function row(
     key: "scope" | "style" | "backdrop" | "outfit" | "restoration",
     label: string,
@@ -97,13 +98,19 @@ export function AvatarSetup({
                       ...o,
                       restoration,
                       complete: false,
-                      ...(restoration === "depth"
+                      ...(restoration === "identity"
                         ? {
-                            scope: "face" as const,
-                            style: "portrait" as const,
+                            style: "illustration" as const,
                             volume: false,
+                            outfit: "",
                           }
-                        : {}),
+                        : restoration === "depth"
+                          ? {
+                              scope: "face" as const,
+                              style: "portrait" as const,
+                              volume: false,
+                            }
+                          : {}),
                     });
                   } else update({ ...o, [key]: id });
                   report("");
@@ -131,15 +138,30 @@ export function AvatarSetup({
   return (
     <View style={{ gap: 18 }}>
       <Text style={s.description}>
-        참고 이미지의 자세는 사용하지 않아요. 대화에 맞춰 눈을 뜨고 입을 다문
-        정면 자세로 새로 그립니다.
+        {identity
+          ? "원본의 머리 모양, 장식과 옷을 색 영역별로 그려 2D로 움직입니다. 두 눈과 입이 잘 보이는 정면 일러스트가 가장 잘 맞아요."
+          : "색과 비율을 참고해 정면 자세로 새로 그립니다. 의상과 장식은 달라질 수 있어요."}
       </Text>
       {row("restoration", "복원 방식", [
-        ["classic", "기본"],
+        ["identity", "원본 유지"],
+        ["classic", "다시 그리기"],
         ["fit", "정밀 복원 · 실험"],
         ["depth", "실사 3D · 실험"],
       ])}
-      {o.restoration !== "classic" && (
+      {identity && (
+        <>
+          {row("scope", "화면 범위", [
+            ["face", "얼굴"],
+            ["upper", "상반신"],
+            ["full", "원본 전체"],
+          ])}
+          <Text style={s.description}>
+            원본 자세를 유지하고 보이지 않는 부분은 추가하지 않아요. 외형을
+            바꾸거나 3D로 만들려면 ‘다시 그리기’를 선택하세요.
+          </Text>
+        </>
+      )}
+      {!identity && o.restoration !== "classic" && (
         <Text style={s.description}>
           {o.restoration === "depth"
             ? "정면 사진 한 장 · 얼굴 전용 인물화입니다. 코·턱·눈꺼풀 깊이와 가려진 부위는 추정하며 실제 모습과 다를 수 있어요. 생성 후 동작에서 ±45°와 대화 시연을 확인하세요."
@@ -148,7 +170,7 @@ export function AvatarSetup({
           사용하지 않습니다.
         </Text>
       )}
-      {o.restoration !== "depth" && (
+      {!identity && o.restoration !== "depth" && (
         <>
           {row("scope", "구현 범위", [
             ["face", "얼굴"],

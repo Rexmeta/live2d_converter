@@ -1,4 +1,4 @@
-"""Compile a parameter-only live avatar after rendering its neutral pose."""
+"""Compile a live avatar after rendering its neutral pose."""
 import json,sys,re
 from master import thumbnail
 from interactive import package
@@ -40,7 +40,10 @@ def studio(data):
     proof={};metrics={}
     if data.get('depth') and (not data.get('observation',{}).get('photo') or scope!='face' or rig['solid']):
         raise ValueError('정면 사진과 얼굴 범위만 지원합니다.')
-    if data.get('observation'):proof,metrics=optimize(rig,data)
+    if data.get('identity'):
+        from identity import compile_identity
+        compile_identity(rig,data)
+    elif data.get('observation'):proof,metrics=optimize(rig,data)
     if rig.get('head'):
         profile=rig['profile']
         rig['profile']={key:profile[key] for key in ('scope','style','skin','hair','iris','fit')}
