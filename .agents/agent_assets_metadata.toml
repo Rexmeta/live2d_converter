@@ -392,3 +392,31 @@ mtime_ms = 1798098711667
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/ac57d84a-8b51-44dd-838b-65eb06a38af5/04714186-dc01-4f87-b06f-6123695fcb62"
 storage_version_token = "1798098793258319"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "mGBNQycaxegU91hhPEwfU"
+uri = "file://generated-artifacts/Iru-Agent.html"
+type = "html"
+title = "코드 아바타 · 상반신 2D 실행판"
+description = "첨부 일러스트의 색상과 비율을 참고해 다시 그린 예시입니다. 대화 시연과 경청·생각·응답 버튼으로 반응을 볼 수 있습니다."
+logical_id = "f4ac8c6f-2404-45ff-88a7-3a254c66f4bd"
+content_hash = "sha256:ba1efe8610397aeccaaeeb0b9cfc949d05917e6656a462ab4b5095ee6ffd2027"
+size = 72726
+mtime_ms = 1798100082136
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/f4ac8c6f-2404-45ff-88a7-3a254c66f4bd/a134fc77-1a5f-4e7e-92fb-24fd73b21f60"
+storage_version_token = "1798100189751992"
+content_type = "text/html"
+
+[[outputs]]
+id = "RIFvl0fvhtMuTQX7sfqeD"
+uri = "file://generated-artifacts/Iru-Agent-3D.zip"
+type = "unspecified"
+title = "코드 아바타 · 전신 3D와 에이전트 연결 예제"
+description = "압축을 풀고 index.html을 열어 보세요. 실행 코드, 정적 OBJ와 에이전트 제어 예제는 ZIP에 포함되어 있습니다."
+logical_id = "3a478275-c55b-4412-9eb9-c7639b1468f3"
+content_hash = "sha256:e69aae58175469004bb54c11da8f5b926c96ba2acfc1b673a8af26a9cf34fce2"
+size = 1837822
+mtime_ms = 1798100084500
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/3a478275-c55b-4412-9eb9-c7639b1468f3/7771e0da-1e20-4b57-b252-2cc3c5695319"
+storage_version_token = "1798100191063824"
+content_type = "application/octet-stream"

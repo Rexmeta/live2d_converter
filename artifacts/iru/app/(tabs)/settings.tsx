@@ -70,7 +70,7 @@ export default function Settings() {
         ) : (
           <>
             <Text style={ui.meta}>
-              로그인하면 코드 복원을 사용할 수 있습니다.
+              로그인하면 코드 아바타를 생성할 수 있습니다.
             </Text>
             <Btn title="로그인" onPress={() => router.push("/sign-in")} />
             <Btn

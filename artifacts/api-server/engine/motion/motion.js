@@ -3,6 +3,12 @@ const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
 const smooth = (a, b, t) => a + (b - a) * clamp(t);
 const ease = (t) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(t));
 const curves = {
+  present: [
+    [0, {}],
+    [0.26, { shoulder: 0.78, turn: -0.4, brow: 0.5, smile: 0.3 }],
+    [0.56, { shoulder: 1, lean: 0.42, tilt: 0.23 }],
+    [1.1, {}],
+  ],
   nod: [
     [0, {}],
     [0.14, { pitch: -0.24, brow: 0.34 }],
@@ -169,6 +175,8 @@ function features(wave, bins, rate) {
 }
 class Director {
   constructor() {
+    this.state = "idle";
+    this.since = 0;
     this.pose = blank();
     this.manual = blank();
     this.velocity = blank();
@@ -285,6 +293,43 @@ class Director {
         sway: 0.21 * Math.sin(0.77 * t),
       });
     }
+    // Agent state biases ease in; the audio signal alone drives articulation.
+    const age = t - this.since,
+      weight = ease(age / 0.32);
+    if (this.state === "listening")
+      add(
+        {
+          lean: 0.46,
+          tilt: 0.19,
+          pitch: 0.12 + 0.06 * Math.sin(age * 2.4),
+          brow: 0.18,
+          smile: 0.24,
+        },
+        weight,
+      );
+    if (this.state === "thinking")
+      add(
+        {
+          lookX: -0.56,
+          lookY: -0.69,
+          turn: -0.24,
+          pitch: -0.26,
+          brow: -0.12,
+          tilt: 0.2 + 0.055 * Math.sin(age * 1.6),
+        },
+        weight,
+      );
+    if (this.state === "speaking")
+      add(
+        {
+          lean: 0.21,
+          shoulder: 0.14 * Math.sin(age * 3.1),
+          turn: 0.115 * Math.sin(age * 1.8),
+          smile: 0.22,
+          brow: 0.17,
+        },
+        weight,
+      );
     if (this.follow) {
       const [x, y] = this.gaze;
       add({

@@ -3,13 +3,14 @@
 function volumeMesh(rig) {
   const { vertices, faces } = rig.volume,
     [w, h] = rig.size,
-    [lx, ly, rx, ry, mx, my, cx, chin] = rig.anchors,
-    g = rx - lx;
+    cx = w / 2,
+    chin = rig.eye + 132 * rig.scale,
+    g = rig.span * rig.scale;
   const positions = new Float32Array(vertices.length * 12),
     indices = [];
   for (const [a, b, c] of faces)
     indices.push(a * 2, b * 2, c * 2, c * 2 + 1, b * 2 + 1, a * 2 + 1);
-  for(const wall of rig.volume.walls)indices.push(...wall);
+  for (const wall of rig.volume.walls) indices.push(...wall);
   const points = vertices.map(([x, y, front, back]) => ({
     x,
     y,
@@ -37,14 +38,23 @@ function volumeMesh(rig) {
         nod = p.pitch * 0.21 * head;
       const dx = (x - cx) * (1 + p.breath * 0.02 * shoulder),
         dy = y - chin + g * p.jaw * 0.026 * jaw;
+      const reach =
+        ease((y - chin - 0.58 * g) / (2.65 * g)) *
+        ease(((x - cx) / g - 1.04) / 0.56);
       const X =
-        (p.hair || 0) * g * .047 * ease((Math.abs(x-cx)/g-.48)/.6) * head +
+        reach * p.shoulder * g * 0.44 +
+        (p.hair || 0) *
+          g *
+          0.047 *
+          ease((Math.abs(x - cx) / g - 0.48) / 0.6) *
+          head +
         dx * Math.cos(r) -
         dy * Math.sin(r) +
         cx -
         w * 0.5 +
         g * p.sway * 0.09 * (1 - head);
       const Y =
+        -reach * Math.max(0, p.shoulder) * g * 0.31 +
         dx * Math.sin(r) +
         dy * Math.cos(r) -
         g * (p.breath * 0.028 + p.shoulder * 0.085) * shoulder;

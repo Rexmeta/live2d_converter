@@ -21,16 +21,9 @@ export type PuppetResultHistoryItem = {
 };
 
 export interface PuppetResult {
-  points: number[];
   message: string;
   zip: string;
   model: string;
-  masterId?: string;
-  preview?: string;
-  width?: number;
-  height?: number;
-  review?: boolean;
-  prepared?: boolean;
   job?: string;
   stage?: string;
   history?: PuppetResultHistoryItem[];
@@ -41,7 +34,6 @@ export type PuppetInputScope = typeof PuppetInputScope[keyof typeof PuppetInputS
 
 
 export const PuppetInputScope = {
-  original: 'original',
   face: 'face',
   upper: 'upper',
   full: 'full',
@@ -51,7 +43,7 @@ export type PuppetInputStyle = typeof PuppetInputStyle[keyof typeof PuppetInputS
 
 
 export const PuppetInputStyle = {
-  original: 'original',
+  portrait: 'portrait',
   cartoon: 'cartoon',
   illustration: 'illustration',
 } as const;
@@ -77,9 +69,7 @@ export interface PuppetInput {
   backdrop?: PuppetInputBackdrop;
   /** @maxLength 6500000 */
   scenery?: string;
-  masterId?: string;
   name: string;
   description: string;
-  points: number[];
 }
 

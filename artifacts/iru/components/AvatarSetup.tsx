@@ -20,8 +20,8 @@ export type Options = Required<
   >
 > & { preview: string };
 export const defaults: Options = {
-  scope: "original",
-  style: "original",
+  scope: "upper",
+  style: "illustration",
   complete: false,
   volume: false,
   backdrop: "studio",
@@ -32,13 +32,13 @@ export function AvatarSetup({
   options: o,
   update,
   disabled,
-  sceneOnly = false,
+
   report,
 }: {
   options: Options;
   update: (v: Options) => void;
   disabled: boolean;
-  sceneOnly?: boolean;
+
   report: (text: string) => void;
 }) {
   function row(
@@ -108,38 +108,37 @@ export function AvatarSetup({
   }
   return (
     <View style={{ gap: 18 }}>
-      {!sceneOnly && (
-        <>
-          {row("scope", "구현 범위", [
-            ["original", "원본 범위"],
-            ["face", "얼굴"],
-            ["upper", "상반신"],
-            ["full", "전신"],
-          ])}
-          {row("style", "캐릭터 스타일", [
-            ["original", "원본 유지"],
-            ["cartoon", "카툰"],
-            ["illustration", "일러스트"],
-          ])}
-          <View style={s.card}>
-            <View style={s.between}>
-              <Text style={s.label}>AI로 부족한 부분 그리기</Text>
-              <Switch
-                testID="complete"
-                value={o.complete}
-                disabled={disabled}
-                onValueChange={(complete) => update({ ...o, complete })}
-                trackColor={{ true: c.lavender }}
-              />
-            </View>
-            <Text style={s.description}>
-              {o.complete
-                ? "분리한 인물과 설명을 OpenAI에 보내 한 장을 생성합니다. 프로젝트 크레딧이 차감되며 원본과 차이가 날 수 있어요."
-                : "원본 안에서 배경 제거와 화풍 변환을 합니다. 사진에 없는 신체나 잘린 머리를 그리려면 켜세요."}
-            </Text>
-          </View>
-        </>
-      )}
+      <Text style={s.description}>
+        참고 이미지의 자세는 사용하지 않아요. 대화에 맞춰 눈을 뜨고 입을 다문
+        정면 자세로 새로 그립니다.
+      </Text>
+      {row("scope", "구현 범위", [
+        ["face", "얼굴"],
+        ["upper", "상반신"],
+        ["full", "전신"],
+      ])}
+      {row("style", "캐릭터 스타일", [
+        ["portrait", "인물화"],
+        ["cartoon", "카툰"],
+        ["illustration", "일러스트"],
+      ])}
+      <View style={s.card}>
+        <View style={s.between}>
+          <Text style={s.label}>AI 디자인 보완</Text>
+          <Switch
+            testID="complete"
+            value={o.complete}
+            disabled={disabled}
+            onValueChange={(complete) => update({ ...o, complete })}
+            trackColor={{ true: c.lavender }}
+          />
+        </View>
+        <Text style={s.description}>
+          {o.complete
+            ? "인물과 설명을 OpenAI에 보내 기본 포즈를 먼저 디자인합니다. 편집 1회에 크레딧이 차감되며 결과는 코드로 다시 그립니다."
+            : "끄면 사진의 색과 비율을 바탕으로 코드가 직접 그립니다. 세부 의상과 장식은 단순화됩니다."}
+        </Text>
+      </View>
       <View style={s.section}>
         <Text style={s.label}>라이브 아바타 형식</Text>
         <View style={s.buttons}>

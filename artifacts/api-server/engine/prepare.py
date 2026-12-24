@@ -1,4 +1,4 @@
-"""Isolate one subject and prepare the approved character image before rigging."""
+"""Extract appearance variables only. Never use source pixels as animation geometry."""
 import io,base64,json,sys
 from pathlib import Path
 import cv2 as cv
@@ -56,36 +56,46 @@ def isolate(im):
     im.putalpha(Image.fromarray(np.uint8(mask*np.asarray(im.getchannel('A')))))
     return normalize(im)
 
-def stylize(im,style):
-    if style=='original':return im
-    rgb=np.array(im.convert('RGB'));a=im.getchannel('A')
-    if style=='cartoon':
-        smooth=cv.bilateralFilter(rgb,9,60,7);smooth=cv.bilateralFilter(smooth,9,45,7)
-        out=np.uint8(np.clip(np.rint(smooth/24)*24,0,255));edge=cv.Canny(cv.cvtColor(smooth,cv.COLOR_RGB2GRAY),43,105)
-        out=np.uint8(out*(1-.74*cv.GaussianBlur(edge,(3,3),.55)[:,:,None]/255))
+def profile(im):
+    face=photo_face(im,ROOT)
+    if face:
+        x,y,w,h=face[:4];cx=x+w/2;cy=y+h*.51
     else:
-        out=cv.stylization(rgb[:,:,::-1].copy(),sigma_s=48,sigma_r=.38)[:,:,::-1];out=cv.addWeighted(out,.7,rgb,.3,0)
-    res=Image.fromarray(out);res.putalpha(a);return res
+        box=face_box(im,ROOT)
+        if not box:raise ValueError('얼굴이 보이는 사진 또는 일러스트 한 장을 선택하세요.')
+        cx,cy,w,h,_=box
+    rgba=np.asarray(im);rgb=rgba[:,:,:3].astype(float);visible=rgba[:,:,3]>100
+    yy,xx=np.ogrid[:im.height,:im.width];u=np.abs((xx-cx)/w);v=(yy-cy)/h
+    def sample(region, fallback):
+        a=rgb[region&visible]
+        return np.median(a,axis=0) if len(a)>10 else np.array(fallback)
+    def hexcolor(color):return '#'+''.join('%02x'%int(t) for t in np.clip(color,0,255))
+    skin=sample((u<.23)&(v>.08)&(v<.25),[227,177,153]);
+    hair=sample(((v<-.49)&(v>-.73)&(u<.43))|((u>.47)&(u<.65)&(v>-.33)&(v<.24)),[71,52,64])
+    gray=rgb.mean(axis=2);saturation=np.ptp(rgb,axis=2)
+    eyes=(u>.12)&(u<.33)&(v>-.19)&(v<.04)&visible&(gray<skin.mean()*.77)
+    iris=sample(eyes&(saturation>15),[70,69,97]);iris=np.clip(iris+(iris-iris.mean())*.6,22,225)
+    region=(u<.44)&(v>.83)&(v<1.35)&visible
+    garment=sample(region,[49,43,58]);
+    accent=sample(region&(saturation>48)&(gray<175),iris)
+    jacket=bool(region.sum() and gray[region].std()>47 and abs(gray[region].mean()-gray[region].min())>86)
+
+    nearhair=np.linalg.norm(rgb-hair,axis=2)<69
+    locks=visible&nearhair&(u>.4)&(u<.74)&(v>.23)&(v<1.2)
+    length=float(np.percentile(np.broadcast_to(v,visible.shape)[locks],90)) if locks.sum()>.015*w*h else .1
+    bands=((gray<skin.mean()*.5)&visible&(u<.21)&(v>.46)&(v<.73)).sum(axis=1)>.22*w
+    choker=bool(np.count_nonzero(bands&~np.roll(bands,1))>=2)
+
+    bang=float((nearhair&visible&(u<.17)&(v>-.35)&(v<-.24)).sum()/max(1,.037*w*h))
+    return dict(skin=hexcolor(skin),hair=hexcolor(hair),iris=hexcolor(iris),cloth=hexcolor(garment),
+                jacket=jacket,accent=hexcolor(accent),long=bool(length>.55),fringe=bang>.46,choker=bool(choker),width=round(float(np.clip(w/h,.81,1.12)),3),
+                eyeSize=round(float(np.clip(.84+eyes.sum()/(w*h)*6,.84,1.16)),3),
+                sweep=round(float(np.clip((cx/im.width-.5)*4,-.6,.6)),3))
+
 
 def prepare(data):
-    im=isolate(decode(data['image']));scope=data.get('scope','original');style=data.get('style','original')
-    photo=photo_face(im,ROOT);box=None if photo else face_box(im,ROOT)
-    proof={'배경 분리':thumbnail(im)}
-    if data.get('reference'):return dict(image=encode(im),proof=proof)
-    if not photo and not box:raise ValueError('얼굴을 찾지 못했습니다. 한 명의 정면 원본을 선택하거나 AI 완성을 사용하세요.')
-    if photo:
-        x,y,w,h=photo[:4];cx=x+w*.5;cy=y+h*.5
-    else:cx,cy,w,h,_=box
-    # Length is measured from the face, never from transparent margins.
-    remaining=(im.height-cy)/max(1,h)
-    if scope in ('upper','full') and remaining<({'upper':1.24,'full':2.95}[scope]):
-        raise ValueError('선택한 범위가 원본에 충분히 보이지 않습니다. AI 완성을 켜거나 범위를 줄여 주세요.')
-    if scope in ('face','upper'):
-        extent=1.04 if scope=='face' else 2.65
-        half=w*(1.07 if scope=='face' else 1.84)
-        im=im.crop((max(0,int(cx-half)),max(0,int(cy-1.35*h)),min(im.width,int(cx+half)),min(im.height,int(cy+extent*h))))
-    im=stylize(im,style);proof['완성 캐릭터']=thumbnail(im)
-    return dict(image=encode(im),width=im.width,height=im.height,proof=proof,photo=bool(photo is not None),message='머리 끝과 몸의 범위를 확인하세요. 잘린 부분은 AI 완성으로 보완할 수 있습니다.')
+    im=isolate(decode(data['image']))
+    return dict(image=encode(im),profile=profile(im),proof={'외형 참고':thumbnail(im)})
 
 if __name__=='__main__':
     try:

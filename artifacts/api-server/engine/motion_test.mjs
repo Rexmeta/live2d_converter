@@ -87,7 +87,9 @@ assert(
 assert(!matchPatch(new Uint8Array(96 * 72 * 4)));
 const grid = makeMesh({
   size: [1024, 1200],
-  anchors: [345, 450, 650, 450, 510, 673, 512, 799],
+  span: 112,
+  scale: 1.7,
+  eye: 360,
 });
 for (const yaw of [-32, 0, 32]) {
   const xy = grid.project(p, { x: 0, y: 0, zoom: 1.4, yaw, roll: 16 }, 0.73);
@@ -118,32 +120,27 @@ assert(
 );
 console.log("Tracking, camera mesh orientation and lip articulation passed");
 
-// A series of control changes must not alter the source or accumulate drift.
-const { expressionField, blank } = runInNewContext(
-  ["motion", "renderer"]
+const { design, blank } = runInNewContext(
+  ["motion", "design"]
     .map((n) =>
       readFileSync(new URL(`motion/${n}.js`, import.meta.url), "utf8"),
     )
-    .join("\n") + ";({expressionField,blank})",
-  {
-    ImageData: class {
-      constructor(data) {
-        this.data = data;
-      }
-    },
+    .join("\n") + ";({design,blank})",
+);
+const model = {
+  span: 112,
+  profile: {
+    skin: "#fddaba",
+    hair: "#987245",
+    iris: "#766ac4",
+    cloth: "#605183",
+    width: 1,
+    eyeSize: 1,
+    long: true,
   },
-);
-const source = {
-  data: Uint8ClampedArray.from({ length: 160 * 160 * 4 }, (_, i) =>
-    i % 4 === 3 ? 255 : i % 233,
-  ),
 };
-const reference = source.data.slice();
-const field = expressionField(
-  { size: [160, 160], anchors: [45, 60, 115, 60, 80, 102, 80, 126, 17, 11] },
-  source,
-);
-for (const channel of [
+const rest = JSON.stringify(design(model, blank()));
+for (const k of [
   "lid",
   "wink",
   "jaw",
@@ -153,13 +150,14 @@ for (const channel of [
   "round",
   "brow",
   "wide",
+  "shoulder",
+  "hair",
 ]) {
   const pose = blank();
-  pose[channel] = 1;
-  assert.notDeepEqual(field.apply(pose).data, reference, channel);
-  assert.deepEqual(field.apply(blank()).data, reference, channel);
+  pose[k] = 1;
+  const drawing = JSON.stringify(design(model, pose));
+  assert.notEqual(drawing, rest, k);
+  assert(!drawing.includes("NaN"));
+  assert.equal(JSON.stringify(design(model, blank())), rest);
 }
-assert.deepEqual(source.data, reference);
-console.log(
-  "Nine continuous expression controls and exact neutral reset passed",
-);
+console.log("Procedural expression and rest pose checks passed");

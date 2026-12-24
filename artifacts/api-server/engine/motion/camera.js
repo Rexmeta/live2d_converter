@@ -1,7 +1,7 @@
 const cameraLimits = {
-  zoom: [0.55, 3, 1, "확대"],
+  zoom: [0.55, 4, 1, "확대"],
   x: [-0.85, 0.85, 0, "좌우"],
-  y: [-0.85, 0.85, 0, "상하"],
+  y: [-1.4, 1.4, 0, "상하"],
   yaw: [-32, 32, 0, "시점"],
   roll: [-25, 25, 0, "회전"],
 };
@@ -50,14 +50,14 @@ function cameraControls(canvas, rig) {
     $("lens").append(label);
   }
   function center(zoom) {
-    const [lx, ly, rx, ry] = rig.anchors,
+    const eye = rig.eye,
       [w, h] = rig.size,
       a = canvas.clientWidth / canvas.clientHeight;
     const m = Math.min(a / w, 1 / h) * zoom * 0.97;
     set({
       zoom,
-      x: zoom === 1 ? 0 : ((w - lx - rx) * m) / (2 * a),
-      y: zoom === 1 ? 0 : ((h - ly - ry) * m) / 2 - 0.08,
+      x: 0,
+      y: zoom === 1 ? 0 : ((h - 2 * eye) * m) / 2 - 0.08,
       yaw: 0,
       roll: 0,
     });
@@ -65,13 +65,7 @@ function cameraControls(canvas, rig) {
   set();
   $("wide").onclick = () => center(1);
   $("close").onclick = () =>
-    center(
-      clamp(
-        (0.36 * rig.size[0]) / (rig.anchors[2] - rig.anchors[0]),
-        1.25,
-        2.65,
-      ),
-    );
+    center(clamp((0.36 * rig.size[0]) / (rig.scale * rig.span), 1.25, 3.65));
   $("medium").onclick = () => center(1.22);
   const active = () => !$("camera").hidden;
   canvas.addEventListener(

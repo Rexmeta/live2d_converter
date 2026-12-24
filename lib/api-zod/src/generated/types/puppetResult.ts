@@ -8,16 +8,9 @@
 import type { PuppetResultHistoryItem } from './puppetResultHistoryItem';
 
 export interface PuppetResult {
-  points: number[];
   message: string;
   zip: string;
   model: string;
-  masterId?: string;
-  preview?: string;
-  width?: number;
-  height?: number;
-  review?: boolean;
-  prepared?: boolean;
   job?: string;
   stage?: string;
   history?: PuppetResultHistoryItem[];

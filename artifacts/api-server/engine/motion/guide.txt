@@ -2,7 +2,7 @@ Iru Scene | 코드 애니메이션
 압축을 풀고 index.html을 최신 브라우저에서 엽니다. 네트워크 없이 실행됩니다.
 모션: 드래그로 시선 이동, 탭으로 윙크. 제어 탭에서 자동 동작을 끄면 수동 자세를 만들 수 있습니다.
 음성: 마이크를 직접 켜거나 음성 파일을 선택합니다. 마이크 권한을 사용할 수 없는 브라우저에서는 HTTPS 또는 localhost에서 실행하거나 파일을 사용하세요. 소리는 전송되지 않습니다.
-소리의 세기, 음높이 변화와 리듬을 분석합니다. 단어나 음소를 인식하지 않으며 없는 손이나 팔을 생성하지 않습니다.
+소리의 세기, 음높이 변화와 리듬을 분석합니다. 단어나 음소를 인식하지 않으며 음성만으로 개별 손가락 동작을 추정하지 않습니다.
 기록: 최대 60초의 포즈를 기록해 JSON으로 내보내거나 다른 플레이어에서 열 수 있습니다. 음성과 영상은 저장하지 않습니다. 기록 후 음성 탭에서 내 기록 동작을 선택하면 말할 때 그 움직임이 적용됩니다.
 
 코드 제어 예 (index.html의 window.IruMotion):
@@ -13,10 +13,22 @@ IruMotion.gesture('nod')
 IruMotion.gesture([[0,{}],[0.4,{tilt:.5,brow:.8}],[1,{}]])
 IruMotion.reset()
 IruMotion.channels 배열에서 모든 제어 이름 확인. 시간 단위 초, 제어 범위 -1~1 (입 열기·눈 감기·윙크 0~1).
-source/rig.json: 단일 캐릭터 텍스처와 동작 기준점. motion.js: 음성 분석과 동작 곡선. renderer.js: 연속 표면의 표정과 시선 계산. player.js: 상호작용.
-수정 시 source/player.html의 /*__ENGINE__*/을 motion.js, volume.js, surface.js, camera.js, renderer.js, player.js 순서로 합친 코드로, __RIG__를 rig.json 내용으로 교체하세요. 신뢰할 수 있는 데이터만 사용하세요.
+source/rig.json: 코드로 그리는 외형과 정면 기본 자세의 비율. motion.js: 음성 분석과 동작 곡선. renderer.js: 연속 표면의 표정과 시선 계산. player.js: 상호작용.
+수정 시 source/player.html의 /*__ENGINE__*/을 motion.js, volume.js, surface.js, camera.js, design.js, renderer.js, agent.js, player.js 순서로 합친 코드로, __RIG__를 rig.json 내용으로 교체하세요. 신뢰할 수 있는 데이터만 사용하세요.
 
 카메라 탭: 드래그로 이동하고 휠·핀치로 확대합니다. 좌우 시점은 그림의 깊이를 추정한 제한적 회전입니다. 기기 카메라는 얼굴 감지를 지원하는 환경에서는 얼굴을, 그 외에는 중앙에 맞춘 영역을 추적합니다. 탭을 바꾸어도 켜져 있습니다. 끄기 또는 일시 정지로 종료합니다. 카메라 이동도 동작 JSON에 기록됩니다.
 IruMotion.camera({zoom:1.3,x:0,y:0.08,yaw:10,roll:2})
 
-배경 탭에서 색상, 투명, 사진을 바꿀 수 있습니다. 3D 선택 시 카메라에서 ±180° 회전할 수 있습니다. 3D 폴더의 OBJ, MTL, PNG는 함께 사용하세요. OBJ는 정지 형상이며 실시간 애니메이션은 index.html에서 실행됩니다. 단일 이미지에서 추정한 두께와 뒷면 색으로 실제 뒷모습은 아닙니다.
+배경 탭에서 색상, 투명, 사진을 바꿀 수 있습니다. 3D 선택 시 카메라에서 ±180° 회전할 수 있습니다. 3D 폴더의 OBJ, MTL, PNG는 함께 사용하세요. OBJ는 정지 형상이며 실시간 애니메이션은 index.html에서 실행됩니다. 기본 자세를 바탕으로 두께와 뒷면을 추정합니다. 실제 전신 스캔은 아닙니다.
+
+AI 에이전트 연결 · 플레이어와 같은 페이지의 JavaScript에서 호출합니다.
+IruAgent.command({state:'listening',emotion:'happy',gaze:[0.1,0]})
+IruAgent.command({state:'thinking',gesture:'listen'})
+await IruAgent.speak(audioBlob) // TTS 음성 Blob 또는 원격 AI 음성 MediaStream. 브라우저에서 사용자 클릭 후 재생하세요.
+IruAgent.stop() // 연결 해제. 제공한 MediaStream 트랙의 종료는 호출자 책임입니다.
+IruAgent.current // idle, listening, thinking, speaking
+window.addEventListener('iru-state',e=>console.log(e.detail))
+iframe 사용 시 동일 출처의 HTTPS 부모에서만 {type:'iru-agent',action:{state:'listening'}} 메시지 전달 가능. 예:
+frame.contentWindow.postMessage({type:'iru-agent', action:{emotion:'happy',gesture:'nod'}},location.origin)
+표정: neutral, happy, sad, angry, curious. 제스처: present, nod, shake, wink, laugh, bow, surprise, listen, blink.
+응답 상태는 자세만 조정합니다. 실제 입 움직임은 음성에서 계산합니다. 에이전트 모델이나 음성 합성 서비스 자체는 포함하지 않습니다.

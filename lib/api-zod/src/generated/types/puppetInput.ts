@@ -18,8 +18,6 @@ export interface PuppetInput {
   backdrop?: PuppetInputBackdrop;
   /** @maxLength 6500000 */
   scenery?: string;
-  masterId?: string;
   name: string;
   description: string;
-  points: number[];
 }

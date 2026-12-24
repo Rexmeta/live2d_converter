@@ -10,7 +10,6 @@ export type PuppetInputScope = typeof PuppetInputScope[keyof typeof PuppetInputS
 
 
 export const PuppetInputScope = {
-  original: 'original',
   face: 'face',
   upper: 'upper',
   full: 'full',

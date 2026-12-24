@@ -14,13 +14,13 @@ export async function completeCharacter(
         ? "Waist up portrait, both shoulders and arms completely inside frame."
         : scope === "face"
           ? "Head and neck including all hair and a little shoulder."
-          : "Keep the input framing, repair any cropped features.";
+          : "Relaxed front-facing portrait.";
   const treatment =
     style === "cartoon"
       ? "Clean cel-shaded cartoon with expressive linework."
       : style === "illustration"
         ? "Detailed hand-painted editorial illustration."
-        : "Keep the original rendering style. Keep a photo photographic and a drawing illustrated.";
+        : "A realistic portrait illustration.";
   const file = await toFile(Buffer.from(png, "base64"), "subject.png", {
     type: "image/png",
   });
@@ -31,7 +31,7 @@ export async function completeCharacter(
       n: 1,
       size: scope === "face" ? "1024x1024" : "1024x1536",
       quality: "medium",
-      prompt: `Prepare a SINGLE fully clothed character for animation. Preserve the reference identity, eye shape, hairstyle, proportions, age, colors, accessories and existing clothes. Extend unseen clothing consistently and modestly. ${framing} ${treatment} Centered upright front view, head completely visible with 8% margins. Open eyes, relaxed closed lips, neutral pose. Plain solid contrasting background, no shadows, text, labels, frames or props. Optional outfit details only: ${description.slice(0, 450)}`,
+      prompt: `Prepare a SINGLE fully clothed character for animation. Use the reference only for character traits, proportions and color design. Do not copy pose, expression, framing, background or perspective. Reconstruct in a symmetric rest stance for a conversational agent. Shoulders level, chin horizontal, gaze directly at camera. Clear the eyelids and lips of hair and hands. Extend unseen clothing consistently and modestly. ${framing} ${treatment} Centered upright front view, head completely visible with 8% margins. Open eyes, relaxed closed lips, neutral pose. Plain solid contrasting background, no shadows, text, labels, frames or props. Keep the pose instructions above. Optional styling preferences: ${description.slice(0, 450)}`,
     },
     { maxRetries: 0, timeout: 170000 },
   );

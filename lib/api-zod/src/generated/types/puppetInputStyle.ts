@@ -10,7 +10,7 @@ export type PuppetInputStyle = typeof PuppetInputStyle[keyof typeof PuppetInputS
 
 
 export const PuppetInputStyle = {
-  original: 'original',
+  portrait: 'portrait',
   cartoon: 'cartoon',
   illustration: 'illustration',
 } as const;

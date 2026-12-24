@@ -82,6 +82,7 @@ const lens = cameraControls(canvas, rig);
 let lastPose;
 const names = {
   nod: "끄덕임",
+  present: "손짓",
   shake: "도리도리",
   wink: "윙크",
   laugh: "웃음",
@@ -187,6 +188,10 @@ for (const [i, key] of channels.entries()) {
   sliders[key] = input;
 }
 function resetAll() {
+  stopAudio();
+  endReplay();
+  director.pose = blank();
+  director.hair = director.hairSpeed = 0;
   director.manual = blank();
   director.events = [];
   director.gaze = [0, 0];
@@ -242,6 +247,7 @@ function pause(value) {
 }
 $("pause").onclick = () => pause(!paused);
 function stopAudio() {
+  window.IruAgent?.state("idle");
   requestId++;
   demo = false;
   pressed("demo", false);
@@ -294,6 +300,7 @@ $("mic").onclick = async () => {
     mic = stream;
     source = actx.createMediaStreamSource(stream);
     source.connect(analyser);
+    IruAgent.state("speaking");
     $("mic").textContent = "마이크 끄기";
     $("hint").textContent = "마이크 입력 중";
     status("말소리에 맞춰 움직입니다.");
@@ -346,6 +353,7 @@ audio.onplay = async () => {
     await setup();
     if (!audio.paused) {
       connectFile();
+      IruAgent.state("speaking");
       $("hint").textContent = "음성 파일 재생 중";
       status("");
     }
@@ -353,7 +361,11 @@ audio.onplay = async () => {
     status("브라우저에서 오디오 사용을 허용하세요.");
   }
 };
+audio.onended = () => {
+  if (source === media) stopAudio();
+};
 audio.onpause = () => {
+  if (audio.paused && source === media) IruAgent.state("idle");
   if (source === media && !demo && !mic) $("hint").textContent = "음성 정지";
 };
 audio.onerror = () =>
@@ -366,6 +378,7 @@ $("demo").onclick = () => {
   demo = next;
   pressed("demo", demo);
   if (demo) {
+    IruAgent.state("speaking");
     $("hint").textContent = "음성 리듬 시연 · 무음";
     status("다시 누르면 시연이 끝납니다.");
   }
@@ -385,7 +398,7 @@ function input() {
       brightness: 0.32 + 0.24 * Math.cos(t * 9),
     };
   }
-  if (!source || (!mic && audio.paused)) return;
+  if (!source || (source === media && audio.paused)) return;
   analyser.getFloatTimeDomainData(wave);
   analyser.getByteFrequencyData(bins);
   return features(wave, bins, actx.sampleRate);
@@ -576,6 +589,7 @@ window.addEventListener("pagehide", () => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) pause(true);
 });
+window.IruAgent = agentBridge();
 renderer(canvas, rig)
   .then((draw) => {
     render = draw;

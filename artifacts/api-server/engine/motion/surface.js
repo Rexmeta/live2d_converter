@@ -1,11 +1,11 @@
-// One continuous bas-relief surface. All coordinates are relative to the
-// original canvas; depth is an estimate from the edited facial landmarks.
+// The rest pose defines the projection; no source-image coordinates are used.
 function makeMesh(rig) {
   const [w, h] = rig.size,
-    [lx, ly, rx, ry, mx, my, cx, chin] = rig.anchors;
-  const g = rx - lx,
-    eye = (ly + ry) / 2,
-    mid = (lx + rx) / 2;
+    eye = rig.eye,
+    g = rig.span * rig.scale,
+    cx = w / 2,
+    mid = cx,
+    chin = eye + 132 * rig.scale;
   const cols = 48,
     rows = 56,
     verts = [],
@@ -52,14 +52,23 @@ function makeMesh(rig) {
         (x - cx) * (1 + 0.022 * p.breath * shoulder) * Math.cos(turn) +
         depth * Math.sin(turn);
       const py = y - chin + depth * p.pitch * 0.15 + jaw * p.jaw * g * 0.023;
+      const reach =
+        ease((y - chin - 0.58 * g) / (2.65 * g)) *
+        ease(((x - cx) / g - 1.04) / 0.56);
       const X =
-        (p.hair || 0) * g * .047 * ease((Math.abs(x-cx)/g-.48)/.6) * head +
+        reach * p.shoulder * g * 0.44 +
+        (p.hair || 0) *
+          g *
+          0.047 *
+          ease((Math.abs(x - cx) / g - 0.48) / 0.6) *
+          head +
         px * co -
         py * si +
         cx -
         w / 2 +
         g * (0.076 * p.sway * (1 - head) + 0.036 * p.turn * head);
       const Y =
+        -reach * Math.max(0, p.shoulder) * g * 0.31 +
         py * co +
         px * si +
         chin -

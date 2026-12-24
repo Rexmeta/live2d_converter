@@ -35,7 +35,7 @@ paths:
               $ref: '#/components/schemas/PuppetInput'
       responses:
         '200':
-          description: animation landmarks or interactive scene
+          description: procedural agent avatar
           content:
             application/json:
               schema:
@@ -98,18 +98,11 @@ components:
         configured: {type: boolean}
     PuppetResult:
       type: object
-      required: [points, message, zip, model]
+      required: [message, zip, model]
       properties:
-        points: {type: array, items: {type: number}}
         message: {type: string}
         zip: {type: string}
         model: {type: string}
-        masterId: {type: string}
-        preview: {type: string}
-        width: {type: integer}
-        height: {type: integer}
-        review: {type: boolean}
-        prepared: {type: boolean}
         job: {type: string}
         stage: {type: string}
         history:
@@ -125,16 +118,14 @@ components:
         advice: {type: string}
     PuppetInput:
       type: object
-      required: [image, name, description, points]
+      required: [image, name, description]
       properties:
         image: {type: string}
-        scope: {type: string, enum: [original,face,upper,full]}
-        style: {type: string, enum: [original,cartoon,illustration]}
+        scope: {type: string, enum: [face,upper,full]}
+        style: {type: string, enum: [portrait,cartoon,illustration]}
         complete: {type: boolean}
         volume: {type: boolean}
         backdrop: {type: string, enum: [studio,sky,mint,green,transparent,custom]}
         scenery: {type: string, maxLength: 6500000}
-        masterId: {type: string}
         name: {type: string}
         description: {type: string}
-        points: {type: array, items: {type: number}}

@@ -4,7 +4,7 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
-def build_volume(image,anchors):
+def build_volume(image,reverse,rig):
     width,height=image.size
     # Use a regular lattice so the live texture coordinates remain stable as
     # eyes and mouth change. Only occupied cells produce geometry.
@@ -21,8 +21,8 @@ def build_volume(image,anchors):
     for dy,dx in [(0,0),(0,1),(1,0),(1,1)]:occupied[dy:dy+ny,dx:dx+nx]+=mask
     if occupied.sum()<64:raise ValueError('입체로 만들 윤곽이 부족합니다. 인물을 더 크게 준비하세요.')
     distance=cv.distanceTransform(np.uint8(occupied==4),cv.DIST_L2,5)*width/nx
-    gap=anchors[2]-anchors[0];eye=(anchors[1]+anchors[3])*.5
-    yy,xx=np.mgrid[:ny+1,:nx+1];dx=(xx*width/nx-anchors[6])/gap;dy=(yy*height/ny-eye)/gap
+    gap=rig['span']*rig['scale'];eye=rig['eye']
+    yy,xx=np.mgrid[:ny+1,:nx+1];dx=(xx*width/nx-width/2)/gap;dy=(yy*height/ny-eye)/gap
     radius=gap*(.74+.13*np.exp(-dy*dy))
     # Rounded cross-sections at the hair, trunk and each visible limb.
     thickness=np.sqrt(np.maximum(0,radius**2-np.maximum(0,radius-distance)**2))
@@ -58,16 +58,8 @@ def build_volume(image,anchors):
     walls=[]
     for a,b in sorted(boundary):
         walls.extend([[2*b,2*a,2*a+1],[2*b,2*a+1,2*b+1]])
-    # Approximate the unseen side using the silhouette's peripheral colors;
-    # never mirror facial features onto the back of the head.
-    rgb=np.array(image.convert('RGB'));rear=np.zeros_like(rgb)
-    for y in range(height):
-        line=np.flatnonzero(alpha[y]>125)
-        if line.size:
-            n=max(1,len(line)//6);tone=np.median(rgb[y,np.r_[line[:n],line[-n:]]],axis=0)
-            rear[y,:]=tone
-    rear=cv.GaussianBlur(rear,(1,31),7)
-    buf=io.BytesIO();Image.fromarray(rear).save(buf,'PNG');rear64=base64.b64encode(buf.getvalue()).decode()
+    rgb=np.array(image.convert('RGB'));rear=np.array(reverse.convert('RGB'))
+    rear=cv.inpaint(rear,np.uint8(np.array(reverse.getchannel('A'))<96),3,cv.INPAINT_TELEA)
     atlas=Image.new('RGB',(width*2,height));atlas.paste(Image.fromarray(cv.inpaint(rgb,np.uint8(alpha<96),3,cv.INPAINT_TELEA)),(0,0));atlas.paste(Image.fromarray(rear),(width,0))
     buf=io.BytesIO();atlas.save(buf,'PNG')
     obj=['mtllib character.mtl','o IruAvatar','usemtl avatar'];mapping={};count=0
@@ -82,4 +74,4 @@ def build_volume(image,anchors):
             ids2=[i*2+side for i in indices];obj.append('f '+' '.join(f'{mapping[i]}/{i+1}' for i in ids2))
     for tri in walls:obj.append('f '+' '.join(f'{mapping[i]}/{i//2*2+2}' for i in tri))
     files={'3D/character.obj':('\n'.join(obj)+'\n').encode(),'3D/character.mtl':b'newmtl avatar\nKd 1 1 1\nmap_Kd texture.png\n','3D/texture.png':buf.getvalue()}
-    return dict(vertices=vertices,faces=faces,walls=walls,rear=rear64),files
+    return dict(vertices=vertices,faces=faces,walls=walls),files

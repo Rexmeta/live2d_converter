@@ -32,15 +32,12 @@ import { useRouter } from "expo-router";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { readArt, sample, saveCard } from "@/components/studioFiles";
 import colors from "@/constants/colors";
-import { labels, issue, reviewPoint, move } from "@/components/landmarks";
-import { LandmarkSurface } from "@/components/LandmarkSurface";
-
 const c = colors.light;
 const tips = [
-  "PNG, JPG, WebP, GIF, BMP, TIFF, AVIF를 지원합니다. 움직이는 이미지는 첫 장을 사용합니다. 여러 명이라면 한 명만 남도록 잘라 주세요.",
-  "한 명의 정면 사진이나 그림을 선택하세요. 범위와 화풍을 설정하고 배경이 제거된 캐릭터를 확인합니다. AI 완성만 별도 비용이 발생합니다.",
-  "캐릭터에서 눈과 입, 턱 위치를 확인하세요. 점을 드래그하거나 원하는 위치를 누르세요. 눈 크기는 양쪽에 적용됩니다.",
-  "동작 기준점은 1시간 동안 조정할 수 있습니다. ZIP을 풀고 index.html을 열면 카메라와 음성을 제어할 수 있습니다.",
+  "한 명이 보이는 사진이나 일러스트를 선택하세요. 배경과 기존 자세는 사용하지 않습니다.",
+  "색상과 비율을 참고해 정면 기본 자세로 다시 그립니다. 머리 모양·옷·장식은 단순화되며 보이지 않는 신체는 추정합니다.",
+  "AI 디자인을 켜면 외부 이미지 편집 비용이 발생합니다. 끄면 서버에서 외형을 분석해 코드로 바로 그립니다.",
+  "ZIP을 풀어 index.html을 실행하세요. 음성 탭에서 대화를 시연하거나 에이전트의 음성을 코드로 연결할 수 있습니다.",
 ];
 export default function Studio() {
   const { isSignedIn } = useAuth(),
@@ -57,31 +54,15 @@ export default function Studio() {
     [description, setDescription] = useState("");
   const [help, setHelp] = useState(false),
     [note, setNote] = useState(""),
-    [points, setPoints] = useState<number[]>([]),
-    [active, setActive] = useState(0),
     [busy, setBusy] = useState(false),
     [result, setResult] = useState<{
       zip: string;
       model: string;
     }>({ zip: "", model: "" });
-  const [crop, setCrop] = useState<{
-    uri: string;
-    width: number;
-    height: number;
-  }>();
-  const [initial, setInitial] = useState<number[]>([]);
-  const [review, setReview] = useState("");
   const [saved, setSaved] = useState(false);
   const [history, setHistory] = useState<Entry[]>([]);
   const [advice, setAdvice] = useState("");
   const [options, updateOptions] = useState(defaults);
-  const [character, setCharacter] = useState<{
-    uri: string;
-    width: number;
-    height: number;
-    id: string;
-  }>();
-  const [masterId, setMasterId] = useState("");
   React.useEffect(
     () => () => {
       if (Platform.OS === "web" && art.uri.startsWith("blob:"))
@@ -90,17 +71,12 @@ export default function Studio() {
     [art.uri],
   );
   const request = useMakePuppet();
-  const stage = result.zip ? 2 : points.length ? 1 : 0;
-  const problem = stage === 1 ? issue(points) : "";
+  const done = !!result.zip;
   const width = Math.min(screen.width, 490) - 40;
-  const height =
-    stage === 2
-      ? 680
-      : stage
-        ? Math.min(425, screen.height * 0.47)
-        : Math.min(390, Math.max(260, screen.height * 0.395));
-  const checking = !stage && !!character;
-  const display = stage && crop ? crop : (character ?? art);
+  const height = done
+    ? 680
+    : Math.min(330, Math.max(235, screen.height * 0.34));
+  const display = art;
   const scale = Math.min(width / display.width, height / display.height);
   const w = display.width * scale,
     h = display.height * scale;
@@ -115,7 +91,7 @@ export default function Studio() {
         key={id}
         accessibilityRole="button"
         accessibilityLabel={id}
-        disabled={busy || (id === "다음 단계" && !!problem)}
+        disabled={busy}
         testID={id}
         onPress={onPress}
         style={({ pressed }) => [style, pressed && { opacity: 0.65 }]}
@@ -125,18 +101,11 @@ export default function Studio() {
     );
   }
   const clear = () => {
-    setCharacter(undefined);
     updateOptions((o) => ({ ...o, complete: false }));
-    setInitial([]);
-    setReview("");
     setHistory([]);
     setAdvice("");
-    setMasterId("");
     setNote("");
-    setCrop(undefined);
     setSaved(false);
-    setPoints([]);
-    setActive(0);
     setResult({ zip: "", model: "" });
   };
   async function choose() {
@@ -160,65 +129,39 @@ export default function Studio() {
     }
   }
   async function run() {
-    if (problem) return;
     if (!name.trim()) {
       setNote("캐릭터 이름을 입력하세요.");
       return;
     }
-    if (stage !== 2 && !isSignedIn) {
+    if (!done && !isSignedIn) {
       setNote("아바타를 생성하려면 로그인하세요.");
       router.push("/settings");
       return;
     }
     setNote("");
     setBusy(true);
-    let reading = stage !== 2;
-    let prefix: Entry[] = stage || checking ? history : [];
+    let reading = !done;
+    let prefix: Entry[] = [];
     const event = (text: string, warning = false) => {
       prefix = [...prefix, { at: Date.now(), text, warning }];
       setHistory(prefix);
     };
-    if (stage !== 2) {
+    if (!done) {
       setAdvice("");
-      event(
-        stage
-          ? "기준점 적용"
-          : checking
-            ? "완성 캐릭터 승인"
-            : "배경 제거 요청",
-      );
+      event("외형 분석 요청 · 기본 자세 자동 설계");
     }
     try {
-      if (stage === 2) {
-        await saveCard(result.zip, `${name.trim()}-Iru-Scene`);
+      if (done) {
+        await saveCard(result.zip, `${name.trim()}-Iru-Agent`);
         setSaved(true);
         return;
       }
-      const image = stage || checking ? "" : await readArt(art.uri, art.file);
+      const image = await readArt(art.uri, art.file);
       reading = false;
-      if (!stage && !checking && (!image || image.length > 11500000)) {
+      if (!image || image.length > 11500000) {
         setNote("8MB 이하 이미지를 선택하세요.");
         return;
       }
-      const submit = (positions: number[], sourceId = masterId) =>
-        request.mutateAsync({
-          data: {
-            scope: options.scope,
-            style: options.style,
-            complete: !sourceId && options.complete,
-            volume: options.volume,
-            backdrop: options.backdrop,
-            scenery:
-              stage === 1 && options.backdrop === "custom"
-                ? options.scenery
-                : undefined,
-            image: sourceId ? "" : image,
-            masterId: sourceId || undefined,
-            name: name.trim(),
-            description,
-            points: positions,
-          },
-        });
       const settle = async (first: PuppetResult) => {
         let current = first;
         const previous = prefix;
@@ -233,58 +176,29 @@ export default function Studio() {
         }
         return current;
       };
-      const data = await settle(await submit(points));
-      if (
-        data.prepared &&
-        data.preview &&
-        data.width &&
-        data.height &&
-        data.masterId
-      ) {
-        setCharacter({
-          uri: "data:image/png;base64," + data.preview,
-          width: data.width,
-          height: data.height,
-          id: data.masterId,
-        });
-        setMasterId(data.masterId);
+      const { preview, scenery, ...settings } = options;
+      const data = await settle(
+        await request.mutateAsync({
+          data: {
+            ...settings,
+            scenery: settings.backdrop === "custom" ? scenery : undefined,
+            image,
+            name: name.trim(),
+            description,
+          },
+        }),
+      );
+      if (!data.zip || !data.model) {
+        setNote(data.message || "아바타 응답이 비어 있습니다.");
         return;
       }
-      if (
-        !stage &&
-        data?.points?.length === 11 &&
-        data.preview &&
-        data.width &&
-        data.height
-      ) {
-        if (!data.masterId) throw new Error("Missing master");
-        setMasterId(data.masterId);
-        setCrop({
-          uri: "data:image/png;base64," + data.preview,
-          width: data.width,
-          height: data.height,
-        });
-        setInitial(data.points);
-        setActive(reviewPoint(data.message));
-        setReview(data.review ? data.message.split(".")[0] : "");
-        setPoints(data.points);
-      }
-      if (!Array.isArray(data?.points) || typeof data.message !== "string") {
-        setNote(
-          "분석 서버의 응답을 읽지 못했습니다. 앱을 새로고침한 뒤 다시 시도하세요.",
-        );
-        return;
-      }
-      setNote(data.preview ? "" : data.message);
-      if (data.zip && data.model) {
-        setResult(data);
-        setSaved(false);
-      } else if (data.points.length) setPoints(data.points);
+      setResult(data);
+      setSaved(false);
       if (Platform.OS !== "web") void Haptics.selectionAsync().catch(() => {});
     } catch (error) {
       const { status, data } =
         (error as { status?: number; data?: Partial<PuppetResult> }) || {};
-      if (stage !== 2) {
+      if (!done) {
         if (data?.history) {
           const start = data.history[0]?.at;
           const idx = prefix.findIndex(
@@ -311,8 +225,7 @@ export default function Studio() {
         if (status === 401) router.push("/settings");
         return;
       }
-      if (stage === 2)
-        setNote("파일을 공유할 수 없습니다. 저장 공간을 확인하세요.");
+      if (done) setNote("파일을 공유할 수 없습니다. 저장 공간을 확인하세요.");
       else if (reading)
         setNote(
           "이미지를 읽지 못했습니다. 기기에 저장된 파일을 다시 선택하세요.",
@@ -331,30 +244,6 @@ export default function Studio() {
       setBusy(false);
     }
   }
-  function adjust(p: number[], index: number) {
-    setPoints(p);
-    setActive(index);
-    setAdvice("");
-    setNote("");
-    setReview("");
-  }
-  function nudge(dx: number, dy: number) {
-    adjust(
-      move(
-        points,
-        { index: active, dx: 0, dy: 0 },
-        points[2 * active] + dx / display.width,
-        points[2 * active + 1] + dy / display.height,
-      ),
-      active,
-    );
-  }
-  function resize(delta: number) {
-    const p = [...points],
-      k = 8 + Math.max(0, active - 1);
-    p[k] = Math.min(k === 10 ? 0.95 : 0.48, Math.max(0.01, p[k] + delta));
-    adjust(p, active);
-  }
   const icon = (
     name: React.ComponentProps<typeof Feather>["name"],
     size = 19,
@@ -364,35 +253,20 @@ export default function Studio() {
     <View style={{ flex: 1, backgroundColor: c.night }}>
       <StatusBar style="light" />
       <KeyboardAwareScrollViewCompat
-        key={checking ? "character" : stage}
+        key={done ? "live" : "setup"}
         bottomOffset={22}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           alignItems: "center",
-          paddingTop: Platform.OS === "web" ? 20 : inset.top + 10,
+          paddingTop: Platform.OS === "web" ? 67 : inset.top + 10,
           paddingBottom: Math.max(inset.bottom, 34),
         }}
       >
         <View style={{ width, gap: 16 }}>
           <View style={s.row}>
             <View style={s.inline}>
-              {stage || checking ? (
-                button(
-                  "뒤로",
-                  () => {
-                    if (stage === 2) {
-                      setResult({ zip: "", model: "" });
-                      setNote("");
-                    } else if (stage === 1 && character) {
-                      setPoints([]);
-                      setCrop(undefined);
-                      setMasterId(character.id);
-                      setNote("");
-                    } else clear();
-                  },
-                  icon("arrow-left", 24),
-                  s.round,
-                )
+              {done ? (
+                button("뒤로", clear, icon("arrow-left", 24), s.round)
               ) : (
                 <MaterialCommunityIcons
                   name="creation"
@@ -401,13 +275,7 @@ export default function Studio() {
                 />
               )}
               <Text style={s.brand}>
-                {
-                  [
-                    checking ? "캐릭터 확인" : "Iru Studio",
-                    busy ? "장면 생성 중" : "동작 기준점",
-                    "장면 미리보기",
-                  ][stage]
-                }
+                {done ? "라이브 아바타" : "Iru Studio"}
               </Text>
             </View>
             {button(
@@ -418,19 +286,18 @@ export default function Studio() {
             )}
           </View>
           <View style={s.steps}>
-            {["설정", "캐릭터", "기준점", "아바타"].map((label, i) => (
-              <React.Fragment key={label}>
-                {i > 0 && icon("chevron-right", 14, c.soft)}
-                <Text
-                  style={[
-                    s.meta,
-                    i === (checking ? 1 : stage ? stage + 1 : 0) && s.tint,
-                  ]}
-                >
-                  {i + 1}. {label}
-                </Text>
-              </React.Fragment>
-            ))}
+            {["외형 설정", "기본 포즈 생성", "라이브 아바타"].map(
+              (label, i) => (
+                <React.Fragment key={label}>
+                  {i > 0 && icon("chevron-right", 14, c.soft)}
+                  <Text
+                    style={[s.meta, i === (done ? 2 : busy ? 1 : 0) && s.tint]}
+                  >
+                    {i + 1}. {label}
+                  </Text>
+                </React.Fragment>
+              ),
+            )}
           </View>
           <View style={[s.stage, { height }]}>
             {options.backdrop === "custom" ? (
@@ -470,7 +337,7 @@ export default function Studio() {
                   }}
                 />
               ))}
-            {!stage && !checking && (
+            {!done && (
               <>
                 <View
                   style={[
@@ -499,7 +366,7 @@ export default function Studio() {
                 ))}
               </>
             )}
-            {stage === 2 ? (
+            {done ? (
               <View style={StyleSheet.absoluteFill}>
                 <MotionPlayer html={result.model} />
               </View>
@@ -511,55 +378,7 @@ export default function Studio() {
                   style={{ width: w, height: h }}
                   pointerEvents="none"
                 />
-                {stage === 1 &&
-                  labels.map((title, i) => {
-                    const r = points[8 + Math.max(0, i - 1)] * w,
-                      t = r * [0.85, 0.85, 0.8, 1.23][i],
-                      x = points[i * 2] * w,
-                      y = points[i * 2 + 1] * h;
-                    return (
-                      <View
-                        key={title}
-                        pointerEvents="none"
-                        style={{ position: "absolute", left: x, top: y }}
-                      >
-                        <View
-                          style={{
-                            position: "absolute",
-                            width: 2 * r,
-                            height: 2 * t,
-                            left: -r,
-                            top: i === 3 ? -t - 1.2 * r : -t,
-                            borderRadius: 999,
-                            borderColor: i === active ? c.accent2 : c.lavender,
-                            borderWidth: i === active ? 2 : 1,
-                          }}
-                        />
-                        <View
-                          style={{
-                            width: 12,
-                            height: 12,
-                            margin: -6,
-                            borderColor: c.night,
-                            borderWidth: 2,
-                            backgroundColor:
-                              i === active ? c.accent2 : c.lavender,
-                            borderRadius: 9,
-                          }}
-                        />
-                      </View>
-                    );
-                  })}
-                {stage === 1 && !busy && (
-                  <LandmarkSurface
-                    width={w}
-                    height={h}
-                    points={points}
-                    active={active}
-                    onChange={adjust}
-                  />
-                )}
-                {!stage && !checking && (
+                {!done && (
                   <Pressable
                     testID="art"
                     accessibilityLabel="이미지 선택"
@@ -570,14 +389,14 @@ export default function Studio() {
                 )}
               </View>
             )}
-            {!stage && !checking && (
+            {!done && (
               <>
                 <View
                   style={[s.badge, { position: "absolute", top: 14, left: 14 }]}
                 >
                   <View style={s.dot} />
                   <Text style={s.small}>
-                    {art.uri ? "원본" : "샘플 이미지"}
+                    {art.uri ? "외형 참고" : "샘플 이미지"}
                   </Text>
                 </View>
                 <View style={{ position: "absolute", bottom: 14, right: 14 }}>
@@ -598,21 +417,7 @@ export default function Studio() {
             <GenerationLog entries={history} advice={advice} />
           )}
 
-          {checking ? (
-            <>
-              <Text style={s.label}>이 캐릭터로 라이브 아바타를 만들까요?</Text>
-              <Text style={s.meta}>
-                머리카락과 옷의 경계, 신체 범위를 확인하세요. 배경은 별도로
-                변경할 수 있습니다.
-              </Text>
-              {button(
-                "설정 변경",
-                clear,
-                <Text style={s.tint}>범위와 스타일 다시 선택</Text>,
-                s.chip,
-              )}
-            </>
-          ) : !stage ? (
+          {!done ? (
             <>
               <View style={s.row}>
                 <Text style={s.meta}>
@@ -665,130 +470,25 @@ export default function Studio() {
                   style={[s.input, { height: 60, textAlignVertical: "top" }]}
                   value={description}
                   onChangeText={setDescription}
-                  placeholder="의상이나 소품 등 원하는 특징을 적어주세요"
+                  placeholder="예: 금발, 파란 눈, 초커, 하얀 후드티"
                   placeholderTextColor={c.soft}
                 />
-              </View>
-            </>
-          ) : stage === 1 && busy ? (
-            <Text style={s.meta}>
-              생성 기록에서 단계별 진행 상황을 확인하세요.
-            </Text>
-          ) : stage === 1 ? (
-            <>
-              <View style={s.row}>
-                <Text style={s.label}>캐릭터 · 기준점 확인</Text>
-                {button(
-                  "초기화",
-                  () => adjust(initial, reviewPoint(review)),
-                  <Text style={s.tint}>위치 초기화</Text>,
-                  { padding: 6 },
-                )}
-              </View>
-              <Text style={s.meta}>
-                눈·입·턱의 중심을 드래그해 맞추세요. 그림은 그대로 두고 움직임의
-                기준만 바꿉니다.
-              </Text>
-              {!!review && (
-                <Text style={[s.meta, { color: c.accent2 }]}>
-                  {review} · 표시된 위치가 맞으면 바로 생성해도 됩니다.
-                </Text>
-              )}
-              <View pointerEvents={busy ? "none" : "auto"} style={s.row}>
-                {labels.map((l, i) =>
-                  button(
-                    l,
-                    () => setActive(i),
-                    <Text
-                      style={[s.small, active === i && { color: c.accent2 }]}
-                    >
-                      {l}
-                    </Text>,
-                    [s.chip, active === i && { borderColor: c.accent2 }],
-                  ),
-                )}
-              </View>
-              <Text style={s.meta}>
-                {labels[active]} 점을 드래그하거나 원하는 위치를 누르세요. 다른
-                점을 잡으면 선택이 바뀝니다.
-              </Text>
-              <View style={s.row}>
-                <Text style={s.meta}>1px 이동</Text>
-                <View style={s.inline}>
-                  {button(
-                    "왼쪽 이동",
-                    () => nudge(-1, 0),
-                    icon("arrow-left", 18),
-                    s.round,
-                  )}
-                  {button(
-                    "위로 이동",
-                    () => nudge(0, -1),
-                    icon("arrow-up", 18),
-                    s.round,
-                  )}
-                  {button(
-                    "아래로 이동",
-                    () => nudge(0, 1),
-                    icon("arrow-down", 18),
-                    s.round,
-                  )}
-                  {button(
-                    "오른쪽 이동",
-                    () => nudge(1, 0),
-                    icon("arrow-right", 18),
-                    s.round,
-                  )}
-                </View>
-              </View>
-              <View style={s.row}>
-                <Text style={s.label}>
-                  {active === 3 ? "얼굴" : active < 2 ? "양쪽 눈" : "입"} 영역
-                  크기
-                </Text>
-                <View style={s.inline}>
-                  {button("작게", () => resize(-0.005), icon("minus"), s.round)}
-                  <Text style={s.small}>
-                    {Math.round(
-                      points[8 + Math.max(0, active - 1)] * display.width * 2,
-                    )}{" "}
-                    px
-                  </Text>
-                  {button("크게", () => resize(0.005), icon("plus"), s.round)}
-                </View>
               </View>
             </>
           ) : (
             <>
               <Text style={s.brand}>{name}</Text>
               <Text style={s.meta}>
-                ZIP을 풀고 index.html을 여세요. 카메라로 구도를 조정하고 음성
-                탭에서 마이크나 파일을 연결할 수 있어요.
+                경청·생각·응답 버튼으로 반응을 확인하세요. ZIP에는 실행 파일과
+                AI 에이전트 연결 방법이 들어 있습니다.
               </Text>
             </>
           )}
-          {(checking || stage === 1) && !busy && (
-            <AvatarSetup
-              sceneOnly
-              options={options}
-              update={updateOptions}
-              disabled={busy}
-              report={setNote}
-            />
-          )}
-          {stage === 2 && saved && (
+          {done && saved && (
             <Text style={[s.meta, { color: c.accent2 }]}>
               {Platform.OS === "web"
                 ? "ZIP 다운로드를 요청했습니다. 브라우저의 다운로드 목록을 확인하세요."
                 : "공유 창에서 파일에 저장을 선택하세요."}
-            </Text>
-          )}
-          {!!problem && (
-            <Text
-              accessibilityRole="alert"
-              style={[s.meta, { color: c.alert }]}
-            >
-              {problem}
             </Text>
           )}
           {!!note && <Text style={[s.meta, { color: c.alert }]}>{note}</Text>}
@@ -799,12 +499,12 @@ export default function Studio() {
               <>
                 <ActivityIndicator color={c.night} />
                 <Text style={s.action}>
-                  {["이미지 처리 중…", "장면 만드는 중…", "저장 중…"][stage]}
+                  {done ? "저장 중…" : "코드 아바타 생성 중…"}
                 </Text>
               </>
             ) : (
               <>
-                {stage === 2 ? (
+                {done ? (
                   icon("download", 20, c.night)
                 ) : (
                   <MaterialCommunityIcons
@@ -814,24 +514,18 @@ export default function Studio() {
                   />
                 )}
                 <Text style={s.action}>
-                  {
-                    [
-                      checking
-                        ? "동작 기준점 찾기"
-                        : options.complete
-                          ? "AI로 캐릭터 완성 · 유료 1회"
-                          : "배경 제거 및 캐릭터 준비",
-                      problem ? "기준점을 확인하세요" : "라이브 아바타 생성",
-                      "실행 파일 ZIP 저장",
-                    ][stage]
-                  }
+                  {done
+                    ? "실행 파일 ZIP 저장"
+                    : options.complete
+                      ? "AI 디자인으로 생성 · 유료 1회"
+                      : "코드 아바타 생성"}
                 </Text>
-                {stage !== 2 && icon("arrow-right", 19, c.night)}
+                {!done && icon("arrow-right", 19, c.night)}
               </>
             ),
-            [s.main, problem ? { opacity: 0.45 } : null],
+            s.main,
           )}
-          {stage === 2 ? (
+          {done ? (
             <View style={s.row}>
               {button("처음으로", clear, <Text style={s.tint}>처음으로</Text>, {
                 alignSelf: "center",
@@ -840,13 +534,9 @@ export default function Studio() {
             </View>
           ) : (
             <Text style={[s.meta, { textAlign: "center" }]}>
-              {stage
-                ? "1시간 동안 위치를 다시 조정할 수 있습니다."
-                : checking
-                  ? "완성 이미지를 사용하며 추가 생성 비용은 없습니다."
-                  : options.complete
-                    ? "이미지 편집 1회 · Replit 크레딧 사용"
-                    : "로그인 필요 · 외부 이미지 생성 비용 없음"}
+              {options.complete
+                ? "이미지 편집 1회 · Replit 크레딧 사용"
+                : "로그인 필요 · 외부 이미지 생성 비용 없음"}
             </Text>
           )}
           {!busy && !!history.length && (
