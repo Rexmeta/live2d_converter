@@ -1,4 +1,4 @@
-"""Part-first production. Never accepts a portrait as the source of any texture."""
+"""Part-first production. Assemble completed independent layers."""
 import base64,io,json,sys,subprocess
 from pathlib import Path
 import numpy as np
@@ -52,7 +52,7 @@ def position(items,base,points,absolute=False):
     src,dst=(base,points) if absolute else (pixels(base),pixels(points))
     if not .7<dst[10]/src[10]<1.3 or abs(dst[7]-src[7])>76:
         raise ValueError('턱 이동이나 얼굴 크기가 목의 여유 범위를 넘었습니다. 위치를 초기화하세요.')
-    if dst[2]-dst[0] < 2.45*dst[8] or any(abs(dst[i]-src[i])>56 for i in range(6)):
+    if dst[2]-dst[0] < 2.30*dst[8] or any(abs(dst[i]-src[i])>56 for i in range(6)):
         raise ValueError('눈이 겹치거나 얼굴 밖으로 벗어납니다. 눈 크기와 중심을 다시 맞추세요.')
     out=[]
     for i in ORDER:
@@ -122,6 +122,7 @@ def studio(data,proof):
     psd,_=render(stack,(W,H));psd.save('avatar.psd')
     proof['모델 조립']=thumbnail(flat)
     bundle=pack(stack,points);bundle['layers']['origin']='cel';bundle['tags']='독립 작화 '+bundle['tags']
+    if data['plan'].get('sourceAligned'):bundle['tags']='독립 작화 원본 복원 '+bundle['tags']
     data['longLocks']=all(NAMES[i] in items for i in (8,9))
     model,card=compile_psd(data)
     return dict(pack=bundle,message='',points=points,model=base64.b64encode(model).decode(),zip=base64.b64encode(card).decode(),sourcesZip=source_files(stack,points,data['plan']))

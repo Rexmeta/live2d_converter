@@ -70,6 +70,10 @@ export interface PuppetResult {
   zip: string;
   packId?: string;
   sourcesZip?: string;
+  availableSlots?: number[];
+  missingSlots?: number[];
+  partThumbs?: string[];
+  identity?: string;
   model: string;
   masterId?: string;
   preview?: string;
@@ -96,7 +100,8 @@ export interface PuppetInput {
   repair?: boolean;
   masterId?: string;
   drawingStyle?: PuppetInputDrawingStyle;
-  /** @maxItems 7 */
+  redrawOnly?: boolean;
+  /** @maxItems 28 */
   detailSlots?: number[];
   name: string;
   description: string;

@@ -222,6 +222,10 @@ components:
         zip: {type: string}
         packId: {type: string}
         sourcesZip: {type: string}
+        availableSlots: {type: array, items: {type: integer}}
+        missingSlots: {type: array, items: {type: integer}}
+        partThumbs: {type: array, items: {type: string}}
+        identity: {type: string}
         model: {type: string}
         masterId: {type: string}
         preview: {type: string}
@@ -249,7 +253,8 @@ components:
         repair: {type: boolean}
         masterId: {type: string}
         drawingStyle: {type: string, enum: [auto, faithful, mascot]}
-        detailSlots: {type: array, maxItems: 7, items: {type: integer}}
+        redrawOnly: {type: boolean}
+        detailSlots: {type: array, maxItems: 28, items: {type: integer}}
         name: {type: string}
         description: {type: string}
         points: {type: array, items: {type: number}}

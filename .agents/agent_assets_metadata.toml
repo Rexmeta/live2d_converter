@@ -266,3 +266,17 @@ mtime_ms = 1798069035716
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/937e1382-dedd-4a1f-b550-e64dce6b4e65/05349289-8cea-45fc-91f3-db106be7823d"
 storage_version_token = "1798069049599283"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "JfTHXsykKZ1bUmp1YcXoC"
+uri = "file://generated-artifacts/iris-check.jpg"
+type = "image"
+title = "첨부 원본의 홍채·반사광 복원 시험"
+description = "눈 위치를 수동 지정한 오프라인 시험입니다. 오른쪽 위는 앞머리 겹침을 보정한 양쪽 홍채, 아래는 분리한 반사광입니다."
+logical_id = "2f41acb8-8131-4115-9914-a1f09b0f63fd"
+content_hash = "sha256:91523246e6fc343beda76fd85d420155e9eefb4306e54da19cd594297223ec16"
+size = 85139
+mtime_ms = 1798071466325
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/2f41acb8-8131-4115-9914-a1f09b0f63fd/652bc8a9-0609-4874-a083-606440a60920"
+storage_version_token = "1798071488441131"
+content_type = "image/jpeg"

@@ -82,6 +82,10 @@ export const MixPartsResponse = zod.object({
   "zip": zod.string(),
   "packId": zod.string().optional(),
   "sourcesZip": zod.string().optional(),
+  "availableSlots": zod.array(zod.int()).optional(),
+  "missingSlots": zod.array(zod.int()).optional(),
+  "partThumbs": zod.array(zod.string()).optional(),
+  "identity": zod.string().optional(),
   "model": zod.string(),
   "masterId": zod.string().optional(),
   "preview": zod.string().optional(),
@@ -100,7 +104,7 @@ export const MixPartsResponse = zod.object({
 })
 
 
-export const makePuppetBodyDetailSlotsMax = 7;
+export const makePuppetBodyDetailSlotsMax = 28;
 
 
 
@@ -109,6 +113,7 @@ export const MakePuppetBody = zod.object({
   "repair": zod.boolean().optional(),
   "masterId": zod.string().optional(),
   "drawingStyle": zod.enum(['auto', 'faithful', 'mascot']).optional(),
+  "redrawOnly": zod.boolean().optional(),
   "detailSlots": zod.array(zod.int()).max(makePuppetBodyDetailSlotsMax).optional(),
   "name": zod.string(),
   "description": zod.string(),
@@ -121,6 +126,10 @@ export const MakePuppetResponse = zod.object({
   "zip": zod.string(),
   "packId": zod.string().optional(),
   "sourcesZip": zod.string().optional(),
+  "availableSlots": zod.array(zod.int()).optional(),
+  "missingSlots": zod.array(zod.int()).optional(),
+  "partThumbs": zod.array(zod.string()).optional(),
+  "identity": zod.string().optional(),
   "model": zod.string(),
   "masterId": zod.string().optional(),
   "preview": zod.string().optional(),
@@ -149,6 +158,10 @@ export const GetPuppetJobResponse = zod.object({
   "zip": zod.string(),
   "packId": zod.string().optional(),
   "sourcesZip": zod.string().optional(),
+  "availableSlots": zod.array(zod.int()).optional(),
+  "missingSlots": zod.array(zod.int()).optional(),
+  "partThumbs": zod.array(zod.string()).optional(),
+  "identity": zod.string().optional(),
   "model": zod.string(),
   "masterId": zod.string().optional(),
   "preview": zod.string().optional(),

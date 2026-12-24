@@ -10,6 +10,7 @@ import { requireAuth, type AuthedRequest } from "../middlewares/requireAuth";
 import { loadAccess } from "./settings";
 import { GeminiError } from "../lib/gemini";
 import { partsRouter, storePack } from "./parts";
+import { analyze, paintSession, type Session } from "../lib/restore";
 const router = Router();
 router.use("/parts", partsRouter(engine));
 const root = resolve(import.meta.dirname, "..");
@@ -27,6 +28,7 @@ type Result = {
   model: string;
 };
 type Job = {
+  session?: Session;
   art?: { plan: Record<string, unknown>; items: unknown; base: unknown };
   userId: string;
   stage: string;
@@ -119,6 +121,7 @@ async function generate(
   job: Job,
   id: string,
   art?: Job["art"],
+  session?: Session,
 ) {
   if (!art) {
     job.stage = "portrait";
@@ -126,9 +129,45 @@ async function generate(
       "이미지를 읽고 형태와 색을 설계합니다. 원본 픽셀은 모델에 사용하지 않습니다.";
     const access = await loadAccess(job.userId);
     if (!access) throw new Failure("설정에서 Gemini API 키를 등록하세요.", 428);
+    const faithful = !!session || data.drawingStyle === "faithful";
+    const step = (input: Record<string, unknown>) =>
+      engine(input, 45000, "restore");
+    const log = (text: string, warn = false, image?: string) =>
+      record(job, text, warn, image);
+    if (session) {
+      job.advice =
+        "기존 레이어를 유지합니다. 실패한 파츠만 선택해 다시 그리세요.";
+      const output = await paintSession(
+        access,
+        session,
+        data.detailSlots ?? [],
+        step,
+        log,
+        data.redrawOnly,
+      );
+      job.session = output.state;
+      job.art = output.art;
+      job.result = { ...output.result, masterId: id };
+      return;
+    }
+    if (faithful)
+      job.advice =
+        "얼굴이 한 명만 보이는 정면 이미지를 사용하세요. 원본의 보이는 부분을 우선 보존합니다.";
     record(job, "입력 확인 · 캐릭터 디자인 분석");
     const prepared = await engine({ ...data, mode: "prepare" }, 40000);
     if (prepared.error) throw new Failure(prepared.message, prepared.error);
+    if (faithful) {
+      const state = await analyze(
+        access,
+        prepared.reference as string,
+        step,
+        log,
+      );
+      const output = await paintSession(access, state, [], step, log);
+      job.session = state;
+      job.result = { ...output.result, masterId: id };
+      return;
+    }
     const plan = await design(
       access,
       prepared.reference as string,
@@ -219,7 +258,7 @@ async function generate(
   job.stage = "rig";
   job.advice =
     "완성된 개별 레이어는 유지됩니다. 위치 초기화 후 다시 조립하세요.";
-  record(job, "원본 이미지 없이 독립 레이어 조립 · 추가 Gemini 호출 없음");
+  record(job, "검토한 독립 레이어 조립 · 추가 Gemini 호출 없음");
   const built = await engine(
     {
       mode: "build",
@@ -379,6 +418,16 @@ router.post(
     if (points.length || parsed.data.repair) {
       const { userId } = req as AuthedRequest;
       let art: Job["art"];
+      let session: Session | undefined;
+      if (!points.length && parsed.data.masterId) {
+        const prior = jobs.get(parsed.data.masterId);
+        if (!prior?.session || prior.userId !== userId)
+          return void fail(
+            "원본 분석 보관 시간이 지났습니다. 다시 분석하세요.",
+            410,
+          );
+        session = prior.session;
+      }
       if (points.length) {
         const source = jobs.get(parsed.data.masterId ?? "");
         if (!source?.art || source.userId !== userId) {
@@ -395,10 +444,10 @@ router.post(
         updated: Date.now(),
       };
       jobs.set(id, job);
-      generate(parsed.data, job, id, art)
+      generate(parsed.data, job, id, art, session)
         .catch((err) => {
           job.failure =
-            err instanceof Failure
+            err instanceof Failure || err instanceof GeminiError
               ? { status: err.status, message: err.message }
               : { status: 500, message: "모델 생성 엔진이 중단되었습니다." };
           if (job.history.at(-1)?.text !== job.failure.message)

@@ -1,3 +1,4 @@
+import { RestorePanel, firstLook } from "@/components/RestorePanel";
 import { RemixDraft } from "@/components/remixDraft";
 import React, { useState } from "react";
 import {
@@ -39,13 +40,13 @@ const c = colors.light;
 const styles = [
   [
     "auto",
-    "자동",
-    "캐릭터는 특징을 살리고, 사진·동물·사물은 움직이기 좋은 캐릭터로 그립니다.",
+    "간편 작화",
+    "사진이나 사물도 정해진 도형으로 재해석합니다. 원본과 다른 캐릭터가 될 수 있어요.",
   ],
   [
     "faithful",
-    "원작 중심",
-    "원본의 색감과 특징을 우선해 지원하는 셀 애니메이션 형태로 재해석합니다.",
+    "원본 복원",
+    "원본에서 눈·얼굴·머리카락을 분할하고, 가려지거나 잘린 부분만 파츠별로 보완합니다. 원본과 비교한 뒤 모델을 만드세요.",
   ],
   [
     "mascot",
@@ -55,7 +56,7 @@ const styles = [
 ] as const;
 const tips = [
   "PNG, JPG, WebP, GIF, BMP, TIFF, AVIF를 지원합니다. 움직이는 이미지는 첫 장을 사용합니다. 여러 대상이 있으면 중앙의 주요 대상 하나를 참고합니다.",
-  "Gemini가 원본의 색과 형태를 설계하면 각 파츠를 빈 투명 레이어에 그립니다. 추가 채색은 선택한 파츠만 개별 요청하며 윤곽이 맞지 않으면 기본 작화를 유지합니다.",
+  "원본 복원에서는 영역 분할 후 필요한 파츠만 선택해 복원합니다. 간편 작화에서는 Gemini가 원본의 색과 형태를 설계하면 각 파츠를 빈 투명 레이어에 그립니다. 추가 채색은 선택한 파츠만 개별 요청하며 윤곽이 맞지 않으면 기본 작화를 유지합니다.",
   "파츠 합성본에서 눈과 입, 턱 위치를 확인하세요. 점을 드래그하거나 원하는 위치를 누르세요. 눈 크기는 양쪽에 적용됩니다.",
   "파츠 조립에는 추가 이미지 요청이 없습니다. 파츠 합성본은 서버에서 최대 1시간 보관합니다. 뒤로 가서 새로 그리면 비용이 발생합니다.",
   "움직임 검사 후 AIRI 카드 또는 Live2D 모델 ZIP을 저장할 수 있습니다.",
@@ -95,7 +96,12 @@ export default function Studio() {
   const [saved, setSaved] = useState(false);
   const [history, setHistory] = useState<Entry[]>([]);
   const [advice, setAdvice] = useState("");
-  const [styleIndex, setStyleIndex] = useState(0);
+  const [styleIndex, setStyleIndex] = useState(1);
+  const faithful = styleIndex === 1;
+  const [session, setSession] = useState<PuppetResult>();
+  const [selection, select] = useState<number[]>([]);
+  const pending = !!session?.missingSlots?.length;
+  const hasPaint = !!session?.partThumbs?.some(Boolean);
   const [masterId, setMasterId] = useState("");
   const [details, setDetails] = useState<number[]>([]);
   const [automatic, setAutomatic] = useState(true);
@@ -113,7 +119,7 @@ export default function Studio() {
   const height = stage
     ? Math.min(425, screen.height * 0.47)
     : Math.min(390, Math.max(260, screen.height * 0.395));
-  const display = stage && crop ? crop : art;
+  const display = stage && crop && (!session || hasPaint) ? crop : art;
   const scale = Math.min(width / display.width, height / display.height);
   const w = display.width * scale,
     h = display.height * scale;
@@ -138,6 +144,8 @@ export default function Studio() {
     );
   }
   const clear = () => {
+    setSession(undefined);
+    select([]);
     setInitial([]);
     setReview("");
     setHistory([]);
@@ -170,8 +178,13 @@ export default function Studio() {
       setNote("갤러리에서 이미지를 다시 선택하세요.");
     }
   }
-  async function run(modelOnly = false, sources = false) {
-    if (problem) return;
+  async function run(
+    modelOnly = false,
+    sources = false,
+    paint = false,
+    redrawOnly = false,
+  ) {
+    if (!paint && (problem || (pending && stage === 1))) return;
     if (!name.trim()) {
       setNote("캐릭터 이름을 입력하세요.");
       return;
@@ -192,7 +205,11 @@ export default function Studio() {
     if (stage !== 2) {
       setAdvice("");
       event(
-        stage ? "기준점 적용" : `파츠 합성본 준비 · ${styles[styleIndex][1]}`,
+        paint
+          ? `선택한 파츠 ${selection.length}개 복원 요청`
+          : stage
+            ? "기준점 적용"
+            : `원본 분석 · ${styles[styleIndex][1]}`,
       );
     }
     try {
@@ -215,8 +232,13 @@ export default function Studio() {
           data: {
             image: sourceId ? "" : image,
             masterId: sourceId || undefined,
-            repair: !sourceId,
-            detailSlots: sourceId ? [] : details,
+            repair: paint || !sourceId,
+            redrawOnly,
+            detailSlots: paint
+              ? selection
+              : sourceId || faithful
+                ? []
+                : details,
             drawingStyle: styles[styleIndex][0],
             name: name.trim(),
             description,
@@ -237,9 +259,9 @@ export default function Studio() {
         }
         return current;
       };
-      let data = await settle(await submit(points));
+      let data = await settle(await submit(paint ? [] : points));
       if (
-        !stage &&
+        (!stage || paint) &&
         data?.points?.length === 11 &&
         data.preview &&
         data.width &&
@@ -247,6 +269,14 @@ export default function Studio() {
       ) {
         if (!data.masterId) throw new Error("Missing master");
         setMasterId(data.masterId);
+        if (data.availableSlots) {
+          setSession(data);
+          select(
+            paint
+              ? []
+              : firstLook.filter((i) => data.missingSlots?.includes(i)),
+          );
+        }
         setCrop({
           uri: "data:image/png;base64," + data.preview,
           width: data.width,
@@ -255,8 +285,8 @@ export default function Studio() {
         setInitial(data.points);
         setActive(reviewPart(data.message));
         setReview(data.review ? data.message.split(".")[0] : "");
-        setPoints(data.points);
-        if (automatic && !data.review && !issue(data.points))
+        setPoints(paint ? points : data.points);
+        if (!faithful && automatic && !data.review && !issue(data.points))
           data = await settle(await submit(data.points, data.masterId));
       }
       if (!Array.isArray(data?.points) || typeof data.message !== "string") {
@@ -269,7 +299,7 @@ export default function Studio() {
       if (data.zip && data.model) {
         setResult(data);
         setSaved(false);
-      } else if (data.points.length) setPoints(data.points);
+      } else if (!paint && data.points.length) setPoints(data.points);
       if (Platform.OS !== "web") void Haptics.selectionAsync().catch(() => {});
     } catch (error) {
       const { status, data } =
@@ -389,7 +419,7 @@ export default function Studio() {
                 {
                   [
                     "Iru Studio",
-                    busy ? "모델 생성 중" : "파츠 보정",
+                    busy ? "모델 생성 중" : pending ? "원본 복원" : "파츠 보정",
                     "모델 미리보기",
                   ][stage]
                 }
@@ -558,6 +588,7 @@ export default function Studio() {
                   pointerEvents="none"
                 />
                 {stage === 1 &&
+                  !pending &&
                   labels.map((title, i) => {
                     const r = points[8 + Math.max(0, i - 1)] * w,
                       t = r * [0.85, 0.85, 0.8, 1.23][i],
@@ -596,7 +627,7 @@ export default function Studio() {
                       </View>
                     );
                   })}
-                {stage === 1 && !busy && (
+                {stage === 1 && !pending && !busy && (
                   <LandmarkSurface
                     width={w}
                     height={h}
@@ -644,7 +675,16 @@ export default function Studio() {
             <GenerationLog entries={history} advice={advice} />
           )}
 
-          {!stage ? (
+          {stage === 1 && session && !busy && (
+            <RestorePanel
+              source={art.uri ? { uri: art.uri } : sample}
+              session={session}
+              selection={selection}
+              select={select}
+              paint={(redraw) => run(false, false, true, redraw)}
+            />
+          )}
+          {stage === 1 && pending && !busy ? null : !stage ? (
             <>
               <View style={s.row}>
                 <Text style={s.meta}>
@@ -713,7 +753,7 @@ export default function Studio() {
                   { padding: 6 },
                 )}
               </View>
-              {!!review && (
+              {!!review && !session && (
                 <Text style={[s.meta, { color: c.accent2 }]}>
                   {review} · 표시된 위치가 맞으면 바로 생성해도 됩니다.
                 </Text>
@@ -807,48 +847,55 @@ export default function Studio() {
                 )}
               </View>
               <Text style={s.meta}>{styles[styleIndex][2]}</Text>
-              <Text style={[s.label, { marginTop: 10 }]}>
-                파츠별 정밀 채색 · 선택
-              </Text>
-              <Text style={s.meta}>
-                기본 작화에서도 각 파츠를 따로 그립니다. 질감과 명암을 더할
-                파츠만 선택하세요.
-              </Text>
-              <View style={[s.inline, { flexWrap: "wrap" }]}>
-                {[
-                  "의상",
-                  "앞머리",
-                  "왼쪽 옆머리",
-                  "오른쪽 옆머리",
-                  "왼쪽 뒷머리",
-                  "오른쪽 뒷머리",
-                  "머리 장식",
-                ].map((label, i) => {
-                  const id = [3, 5, 6, 7, 8, 9, 10][i],
-                    selected = details.includes(id);
-                  return button(
-                    label,
-                    () =>
-                      setDetails((prev) =>
-                        prev.includes(id)
-                          ? prev.filter((k) => k !== id)
-                          : [...prev, id],
-                      ),
-                    <Text style={[s.small, selected && s.tint]}>
-                      {selected ? "✓ " : ""}
-                      {label}
-                    </Text>,
-                    [s.chip, selected && { borderColor: c.lavender }],
-                  );
-                })}
-              </View>
-              <Text style={s.meta}>
-                추가 이미지 요청 최대 {details.length}회 · 없는 파츠는
-                건너뜁니다. 검사에서 제외된 채색에도 비용이 발생할 수 있습니다.
-              </Text>
+              {!faithful && (
+                <>
+                  {" "}
+                  <Text style={[s.label, { marginTop: 10 }]}>
+                    파츠별 정밀 채색 · 선택
+                  </Text>
+                  <Text style={s.meta}>
+                    기본 작화에서도 각 파츠를 따로 그립니다. 질감과 명암을 더할
+                    파츠만 선택하세요.
+                  </Text>
+                  <View style={[s.inline, { flexWrap: "wrap" }]}>
+                    {[
+                      "의상",
+                      "앞머리",
+                      "왼쪽 옆머리",
+                      "오른쪽 옆머리",
+                      "왼쪽 뒷머리",
+                      "오른쪽 뒷머리",
+                      "머리 장식",
+                    ].map((label, i) => {
+                      const id = [3, 5, 6, 7, 8, 9, 10][i],
+                        selected = details.includes(id);
+                      return button(
+                        label,
+                        () =>
+                          setDetails((prev) =>
+                            prev.includes(id)
+                              ? prev.filter((k) => k !== id)
+                              : [...prev, id],
+                          ),
+                        <Text style={[s.small, selected && s.tint]}>
+                          {selected ? "✓ " : ""}
+                          {label}
+                        </Text>,
+                        [s.chip, selected && { borderColor: c.lavender }],
+                      );
+                    })}
+                  </View>
+                  <Text style={s.meta}>
+                    추가 이미지 요청 최대 {details.length}회 · 없는 파츠는
+                    건너뜁니다. 검사에서 제외된 채색에도 비용이 발생할 수
+                    있습니다.
+                  </Text>
+                </>
+              )}
             </View>
           )}
           {!stage &&
+            !faithful &&
             button(
               "자동 생성 전 파츠 보정",
               () => setAutomatic(!automatic),
@@ -882,47 +929,58 @@ export default function Studio() {
             </Text>
           )}
           {!!note && <Text style={[s.meta, { color: c.alert }]}>{note}</Text>}
-          {button(
-            "다음 단계",
-            () => run(),
-            busy ? (
-              <>
-                <ActivityIndicator color={c.night} />
-                <Text style={s.action}>
-                  {
-                    ["이미지 처리 중…", "모델 생성 및 검사 중…", "저장 중…"][
-                      stage
-                    ]
-                  }
-                </Text>
-              </>
-            ) : (
-              <>
-                {stage === 2 ? (
-                  icon("download", 20, c.night)
-                ) : (
-                  <MaterialCommunityIcons
-                    name="creation"
-                    size={21}
-                    color={c.night}
-                  />
-                )}
-                <Text style={s.action}>
-                  {
-                    [
-                      automatic ? "Live2D 자동 생성" : "파츠 그리기",
-                      problem ? "기준점을 확인하세요" : "이 위치로 모델 생성",
-                      Platform.OS === "web"
-                        ? "AIRI ZIP 다운로드"
-                        : "AIRI ZIP 저장 및 공유",
-                    ][stage]
-                  }
-                </Text>
-                {stage !== 2 && icon("arrow-right", 19, c.night)}
-              </>
-            ),
-            [s.main, problem ? { opacity: 0.45 } : null],
-          )}
+          {(!pending || busy) &&
+            button(
+              "다음 단계",
+              () => run(),
+              busy ? (
+                <>
+                  <ActivityIndicator color={c.night} />
+                  <Text style={s.action}>
+                    {
+                      [
+                        "이미지 처리 중…",
+                        pending ? "파츠 복원 중…" : "모델 생성 및 검사 중…",
+                        "저장 중…",
+                      ][stage]
+                    }
+                  </Text>
+                </>
+              ) : (
+                <>
+                  {stage === 2 ? (
+                    icon("download", 20, c.night)
+                  ) : (
+                    <MaterialCommunityIcons
+                      name="creation"
+                      size={21}
+                      color={c.night}
+                    />
+                  )}
+                  <Text style={s.action}>
+                    {
+                      [
+                        faithful
+                          ? "원본 분석 및 영역 분할"
+                          : automatic
+                            ? "Live2D 자동 생성"
+                            : "파츠 그리기",
+                        problem
+                          ? "기준점을 확인하세요"
+                          : session
+                            ? "합성본 승인 · 모델 생성"
+                            : "이 위치로 모델 생성",
+                        Platform.OS === "web"
+                          ? "AIRI ZIP 다운로드"
+                          : "AIRI ZIP 저장 및 공유",
+                      ][stage]
+                    }
+                  </Text>
+                  {stage !== 2 && icon("arrow-right", 19, c.night)}
+                </>
+              ),
+              [s.main, problem ? { opacity: 0.45 } : null],
+            )}
           {stage === 2 ? (
             <View style={s.row}>
               {button(
@@ -939,8 +997,10 @@ export default function Studio() {
           ) : (
             <Text style={[s.meta, { textAlign: "center" }]}>
               {stage
-                ? "같은 파츠 합성본으로 1시간 동안 추가 이미지 비용 없이 조정할 수 있습니다."
-                : "Gemini 설계 1회 + 선택한 파츠별 추가 채색 비용이 발생합니다."}
+                ? "1시간 동안 위치 조정과 모델 조립은 추가 이미지 비용이 없습니다."
+                : faithful
+                  ? "Gemini 분석 1회 · 이미지 생성은 다음 단계에서 직접 선택합니다."
+                  : "Gemini 설계 1회 + 선택한 파츠별 추가 채색 비용이 발생합니다."}
             </Text>
           )}
           {!busy && !!history.length && (

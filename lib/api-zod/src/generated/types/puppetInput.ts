@@ -12,7 +12,8 @@ export interface PuppetInput {
   repair?: boolean;
   masterId?: string;
   drawingStyle?: PuppetInputDrawingStyle;
-  /** @maxItems 7 */
+  redrawOnly?: boolean;
+  /** @maxItems 28 */
   detailSlots?: number[];
   name: string;
   description: string;
