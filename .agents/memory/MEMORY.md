@@ -1,2 +1,3 @@
 - [코드 아바타 생성 원칙](model-scope.md) — 에이전트 대화용 기본 포즈 우선, 수동 기준점·파츠·조합 제외
 - [API 요청 스키마](api-schema.md) — 객체 요청 본문은 별도의 이름 있는 스키마로 선언
+- [API 서버 외부 패키지](api-server-external-deps.md) — 번들 제외 패키지는 API 서버에 직접 의존성 선언

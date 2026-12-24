@@ -16,11 +16,7 @@ const models: Record<AgentModelSelectionProvider, AgentModelSelectionModel[]> =
   {
     gemini: ["gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash"],
     openai: ["gpt-6.1-sol", "gpt-6-luna", "gpt-6-astra"],
-    anthropic: [
-      "claude-sonnet-5-6",
-      "claude-haiku-5-5",
-      "claude-opus-5-6",
-    ],
+    anthropic: ["claude-sonnet-5-6", "claude-haiku-5-5", "claude-opus-5-6"],
   };
 const providers: {
   id: AgentModelSelectionProvider;
@@ -30,12 +26,14 @@ const providers: {
   { id: "openai", label: "ChatGPT" },
   { id: "anthropic", label: "Claude" },
 ];
-const defaultModel: Record<AgentModelSelectionProvider, AgentModelSelectionModel> =
-  {
-    gemini: "gemini-4-neon",
-    openai: "gpt-6.1-sol",
-    anthropic: "claude-sonnet-5-6",
-  };
+const defaultModel: Record<
+  AgentModelSelectionProvider,
+  AgentModelSelectionModel
+> = {
+  gemini: "gemini-4-neon",
+  openai: "gpt-6.1-sol",
+  anthropic: "claude-sonnet-5-6",
+};
 
 export function AgentModelSettings() {
   const queryClient = useQueryClient();
@@ -43,8 +41,9 @@ export function AgentModelSettings() {
   const save = useSaveAgentModel();
   const [provider, setProvider] =
     React.useState<AgentModelSelectionProvider>("gemini");
-  const [model, setModel] =
-    React.useState<AgentModelSelectionModel>(defaultModel.gemini);
+  const [model, setModel] = React.useState<AgentModelSelectionModel>(
+    defaultModel.gemini,
+  );
   const [note, setNote] = React.useState("");
 
   React.useEffect(() => {
@@ -67,7 +66,7 @@ export function AgentModelSettings() {
     try {
       const next = await save.mutateAsync({ data: { provider, model } });
       queryClient.setQueryData(getGetSettingsQueryKey(), next);
-      setNote("기기 AI 도우미의 기본 모델로 저장했습니다.");
+      setNote("기본 AI 모델로 저장했습니다.");
     } catch (e) {
       setNote(
         (e as { data?: { message?: string } })?.data?.message ??
@@ -83,11 +82,11 @@ export function AgentModelSettings() {
 
   return (
     <Card>
-      <Text style={ui.label}>기기 AI 도우미 모델</Text>
+      <Text style={ui.label}>AI 모델</Text>
       <Text style={ui.meta}>
-        새 기본값은 Gemini 4 Neon입니다. Gemini, ChatGPT, Claude 중 하나를
-        계정별로 선택할 수 있습니다. AI 요청 사용량에 따라 Replit 크레딧이
-        적용됩니다.
+        AI 도우미 대화와 AI 디자인에 사용합니다. 기본은 Gemini입니다. Claude는
+        그림을 만들 수 없어 AI 디자인에는 Gemini를 씁니다. 사용량에 따라 Replit
+        크레딧이 차감되며 음성 합성은 OpenAI를 사용합니다.
       </Text>
       {query.isError ? (
         <Text accessibilityRole="alert" style={ui.meta}>
@@ -120,10 +119,7 @@ export function AgentModelSettings() {
                   ]}
                 >
                   <Text
-                    style={[
-                      styles.optionText,
-                      selected && styles.selectedText,
-                    ]}
+                    style={[styles.optionText, selected && styles.selectedText]}
                   >
                     {item.label}
                   </Text>
@@ -161,13 +157,15 @@ export function AgentModelSettings() {
           </View>
           {!configured.includes(provider) && (
             <Text style={ui.meta}>
-              {provider} 연동이 아직 준비되지 않았습니다. 다른 공급자를
-              선택하세요.
+              {providers.find((p) => p.id === provider)?.label} 연동이 아직
+              준비되지 않았습니다. 다른 AI를 선택하세요.
             </Text>
           )}
           {query.data && (
             <Text style={ui.meta}>
-              현재 사용 중 · {query.data.agentProvider} / {query.data.agentModel}
+              현재 사용 중 ·{" "}
+              {providers.find((p) => p.id === query.data.agentProvider)?.label}{" "}
+              / {query.data.agentModel}
             </Text>
           )}
           <Btn

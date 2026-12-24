@@ -2,4 +2,4 @@ export { openai } from "./client";
 export { generateImageBuffer, editImages } from "./image";
 export { batchProcess, batchProcessWithSSE, isRateLimitError, type BatchOptions } from "./batch";
 
-export {completeCharacter} from "./character";
+export { completeCharacter, characterPrompt } from "./character";

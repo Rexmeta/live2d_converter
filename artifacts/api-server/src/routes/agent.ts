@@ -1,7 +1,6 @@
 import { Router } from "express";
-import { eq } from "drizzle-orm";
 import { AskAgentBody, AskAgentResponse } from "@workspace/api-zod";
-import { db, userSettingsTable } from "@workspace/db";
+import { accountModel, providerReady, type Provider } from "../lib/aiModels";
 import { requireAuth, type AuthedRequest } from "../middlewares/requireAuth";
 
 const instructions = `이루 스마트폰 도우미. 사용자의 마지막 요청에 JSON 객체 한 개로 답한다. previous는 직전 문맥, localTime은 기기 현지 시각이다. 실행 권한은 없으며 완료를 주장하지 않는다. 지정한 키 외에 다른 키를 넣지 않는다.
@@ -13,13 +12,23 @@ const instructions = `이루 스마트폰 도우미. 사용자의 마지막 요�
 const router = Router();
 const usage = new Map<string, number>();
 const pending = new Set<string>();
-async function ask(provider: string, model: string, prompt: string, signal: AbortSignal) {
+async function ask(
+  provider: Provider,
+  model: string,
+  prompt: string,
+  signal: AbortSignal,
+) {
   if (provider === "gemini") {
     const { ai } = await import("@workspace/integrations-gemini-ai");
     const response = await ai.models.generateContent({
       model,
       contents: [{ role: "user", parts: [{ text: prompt }] }],
-      config: { responseMimeType: "application/json", maxOutputTokens: 8192 },
+      config: {
+        systemInstruction: instructions,
+        responseMimeType: "application/json",
+        maxOutputTokens: 8192,
+        abortSignal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+      },
     });
     return response.text ?? "";
   }
@@ -34,27 +43,25 @@ async function ask(provider: string, model: string, prompt: string, signal: Abor
       },
       { timeout: 30000, maxRetries: 0, signal },
     );
-    return response.content
-      .filter((block) => block.type === "text")
-      .map((block) => block.text)
+    const text = response.content
+      .map((block) => (block.type === "text" ? block.text : ""))
       .join("");
+    // Claude has no JSON mode and may fence the object.
+    return text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
   }
-  if (provider === "openai") {
-    const { openai } = await import("@workspace/integrations-openai-ai-server");
-    const response = await openai.chat.completions.create(
-      {
-        model,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: instructions },
-          { role: "user", content: prompt },
-        ],
-      },
-      { timeout: 30000, maxRetries: 0, signal },
-    );
-    return response.choices[0]?.message.content ?? "";
-  }
-  throw new Error("Unsupported provider");
+  const { openai } = await import("@workspace/integrations-openai-ai-server");
+  const response = await openai.chat.completions.create(
+    {
+      model,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: instructions },
+        { role: "user", content: prompt },
+      ],
+    },
+    { timeout: 30000, maxRetries: 0, signal },
+  );
+  return response.choices[0]?.message.content ?? "";
 }
 router.post("/agent", requireAuth, async (req, res) => {
   res.set("Cache-Control", "no-store");
@@ -80,35 +87,11 @@ router.post("/agent", requireAuth, async (req, res) => {
   const controller = new AbortController();
   res.once("close", () => controller.abort());
   try {
-    const [settings] = await db
-      .select({
-        provider: userSettingsTable.agentProvider,
-        model: userSettingsTable.agentModel,
-      })
-      .from(userSettingsTable)
-      .where(eq(userSettingsTable.userId, id));
-    const provider = settings?.provider ?? "gemini";
-    const model = settings?.model ?? "gemini-4-neon";
-    const envAvailable =
-      provider === "gemini"
-        ? !!(
-            process.env.AI_INTEGRATIONS_GEMINI_BASE_URL &&
-            process.env.AI_INTEGRATIONS_GEMINI_API_KEY
-          )
-        : provider === "anthropic"
-          ? !!(
-              process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL &&
-              process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY
-            )
-          : !!(
-              process.env.AI_INTEGRATIONS_OPENAI_BASE_URL &&
-              process.env.AI_INTEGRATIONS_OPENAI_API_KEY
-            );
-    if (!envAvailable) {
-      if (!res.destroyed)
-        res.status(503).json({
-          message: "선택한 AI 공급자 연결을 사용할 수 없습니다. 설정에서 변경하세요.",
-        });
+    const { provider, model } = await accountModel(id);
+    if (!providerReady(provider)) {
+      res.status(503).json({
+        message: "선택한 AI를 사용할 수 없습니다. 설정에서 다른 AI를 고르세요.",
+      });
       return;
     }
     const raw = await ask(
@@ -117,11 +100,7 @@ router.post("/agent", requireAuth, async (req, res) => {
       JSON.stringify(input.data),
       controller.signal,
     );
-    res.json(
-      AskAgentResponse.strict().parse(
-        JSON.parse(raw),
-      ),
-    );
+    res.json(AskAgentResponse.strict().parse(JSON.parse(raw)));
   } catch {
     if (!res.destroyed)
       res.status(502).json({

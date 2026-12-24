@@ -10,7 +10,6 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.133.0",
     "@clerk/express": "^2.1.112",
     "@clerk/shared": "^4.55.0",
     "@google/genai": "^1.52.0",

@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { useGetSettings } from "@workspace/api-client-react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Btn, Card, Field, ui } from "../ui";
 import colors from "@/constants/colors";
@@ -20,7 +21,7 @@ import { active, candidates, execute, propose } from "./agent";
 const c = colors.light;
 const blank = { question: "", answer: "" };
 const builtin = "builtin";
-const name = (value: string) => (value === builtin ? "이루 · OpenAI" : value);
+const vendors = { gemini: "Gemini", openai: "ChatGPT", anthropic: "Claude" };
 const styles = StyleSheet.create({
   frame: { flex: 1, backgroundColor: c.night },
   content: {
@@ -69,6 +70,13 @@ export function AgentPanel({
   const [executing, setExecuting] = useState(false);
   const ticket = useRef(0);
   const inset = useSafeAreaInsets();
+  // Name the provider that receives the request before the user consents.
+  const settings = useGetSettings();
+  const vendor = settings.data
+    ? `${vendors[settings.data.agentProvider]} ${settings.data.agentModel}`
+    : "설정에서 고른 AI";
+  const name = (value: string) =>
+    value === builtin ? `이루 · ${vendor}` : value;
   const choices = proposal ? candidates(proposal) : [];
   function reset(message: string, preserveResult = false) {
     if (!preserveResult) handoff.current = "";
@@ -273,8 +281,8 @@ export function AgentPanel({
               </>
             ) : (
               <Text style={ui.meta}>
-                이루 · OpenAI GPT-6 Luna. 별도 키 없이 테스트와 대화마다 Replit
-                크레딧을 사용합니다.
+                이루 · {vendor}. 별도 키 없이 테스트와 대화마다 Replit 크레딧을
+                사용합니다. 모델은 설정 탭에서 바꿀 수 있습니다.
               </Text>
             )}
             <Text style={ui.meta}>
@@ -372,7 +380,7 @@ export function AgentPanel({
                 </Text>
                 <Text style={ui.meta}>
                   {provider === builtin
-                    ? "OpenAI · Replit 크레딧 사용"
+                    ? `${vendor} · Replit 크레딧 사용`
                     : "지정 서버 · 제공자 요금 적용"}{" "}
                   · 요청과 직전 대화, 현지 시각 전송
                 </Text>

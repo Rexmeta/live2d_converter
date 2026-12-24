@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
 import { requireAuth, type AuthedRequest } from "../middlewares/requireAuth";
+import { accountModel } from "../lib/aiModels";
 const router = Router();
 const root = resolve(import.meta.dirname, "..");
 const base = resolve(root, "../../.cache/puppet");
@@ -130,12 +131,19 @@ async function generate(data: PuppetInput, job: Job) {
       true,
     );
   if (data.complete) {
-    record(job, "AI 기본 포즈 디자인 · 유료 이미지 편집 1회");
+    const editor =
+      (await accountModel(job.userId)).provider === "openai"
+        ? "openai"
+        : "gemini";
+    record(
+      job,
+      `AI 기본 포즈 디자인 · ${editor === "openai" ? "OpenAI" : "Gemini"} · 유료 이미지 편집 1회`,
+    );
     let image: string;
     try {
-      const { completeCharacter } =
-        await import("@workspace/integrations-openai-ai-server");
-      image = await completeCharacter(
+      const { designCharacter } = await import("../lib/character");
+      image = await designCharacter(
+        editor,
         source.image as string,
         scope,
         style,
