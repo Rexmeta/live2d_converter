@@ -16,12 +16,13 @@ const bgOptions = {
   green: ["그린", "#00c749"],
   transparent: ["투명", "none"],
 };
-let callOutput;
+let callOutput, movie;
 function background(key, custom) {
   stage.dataset.scene = key;
   stage.style.background = custom
     ? `center/cover no-repeat url("${custom}")`
     : bgOptions[key][1];
+  movie?.background(custom);
   callOutput?.configure();
   for (const btn of $("backgrounds").children)
     btn.setAttribute("aria-pressed", String(btn.dataset.bg === key));
@@ -98,6 +99,7 @@ const pressed = (id, value) =>
 const tabs = document.querySelectorAll("[data-tab]");
 for (const b of tabs)
   b.onclick = () => {
+    if (!movie?.select(b.dataset.tab)) return;
     for (const x of tabs) x.setAttribute("aria-pressed", String(x === b));
     for (const panel of document.querySelectorAll(".panel"))
       panel.hidden = panel.id !== b.dataset.tab;
@@ -242,6 +244,7 @@ function pause(value) {
   paused = value;
   $("pause").textContent = paused ? "재생" : "일시 정지";
   if (paused) {
+    movie?.interrupt();
     lens.stop();
     audio.pause();
     stopAudio();
@@ -287,6 +290,7 @@ async function prepareSpeech() {
   return async (bytes, speed) => {
     const decoded = await actx.decodeAudioData(bytes);
     if (ticket !== requestId) return;
+    movie?.speech(decoded, speed);
     const node = actx.createBufferSource();
     node.buffer = decoded;
     node.playbackRate.value = speed;
@@ -425,6 +429,7 @@ $("demo").onclick = () => {
   }
 };
 function input() {
+  if (movie?.busy()) return movie.input();
   if (demo) {
     const t = director.time,
       b = t % 3.5;
@@ -600,6 +605,7 @@ function advance(ms) {
     lastPose = p;
     render(p, view);
   } else if (lastPose) render(lastPose, lens.read());
+  movie?.paint();
 }
 window.IruMotion = {
   set(values) {
@@ -634,8 +640,10 @@ window.addEventListener("pagehide", () => {
   if (resource) URL.revokeObjectURL(resource);
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && !callOutput?.active()) pause(true);
+  if (document.hidden && !callOutput?.active() && !movie?.screenLive())
+    pause(true);
 });
+movie = movieStudio();
 callOutput = callControls();
 window.IruAgent = agentBridge();
 renderer(canvas, rig)

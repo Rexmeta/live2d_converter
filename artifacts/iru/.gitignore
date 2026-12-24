@@ -39,3 +39,6 @@ yarn-error.*
 .vercel
 
 .env
+
+!modules/iru-avatar/android/
+!modules/iru-avatar/ios/

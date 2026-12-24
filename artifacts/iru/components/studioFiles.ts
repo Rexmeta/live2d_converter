@@ -50,3 +50,28 @@ export async function saveCard(zip: string, name: string) {
     UTI: "public.zip-archive",
   });
 }
+
+export async function shareMovie(mime: string, data: string) {
+  if (
+    !["video/webm", "video/mp4"].includes(mime) ||
+    !data ||
+    data.length > 33554432 ||
+    !/^[a-z0-9+/]+={0,2}$/i.test(data)
+  )
+    throw Error("Invalid video");
+  if (!(await Sharing.isAvailableAsync())) throw Error("Sharing unavailable");
+  const file = new File(
+    Paths.cache,
+    `Iru-${Date.now()}.${mime === "video/mp4" ? "mp4" : "webm"}`,
+  );
+  try {
+    file.create();
+    file.write(data, { encoding: "base64" });
+    await Sharing.shareAsync(file.uri, {
+      mimeType: mime,
+      dialogTitle: "영상 저장 또는 공유",
+    });
+  } finally {
+    if (file.exists) file.delete();
+  }
+}

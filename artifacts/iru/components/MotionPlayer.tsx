@@ -9,6 +9,7 @@ import {
   useGetVoice,
   type VoiceChoice,
 } from "@workspace/api-client-react";
+import { shareMovie } from "./studioFiles";
 import { speechPanel } from "./speechPanel";
 import colors from "@/constants/colors";
 
@@ -46,6 +47,7 @@ export function SpeechFrame({
     injectJavaScript(script: string): void;
   } | null>(null);
   const active = React.useRef(false);
+  const sharing = React.useRef(false);
   const pending = React.useRef<{
     id: number;
     controller: AbortController;
@@ -147,7 +149,11 @@ export function SpeechFrame({
       <iframe
         ref={web}
         title={html ? "Iru Scene · 음성 및 동작 제어" : "음성 미리듣기"}
-        allow={html ? "microphone; camera; autoplay" : "autoplay"}
+        allow={
+          html
+            ? "microphone; camera; autoplay; display-capture; web-share"
+            : "autoplay"
+        }
         style={{ border: 0, width: "100%", height: "100%" }}
         srcDoc={content}
       />
@@ -161,7 +167,25 @@ export function SpeechFrame({
       source={source}
       onMessage={(e) => {
         try {
-          void handle(JSON.parse(e.nativeEvent.data));
+          const msg = JSON.parse(e.nativeEvent.data);
+          if (
+            html &&
+            msg?.type === "iru-movie" &&
+            active.current &&
+            !sharing.current &&
+            typeof msg.data === "string"
+          ) {
+            sharing.current = true;
+            void shareMovie(msg.mime, msg.data)
+              .catch(() =>
+                native.current?.injectJavaScript(
+                  "document.getElementById('filmNote').textContent='공유할 수 없습니다. 저장 공간과 권한을 확인하세요.';true;",
+                ),
+              )
+              .finally(() => {
+                sharing.current = false;
+              });
+          } else void handle(msg);
         } catch {
           /* Ignore unrelated WebView messages. */
         }

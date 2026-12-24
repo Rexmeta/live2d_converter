@@ -448,3 +448,17 @@ mtime_ms = 1798101954944
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/13d1b924-785d-436b-9db5-c1c7f107145d/1d1f311a-0d12-439a-b76f-aa6efe7fad1a"
 storage_version_token = "1798101992400508"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "bMihB6tJHerjwZlCdURvB"
+uri = "file://generated-artifacts/Iru-Movie.zip"
+type = "unspecified"
+title = "이루 영상 제작 · PC용 샘플 실행판"
+description = "압축 해제 → index.html → 제작. 마이크와 음성 파일을 지원합니다. AI 대본 합성은 앱에서 사용하세요."
+logical_id = "e05a22b4-b1a0-4f58-8125-16c693abdeef"
+content_hash = "sha256:497f7bb522954a1172f47bc28c91018dab50e59d8af5706da54120c4ec4faa74"
+size = 87585
+mtime_ms = 1798102477223
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/e05a22b4-b1a0-4f58-8125-16c693abdeef/42bfcdf3-a9a4-425f-9c32-200f978131b2"
+storage_version_token = "1798102555191008"
+content_type = "application/octet-stream"

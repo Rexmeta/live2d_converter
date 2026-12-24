@@ -47,7 +47,7 @@ export function speechPanel(html: string, selection?: VoiceChoice) {
   <div role="status" id="speechNote"></div>`;
   const script = `<script>(()=>{
     const panel=document.createElement('div');
-    panel.innerHTML=${JSON.stringify(controls)};
+    panel.id='iruSpeechPanel';panel.innerHTML=${JSON.stringify(controls)};
     document.getElementById('voice').prepend(panel);
     const start=document.getElementById('readText'); if(!start)return;
     const input=document.getElementById('speechText'), stop=document.getElementById('endSpeech'), note=document.getElementById('speechNote');

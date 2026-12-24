@@ -37,6 +37,8 @@ function agentBridge() {
       window.dispatchEvent(new CustomEvent("iru-reply", { detail: cmd.reply }));
   }
   async function speak(value) {
+    if (movie?.busy())
+      throw Error("영상 녹화 중에는 음성 입력을 변경할 수 없습니다.");
     const stream =
       typeof MediaStream !== "undefined" && value instanceof MediaStream;
     if (stream ? !value.getAudioTracks().length : !(value instanceof Blob))
