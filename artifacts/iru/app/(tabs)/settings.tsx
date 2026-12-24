@@ -92,7 +92,7 @@ export default function Settings() {
           </>
         ) : (
           <>
-            <Text style={ui.meta}>로그인하면 Gemini API 키를 계정에 암호화해서 저장하고, 모델을 만들 수 있습니다.</Text>
+            <Text style={ui.meta}>로그인하면 코드 복원을 사용할 수 있습니다. Gemini 키는 AI 모드에만 필요합니다.</Text>
             <Btn title="로그인" onPress={() => router.push("/sign-in")} />
             <Btn title="회원가입" kind="quiet" onPress={() => router.push("/sign-up")} />
           </>
@@ -101,7 +101,7 @@ export default function Settings() {
 
       {isSignedIn ? (
         <Card>
-          <Text style={ui.label}>이미지 생성 (Gemini)</Text>
+          <Text style={ui.label}>AI 모드 전용 · Gemini</Text>
           <Text style={ui.meta}>
             캐릭터 파츠를 새로 그릴 때 내 Gemini API 키를 사용합니다. 키는 서버에 암호화되어 저장되며 화면에는 일부만 표시됩니다. 생성 비용은 내 Google 계정에 청구됩니다.
           </Text>
@@ -130,7 +130,7 @@ export default function Settings() {
                 <Text style={{ color: c.lavender, fontSize: 13 }}>Google AI Studio에서 키 발급받기</Text>
               </Pressable>
               <Text style={ui.label}>파츠 복원·정밀 채색 모델</Text>
-              <Text style={ui.meta}>설계에는 사용 가능한 Gemini 이미지 분석 모델을 자동 선택합니다. 아래 모델은 원본 복원과 추가 채색에 사용합니다.</Text>
+              <Text style={ui.meta}>설계에는 사용 가능한 Gemini 이미지 분석 모델을 자동 선택합니다. 아래 모델은 AI 복원과 추가 채색에만 사용합니다. 코드 복원에는 사용하지 않습니다.</Text>
               <View style={{ gap: 8 }}>
                 {data.models.map((m) => (
                   <Pressable

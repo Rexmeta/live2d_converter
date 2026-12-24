@@ -28,6 +28,7 @@ type Result = {
   model: string;
 };
 type Job = {
+  original?: string;
   session?: Session;
   art?: { plan: Record<string, unknown>; items: unknown; base: unknown };
   userId: string;
@@ -88,6 +89,10 @@ function engine(
         },
       );
       child.stderr?.on("data", (chunk) => {
+        if (String(chunk).includes("PIX_EYES"))
+          progress?.("홍채와 흰자 분리 · 가려진 피부색 복원");
+        if (String(chunk).includes("PIX_HAIR"))
+          progress?.("머리카락과 목 경계 보완 · 눈 감기 확인");
         if (String(chunk).includes("IRU_COMPILE"))
           progress?.("레이어 조립 완료 · 모델 파일 변환");
         if (String(chunk).includes("IRU_VERIFY"))
@@ -123,6 +128,50 @@ async function generate(
   art?: Job["art"],
   session?: Session,
 ) {
+  if (
+    (!session &&
+      !art &&
+      (!data.drawingStyle || data.drawingStyle === "local")) ||
+    (art?.plan.pixel && data.repair)
+  ) {
+    job.stage = "portrait";
+    job.advice =
+      "눈·입·턱을 확인하고 한 명의 정면 얼굴과 목이 보이는 이미지를 사용하세요.";
+    const original = art ? jobs.get(data.masterId!)?.original : data.image;
+    if (!original)
+      throw new Failure(
+        "원본 보관 시간이 지났습니다. 이미지를 다시 선택하세요.",
+        410,
+      );
+    record(
+      job,
+      data.points.length
+        ? "변경한 기준점으로 원본 다시 복원"
+        : "원본 해상도와 얼굴 위치 분석 · 외부 이미지 API 사용 안 함",
+    );
+    const output = await engine(
+      { image: original, points: data.points },
+      60000,
+      "pixel",
+      (text) => record(job, text),
+    );
+    proofs(job, output);
+    if (output.error) throw new Failure(output.message, output.error);
+    job.original = original;
+    job.art = {
+      plan: { pixel: true },
+      items: output.items,
+      base: output.points,
+    };
+    delete output.items;
+    record(
+      job,
+      `원본 기반 레이어 ${Object.keys(job.art.items as object).length}개 복원 · 합성본 확인`,
+    );
+    if (output.message) record(job, output.message, true);
+    job.result = { ...output, masterId: id };
+    return;
+  }
   if (!art) {
     job.stage = "portrait";
     job.advice =
@@ -461,7 +510,7 @@ router.post(
           job.updated = Date.now();
           setTimeout(
             () => jobs.delete(id),
-            (points.length ? 15 : 60) * 60 * 1000,
+            (job.original || !points.length ? 60 : 15) * 60 * 1000,
           ).unref();
         });
       res.status(202).json({

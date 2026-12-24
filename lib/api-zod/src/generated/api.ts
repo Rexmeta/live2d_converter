@@ -112,7 +112,7 @@ export const MakePuppetBody = zod.object({
   "image": zod.string(),
   "repair": zod.boolean().optional(),
   "masterId": zod.string().optional(),
-  "drawingStyle": zod.enum(['auto', 'faithful', 'mascot']).optional(),
+  "drawingStyle": zod.enum(['auto', 'faithful', 'mascot', 'local']).optional(),
   "redrawOnly": zod.boolean().optional(),
   "detailSlots": zod.array(zod.int()).max(makePuppetBodyDetailSlotsMax).optional(),
   "name": zod.string(),

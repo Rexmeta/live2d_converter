@@ -39,13 +39,18 @@ import { LandmarkSurface } from "@/components/LandmarkSurface";
 const c = colors.light;
 const styles = [
   [
+    "local",
+    "코드 복원",
+    "원본 픽셀에서 눈·입·머리카락을 분리하고 빈 곳을 주변 색으로 채웁니다. 정면 일러스트에 적합하며 사진 밖의 의상은 새로 그리지 않습니다.",
+  ],
+  [
     "auto",
     "간편 작화",
     "사진이나 사물도 정해진 도형으로 재해석합니다. 원본과 다른 캐릭터가 될 수 있어요.",
   ],
   [
     "faithful",
-    "원본 복원",
+    "AI 복원",
     "원본에서 눈·얼굴·머리카락을 분할하고, 가려지거나 잘린 부분만 파츠별로 보완합니다. 원본과 비교한 뒤 모델을 만드세요.",
   ],
   [
@@ -56,9 +61,9 @@ const styles = [
 ] as const;
 const tips = [
   "PNG, JPG, WebP, GIF, BMP, TIFF, AVIF를 지원합니다. 움직이는 이미지는 첫 장을 사용합니다. 여러 대상이 있으면 중앙의 주요 대상 하나를 참고합니다.",
-  "원본 복원에서는 영역 분할 후 필요한 파츠만 선택해 복원합니다. 간편 작화에서는 Gemini가 원본의 색과 형태를 설계하면 각 파츠를 빈 투명 레이어에 그립니다. 추가 채색은 선택한 파츠만 개별 요청하며 윤곽이 맞지 않으면 기본 작화를 유지합니다.",
+  "코드 복원은 서버에서 처리하며 Gemini 키가 필요 없습니다. AI 복원에서는 영역 분할 후 필요한 파츠만 선택해 복원합니다. 간편 작화에서는 Gemini가 원본의 색과 형태를 설계하면 각 파츠를 빈 투명 레이어에 그립니다. 추가 채색은 선택한 파츠만 개별 요청하며 윤곽이 맞지 않으면 기본 작화를 유지합니다.",
   "파츠 합성본에서 눈과 입, 턱 위치를 확인하세요. 점을 드래그하거나 원하는 위치를 누르세요. 눈 크기는 양쪽에 적용됩니다.",
-  "파츠 조립에는 추가 이미지 요청이 없습니다. 파츠 합성본은 서버에서 최대 1시간 보관합니다. 뒤로 가서 새로 그리면 비용이 발생합니다.",
+  "파츠 조립에는 추가 이미지 요청이 없습니다. 파츠 합성본은 서버에서 최대 1시간 보관합니다. AI 모드에서 새로 그리면 비용이 발생합니다.",
   "움직임 검사 후 AIRI 카드 또는 Live2D 모델 ZIP을 저장할 수 있습니다.",
 ];
 export default function Studio() {
@@ -96,8 +101,10 @@ export default function Studio() {
   const [saved, setSaved] = useState(false);
   const [history, setHistory] = useState<Entry[]>([]);
   const [advice, setAdvice] = useState("");
-  const [styleIndex, setStyleIndex] = useState(1);
-  const faithful = styleIndex === 1;
+  const [styleIndex, setStyleIndex] = useState(0);
+  const local = styleIndex === 0;
+  const changed = local && points.some((v, i) => initial[i] !== v);
+  const faithful = styleIndex === 2;
   const [session, setSession] = useState<PuppetResult>();
   const [selection, select] = useState<number[]>([]);
   const pending = !!session?.missingSlots?.length;
@@ -190,7 +197,11 @@ export default function Studio() {
       return;
     }
     if (stage !== 2 && !isSignedIn) {
-      setNote("모델을 만들려면 로그인하고 Gemini API 키를 등록하세요.");
+      setNote(
+        local
+          ? "내 파츠를 저장하려면 로그인하세요. Gemini 키는 필요 없습니다."
+          : "모델을 만들려면 로그인하고 Gemini API 키를 등록하세요.",
+      );
       router.push("/settings");
       return;
     }
@@ -232,7 +243,7 @@ export default function Studio() {
           data: {
             image: sourceId ? "" : image,
             masterId: sourceId || undefined,
-            repair: paint || !sourceId,
+            repair: paint || !sourceId || changed,
             redrawOnly,
             detailSlots: paint
               ? selection
@@ -261,7 +272,7 @@ export default function Studio() {
       };
       let data = await settle(await submit(paint ? [] : points));
       if (
-        (!stage || paint) &&
+        (!stage || paint || changed) &&
         data?.points?.length === 11 &&
         data.preview &&
         data.width &&
@@ -286,7 +297,13 @@ export default function Studio() {
         setActive(reviewPart(data.message));
         setReview(data.review ? data.message.split(".")[0] : "");
         setPoints(paint ? points : data.points);
-        if (!faithful && automatic && !data.review && !issue(data.points))
+        if (
+          !local &&
+          !faithful &&
+          automatic &&
+          !data.review &&
+          !issue(data.points)
+        )
           data = await settle(await submit(data.points, data.masterId));
       }
       if (!Array.isArray(data?.points) || typeof data.message !== "string") {
@@ -449,7 +466,7 @@ export default function Studio() {
               />
               <Text style={s.meta}>
                 적용하면 현재 작업이 교체돼요. 필요한 ZIP은 먼저 저장하세요.
-                Gemini 비용은 생성을 누를 때만 발생해요.
+                코드 복원은 Gemini를 사용하지 않아요.
               </Text>
               <View style={s.row}>
                 {button(
@@ -753,6 +770,45 @@ export default function Studio() {
                   { padding: 6 },
                 )}
               </View>
+              {local && (
+                <View style={{ gap: 8 }}>
+                  <Text style={s.meta}>
+                    원본과 복원 결과를 비교하세요. 눈과 입 크기나 위치를 바꾸면
+                    원본을 다시 분석합니다. 머리카락과 장식 경계는 추정값입니다.
+                  </Text>
+                  <View style={s.row}>
+                    {[
+                      art.uri ? { uri: art.uri } : sample,
+                      { uri: crop?.uri },
+                      {
+                        uri:
+                          "data:image/jpeg;base64," +
+                          [...history]
+                            .reverse()
+                            .find(
+                              (e) => e.text.startsWith("눈 감기") && e.image,
+                            )?.image,
+                      },
+                    ].map((source, i) => (
+                      <View key={i} style={{ width: "32%", gap: 6 }}>
+                        <Image
+                          resizeMode="contain"
+                          style={{
+                            width: "100%",
+                            height: 120,
+                            borderRadius: 8,
+                            backgroundColor: c.surface,
+                          }}
+                          source={source}
+                        />
+                        <Text style={[s.meta, { textAlign: "center" }]}>
+                          {["원본", "복원 · 발음", "눈 감기"][i]}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
               {!!review && !session && (
                 <Text style={[s.meta, { color: c.accent2 }]}>
                   {review} · 표시된 위치가 맞으면 바로 생성해도 됩니다.
@@ -834,7 +890,7 @@ export default function Studio() {
           {!stage && (
             <View style={{ gap: 9 }}>
               <Text style={s.label}>캐릭터 설계 방식</Text>
-              <View style={s.inline}>
+              <View style={[s.inline, { flexWrap: "wrap" }]}>
                 {styles.map(([, label], i) =>
                   button(
                     label,
@@ -847,7 +903,7 @@ export default function Studio() {
                 )}
               </View>
               <Text style={s.meta}>{styles[styleIndex][2]}</Text>
-              {!faithful && (
+              {!local && !faithful && (
                 <>
                   {" "}
                   <Text style={[s.label, { marginTop: 10 }]}>
@@ -895,6 +951,7 @@ export default function Studio() {
             </View>
           )}
           {!stage &&
+            !local &&
             !faithful &&
             button(
               "자동 생성 전 파츠 보정",
@@ -960,16 +1017,20 @@ export default function Studio() {
                   <Text style={s.action}>
                     {
                       [
-                        faithful
-                          ? "원본 분석 및 영역 분할"
-                          : automatic
-                            ? "Live2D 자동 생성"
-                            : "파츠 그리기",
+                        local
+                          ? "코드로 원본 복원"
+                          : faithful
+                            ? "원본 분석 및 영역 분할"
+                            : automatic
+                              ? "Live2D 자동 생성"
+                              : "파츠 그리기",
                         problem
                           ? "기준점을 확인하세요"
-                          : session
-                            ? "합성본 승인 · 모델 생성"
-                            : "이 위치로 모델 생성",
+                          : changed
+                            ? "수정한 위치로 다시 복원"
+                            : session
+                              ? "합성본 승인 · 모델 생성"
+                              : "이 위치로 모델 생성",
                         Platform.OS === "web"
                           ? "AIRI ZIP 다운로드"
                           : "AIRI ZIP 저장 및 공유",
@@ -998,9 +1059,11 @@ export default function Studio() {
             <Text style={[s.meta, { textAlign: "center" }]}>
               {stage
                 ? "1시간 동안 위치 조정과 모델 조립은 추가 이미지 비용이 없습니다."
-                : faithful
-                  ? "Gemini 분석 1회 · 이미지 생성은 다음 단계에서 직접 선택합니다."
-                  : "Gemini 설계 1회 + 선택한 파츠별 추가 채색 비용이 발생합니다."}
+                : local
+                  ? "로그인 필요 · Gemini 키와 외부 이미지 생성 비용 없음"
+                  : faithful
+                    ? "Gemini 분석 1회 · 이미지 생성은 다음 단계에서 직접 선택합니다."
+                    : "Gemini 설계 1회 + 선택한 파츠별 추가 채색 비용이 발생합니다."}
             </Text>
           )}
           {!busy && !!history.length && (

@@ -87,12 +87,23 @@ export default function Library() {
   const ready = !!userId && data && data.packs.length > 0;
   const [choice, choose] = useState<number>();
   const generation = (p: { slots: number[]; tags: string }) =>
-    p.slots.length === 4 ? 0 : p.tags.startsWith("독립 작화") ? 2 : 1;
-  const modes = [2, 1, 0].filter((k) =>
+    p.tags.startsWith("코드 복원")
+      ? 3
+      : p.slots.length === 4
+        ? 0
+        : p.tags.startsWith("독립 작화")
+          ? 2
+          : 1;
+  const modes = [3, 2, 1, 0].filter((k) =>
     data?.packs.some((p) => generation(p) === k),
   );
+  const targeted = data?.packs.find((p) => p.id === source);
   const mode =
-    choice !== undefined && modes.includes(choice) ? choice : modes[0];
+    choice !== undefined && modes.includes(choice)
+      ? choice
+      : targeted
+        ? generation(targeted)
+        : modes[0];
   const sets = data?.packs.filter((p) => generation(p) === mode) ?? [];
   const initial = sets.find((p) => p.id === source)?.id;
   return (
@@ -123,7 +134,7 @@ export default function Library() {
           {modes.map((k) => (
             <Action
               key={k}
-              label={["기존 세트", "이전 분리", "독립 작화"][k]}
+              label={["기존 세트", "이전 분리", "독립 작화", "코드 복원"][k]}
               selected={mode === k}
               go={() => choose(k)}
             />

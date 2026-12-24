@@ -252,7 +252,7 @@ components:
         image: {type: string}
         repair: {type: boolean}
         masterId: {type: string}
-        drawingStyle: {type: string, enum: [auto, faithful, mascot]}
+        drawingStyle: {type: string, enum: [auto, faithful, mascot, local]}
         redrawOnly: {type: boolean}
         detailSlots: {type: array, maxItems: 28, items: {type: integer}}
         name: {type: string}

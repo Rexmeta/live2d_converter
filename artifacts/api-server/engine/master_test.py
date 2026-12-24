@@ -39,7 +39,7 @@ def check(plan):
     return result['pack']['layers']
 
 
-def validate(result):
+def validate(result,min_parts=25):
     assert not result.get('error'),result.get('message')
     for k in ['model','zip','sourcesZip']:
         with zipfile.ZipFile(io.BytesIO(base64.b64decode(result[k]))) as z:
@@ -47,7 +47,7 @@ def validate(result):
             if k=='sourcesZip':
                 assert 'character.psd' in z.namelist()
                 pngs=[n for n in z.namelist() if n.endswith('.png')]
-                assert len(pngs)>=25
+                assert len(pngs)>=min_parts
                 for png in pngs:
                     img=Image.open(io.BytesIO(z.read(png)))
                     assert img.mode=='RGBA' and img.size==(1024,1200)

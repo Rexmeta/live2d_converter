@@ -13,4 +13,5 @@ export const PuppetInputDrawingStyle = {
   auto: 'auto',
   faithful: 'faithful',
   mascot: 'mascot',
+  local: 'local',
 } as const;

@@ -280,3 +280,31 @@ mtime_ms = 1798071466325
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/2f41acb8-8131-4115-9914-a1f09b0f63fd/652bc8a9-0609-4874-a083-606440a60920"
 storage_version_token = "1798071488441131"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "ZmHoi4IZcu6wgDNsj0T8l"
+uri = "file://generated-artifacts/Iru-pixel-poses.jpg"
+type = "image"
+title = "첨부 원본으로 복원한 모델 · 동작 비교"
+description = "실제 모델의 메시와 텍스처로 렌더링한 기본 표정, 눈 감기, 입 벌리기, 고개 기울이기입니다."
+logical_id = "9b8770fe-a706-4b5e-a007-d77aa0af373f"
+content_hash = "sha256:b83b07ef8278776c8e4602440915dd862f336e178dcd0faa853ef7450b0d9c05"
+size = 201336
+mtime_ms = 1798079385650
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/9b8770fe-a706-4b5e-a007-d77aa0af373f/ddf9660b-118f-4d93-b20e-2c3cd7f6d053"
+storage_version_token = "1798079388519731"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "Y_u5wAvYWj9gfyo8vMOZK"
+uri = "file://generated-artifacts/Iru-pixel.zip"
+type = "unspecified"
+title = "원본 코드 복원 · 모델과 편집 파일"
+description = "바깥쪽 압축을 풀면 Live2D.zip, AIRI.zip, Layers.zip(PSD와 파츠별 PNG)이 들어 있습니다."
+logical_id = "9e235fd6-b7b1-4f0e-9235-4ddfb1fdb9fd"
+content_hash = "sha256:1c7dc1b386d655f963c9cafe06c252dc094bc9a10456e28aa77eb8caca32b94d"
+size = 8576579
+mtime_ms = 1798079368442
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/9e235fd6-b7b1-4f0e-9235-4ddfb1fdb9fd/562bbd50-2680-4c96-80f4-39b41e80cf89"
+storage_version_token = "1798079389939715"
+content_type = "application/octet-stream"

@@ -31,7 +31,7 @@ def pack(stack,points):
         layers[name]=[*box[:2],encode(img.crop(box))]
         crop=img.crop(box);crop.thumbnail((100,100),Image.Resampling.LANCZOS)
         thumbs[NAMES.index(name)]=encode(crop)
-    arr=np.array(dict(stack)['Clothes']); pixels=arr[arr[:,:,3]>160,:3]
+    arr=np.array(dict(stack).get('Clothes',dict(stack)['Body'])); pixels=arr[arr[:,:,3]>160,:3]
     tint=pixels.mean(axis=0)
     eyes=np.array(dict(stack)['Left Iris']);visible=eyes[:,:,3]>125
     coverage=(eyes[:,:,:3].mean(axis=2)[visible]<120).mean()
@@ -48,7 +48,7 @@ def compose(data):
     if len(ids)!=len(NAMES) or any(not ids[i] for i in REQUIRED):
         raise ValueError('얼굴, 몸통, 양쪽 눈과 입을 선택하세요.')
     face=packs[ids[0]];size=tuple(face['size']);dst=face['anchors']
-    if face.get('origin')=='cel':
+    if face.get('origin') in ('cel','pixel'):
         from studio import position,preview as flatten
         selected={}
         for key in set(ids)-{''}:
@@ -161,7 +161,7 @@ def finish(data,stack,size,preview):
         data['longLocks']=all(k in dict(stack) for k in ('Left Back Hair','Right Back Hair'))
         model,card=compile_psd(data)
         face=data['packs'][data['sources'][0]]
-        if face.get('origin')=='cel':
+        if face.get('origin') in ('cel','pixel'):
             from studio import source_files
             result['sourcesZip']=source_files(stack,[v/size[1 if i in (1,3,5,7) else 0] for i,v in enumerate(face['anchors'])])
         result.update(model=base64.b64encode(model).decode(),zip=base64.b64encode(card).decode())
