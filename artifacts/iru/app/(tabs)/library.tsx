@@ -25,11 +25,9 @@ import {
 } from "@workspace/api-client-react";
 import { KeyboardAwareScrollViewCompat as Scroll } from "@/components/KeyboardAwareScrollViewCompat";
 import { saveCard } from "@/components/studioFiles";
-import { Puppet } from "@/components/Puppet";
 import {
   categories,
   detailedGroups,
-  legacyGroups,
   required,
   tints,
   palettes,
@@ -86,26 +84,7 @@ export default function Library() {
     }, [userId, refetch]),
   );
   const ready = !!userId && data && data.packs.length > 0;
-  const [choice, choose] = useState<number>();
-  const generation = (p: { slots: number[]; tags: string }) =>
-    p.tags.startsWith("코드 복원")
-      ? 3
-      : p.slots.length === 4
-        ? 0
-        : p.tags.startsWith("독립 작화")
-          ? 2
-          : 1;
-  const modes = [3, 2, 1, 0].filter((k) =>
-    data?.packs.some((p) => generation(p) === k),
-  );
-  const targeted = data?.packs.find((p) => p.id === source);
-  const mode =
-    choice !== undefined && modes.includes(choice)
-      ? choice
-      : targeted
-        ? generation(targeted)
-        : modes[0];
-  const sets = data?.packs.filter((p) => generation(p) === mode) ?? [];
+  const sets = data?.packs ?? [];
   const initial = sets.find((p) => p.id === source)?.id;
   return (
     <View
@@ -130,21 +109,9 @@ export default function Library() {
           go={() => router.navigate("/")}
         />
       </View>
-      {ready && modes.length > 1 && (
-        <View style={[s.wrap, s.row, { marginBottom: 12, flexWrap: "wrap" }]}>
-          {modes.map((k) => (
-            <Action
-              key={k}
-              label={["기존 세트", "이전 분리", "독립 작화", "코드 복원"][k]}
-              selected={mode === k}
-              go={() => choose(k)}
-            />
-          ))}
-        </View>
-      )}
       {ready ? (
         <Wizard
-          key={`${userId}-${visit}-${initial}-${mode}`}
+          key={`${userId}-${visit}-${initial}`}
           data={{
             packs: sets,
             recipes: data.recipes.filter((r) =>
@@ -198,8 +165,8 @@ export default function Library() {
             )}
           </View>
           <Text style={s.meta}>
-            저장된 파츠끼리 조합하면 Gemini 호출 없이 새 모델을 만들 수 있어요.
-            업데이트 이후 생성한 모델부터 보관됩니다.
+            저장된 파츠끼리 조합하면 새 장면을 만들 수 있어요.
+            장면을 만들면 복원한 파츠가 이곳에 저장됩니다.
           </Text>
         </Scroll>
       )}
@@ -221,10 +188,9 @@ function Wizard({
   const router = useRouter();
   const { packs, recipes } = data;
   const selected = packs.find((p) => p.id === first) ?? packs[0];
-  const detailed = selected.slots.length > 4;
-  const groups = detailed ? detailedGroups : legacyGroups;
+  const groups = detailedGroups;
   const [category, setCategory] = useState(0);
-  const positions = detailed ? categories[category].slots : [0, 1, 2, 3];
+  const positions = categories[category].slots;
   const [mix, setMix] = useState<Mix>({
     sources: groups.map((_, i) => (selected.slots.includes(i) ? first : "")),
     name: "새 캐릭터",
@@ -292,12 +258,11 @@ function Wizard({
     shuffle(round + 1);
     go(1);
   }
-  const [interactive, setInteractive] = useState(true);
   async function submit(build: boolean) {
     notify("");
     try {
       const res = await request.mutateAsync({
-        data: { ...mix, build, interactive: interactive && detailed },
+        data: { ...mix, build },
       });
       show(res);
       go(build ? 3 : 2);
@@ -309,12 +274,12 @@ function Wizard({
       );
     }
   }
-  async function download(model: boolean, sources = false) {
+  async function download(sources = false) {
     if (!result) return;
     try {
       await saveCard(
-        sources ? result.sourcesZip! : model ? result.model : result.zip,
-        `${mix.name}-${sources ? "Layers" : result.interactive ? "Iru-Motion" : model ? "Live2D" : "AIRI"}`,
+        sources ? result.sourcesZip! : result.zip,
+        `${mix.name}-${sources ? "Layers" : "Iru-Scene"}`,
       );
       notify("저장 요청을 보냈어요.");
     } catch {
@@ -339,7 +304,7 @@ function Wizard({
           <ActivityIndicator color={c.lavender} />
           <Text style={s.copy}>
             {step === 2
-              ? "레이어 조립 · 모션 검사 · ZIP 생성 중"
+              ? "레이어 정렬 · 실시간 장면과 ZIP 생성 중"
               : "얼굴 기준점에 파츠를 맞추고 있어요"}
           </Text>
         </View>
@@ -396,16 +361,12 @@ function Wizard({
                 <Action label="직접 파츠 고르기" go={() => go(1)} />
               </View>
               <Text style={s.heading}>
-                {detailed
-                  ? `현재 조합 · ${mix.sources.filter(Boolean).length}개 레이어`
-                  : "기존 세트 · 4그룹"}
+                현재 조합 · {mix.sources.filter(Boolean).length}개 레이어
               </Text>
               <Text style={s.meta}>
-                {detailed
-                  ? "머리카락과 장식, 몸통과 겉옷을 따로 고를 수 있어요."
-                  : "이전 세트는 4그룹으로 유지됩니다. 새 이미지로 만들면 독립 파츠로 저장돼요."}
+                머리카락과 장식, 몸통과 겉옷을 따로 고를 수 있어요.
               </Text>
-              {detailed && (
+              {
                 <View style={s.row}>
                   {categories.map((cat, k) => (
                     <Action
@@ -421,13 +382,13 @@ function Wizard({
                     />
                   ))}
                 </View>
-              )}
+              }
               <View style={[s.grid, { flexWrap: "wrap" }]}>
                 {positions.map((i) => (
                   <Pressable
                     testID={`시작 ${groups[i]}`}
                     key={i}
-                    style={[s.tile, detailed && s.detail]}
+                    style={[s.tile, s.detail]}
                     onPress={() => {
                       select(i);
                       go(1);
@@ -485,7 +446,7 @@ function Wizard({
                   첫 세트예요. 의상 색을 바꾸거나 다른 이미지를 추가해 보세요.
                 </Text>
               )}
-              {detailed && (
+              {
                 <View style={s.row}>
                   {categories.map((cat, k) => (
                     <Action
@@ -501,17 +462,13 @@ function Wizard({
                     />
                   ))}
                 </View>
-              )}
+              }
               <View style={[s.grid, { flexWrap: "wrap" }]}>
                 {positions.map((i) => (
                   <Pressable
                     key={i}
                     testID={`선택 ${groups[i]}`}
-                    style={[
-                      s.tile,
-                      detailed && s.detail,
-                      slot === i && s.active,
-                    ]}
+                    style={[s.tile, s.detail, slot === i && s.active]}
                     onPress={() => {
                       select(i);
                       search("");
@@ -542,7 +499,7 @@ function Wizard({
                   go={() => lock(locked.map((v, i) => (slot === i ? !v : v)))}
                 />
               </View>
-              {detailed && (
+              {
                 <View style={s.row}>
                   {!required.includes(slot) && !!mix.sources[slot] && (
                     <Action
@@ -585,7 +542,7 @@ function Wizard({
                     />
                   )}
                 </View>
-              )}
+              }
               <TextInput
                 style={s.field}
                 testID="파츠 검색"
@@ -699,23 +656,9 @@ function Wizard({
                 value={mix.description}
                 onChangeText={(description) => setMix({ ...mix, description })}
               />
-              {detailed && (
-                <View style={s.row}>
-                  <Action
-                    selected={interactive}
-                    label="코드 모션"
-                    go={() => setInteractive(true)}
-                  />
-                  <Action
-                    label="Live2D 호환"
-                    selected={!interactive}
-                    go={() => setInteractive(false)}
-                  />
-                </View>
-              )}
               <Action
                 main
-                label="모델 생성 · 레시피 저장"
+                label="장면 생성 · 레시피 저장"
                 go={() =>
                   mix.name.trim()
                     ? submit(true)
@@ -739,8 +682,7 @@ function Wizard({
                 }}
               />
               <Text style={s.meta}>
-                경계나 그림체를 통일하고 싶다면 만들기에서 새로 그려 보세요.
-                Gemini 비용이 발생하며, 완성한 파츠가 다시 쌓여요.
+                합성한 이미지를 원본으로 다시 분석하고 기준점을 새로 지정할 수 있습니다.
               </Text>
               <Action
                 label="파츠 다시 선택"
@@ -754,35 +696,24 @@ function Wizard({
           {step === 3 && result && (
             <>
               <Text style={s.title}>{mix.name}</Text>
-              <View style={{ height: result.interactive ? 680 : 350 }}>
-                {result.interactive ? (
-                  <MotionPlayer html={result.model} />
-                ) : (
-                  <Puppet model={result.model} />
-                )}
+              <View style={{ height: 680 }}>
+                <MotionPlayer html={result.model} />
               </View>
               <Text style={s.accent}>
                 {result.message ||
-                  (result.interactive
-                    ? "레시피 저장 완료 · ZIP을 풀고 index.html을 여세요."
-                    : "모션 검사 통과 · 레시피 저장 완료")}
+                  "레시피 저장 완료 · ZIP을 풀고 index.html을 여세요."}
               </Text>
               <Action
                 main
                 icon="download"
-                label={
-                  result.interactive ? "코드 모션 ZIP 저장" : "AIRI ZIP 저장"
-                }
+                label="실행 파일 ZIP 저장"
                 go={() => download(false)}
               />
               {result.sourcesZip && (
                 <Action
-                  label="파츠 원본 저장 · PSD + 투명 PNG"
-                  go={() => download(false, true)}
+                  label="파츠 원본 저장 · 좌표 + 투명 PNG"
+                  go={() => download(true)}
                 />
-              )}
-              {!result.interactive && (
-                <Action label="Live2D ZIP 저장" go={() => download(true)} />
               )}
               <Action
                 icon="layers"

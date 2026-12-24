@@ -4,7 +4,7 @@ const $ = (id) => document.getElementById(id),
   canvas = document.querySelector("canvas"),
   audio = document.querySelector("audio");
 document.querySelector("h1").textContent = rig.name;
-document.title = rig.name + " · Iru Motion";
+document.title = rig.name + " · Iru Scene";
 const status = (text) => {
   $("status").textContent = text;
 };
@@ -25,6 +25,8 @@ let paused = false,
   frames = [],
   clock = 0,
   index = 0;
+const lens = cameraControls(canvas, rig);
+let lastPose;
 const names = {
   nod: "끄덕임",
   shake: "도리도리",
@@ -43,6 +45,10 @@ for (const b of tabs)
     for (const x of tabs) x.setAttribute("aria-pressed", String(x === b));
     for (const panel of document.querySelectorAll(".panel"))
       panel.hidden = panel.id !== b.dataset.tab;
+    $("hint").textContent = lens.active()
+      ? "드래그로 구도 이동 · 휠 또는 핀치로 확대"
+      : "드래그로 시선 이동 · 탭으로 윙크";
+    director.gaze = [0, 0];
   };
 function play(key) {
   if (replaying) endReplay();
@@ -146,7 +152,7 @@ $("still").onclick = () => {
 };
 let down;
 function track(e) {
-  if (!director.follow) return;
+  if (lens.active() || !director.follow) return;
   const b = canvas.getBoundingClientRect();
   director.gaze = [
     clamp((2 * (e.clientX - b.left)) / b.width - 1, -1, 1),
@@ -155,12 +161,17 @@ function track(e) {
 }
 canvas.onpointermove = track;
 canvas.onpointerdown = (e) => {
+  if (lens.active()) return;
   down = [e.clientX, e.clientY];
   canvas.setPointerCapture(e.pointerId);
   track(e);
 };
 canvas.onpointerup = (e) => {
-  if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8)
+  if (
+    !lens.active() &&
+    down &&
+    Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8
+  )
     play("wink");
   down = null;
 };
@@ -171,8 +182,9 @@ function pause(value) {
   paused = value;
   $("pause").textContent = paused ? "재생" : "일시 정지";
   if (paused) {
+    lens.stop();
     audio.pause();
-    if (mic) stopAudio();
+    stopAudio();
   }
 }
 $("pause").onclick = () => pause(!paused);
@@ -377,6 +389,7 @@ $("replay").onclick = () => {
   pause(false);
   clock = 0;
   index = 0;
+  lens.stop();
   replaying = true;
   $("replay").textContent = "재생 종료";
 };
@@ -402,11 +415,19 @@ $("load").onchange = async (e) => {
       !data.frames.length ||
       data.frames.length > 4000 ||
       !data.frames.every(
-        ([t, p], i) =>
+        ([t, p, view], i) =>
+          (view === undefined ||
+            Object.entries(cameraLimits).every(
+              ([key, [a, b]]) =>
+                Number.isFinite(view?.[key]) &&
+                view[key] >= a - 0.9 &&
+                view[key] <= b + 1.1 &&
+                (key !== "zoom" || view[key] > 0.25),
+            )) &&
           Number.isFinite(t) &&
           t >= 0 &&
           t <= 60.1 &&
-          (!i || t >= data.frames[i - 1][0]) &&
+          (!i || t > data.frames[i - 1][0]) &&
           [...channels, "hair"].every(
             (k) => Number.isFinite(p[k]) && Math.abs(p[k]) <= 1,
           ),
@@ -418,7 +439,7 @@ $("load").onchange = async (e) => {
     clock = frames.at(-1)[0];
     finish();
   } catch {
-    status("유효한 Iru Motion JSON 파일이 아닙니다.");
+    status("유효한 Iru Scene JSON 파일이 아닙니다.");
   } finally {
     e.target.value = "";
   }
@@ -431,7 +452,8 @@ function frame(ms) {
   last = ms;
   if (!paused) {
     const sample = input();
-    let p = director.step(dt, sample);
+    let p = director.step(dt, sample),
+      view = lens.read();
     if (sample && director.gestures) {
       const t = director.time;
       const rise = director.intonation > 0.32 && director.level > 0.2;
@@ -451,7 +473,7 @@ function frame(ms) {
     if (recording) {
       clock += dt;
       if (!frames.length || clock - frames.at(-1)[0] >= 0.025)
-        frames.push([clock, p]);
+        frames.push([clock, p, view]);
       $("hint").textContent = `기록 중 ${clock.toFixed(1)} / 60초`;
       if (clock >= 60) finish();
     }
@@ -460,10 +482,13 @@ function frame(ms) {
       while (index < frames.length - 1 && frames[index + 1][0] <= clock)
         index++;
       p = frames[index][1];
+      view = frames[index][2] ?? view;
+      if (frames[index][2]) lens.set(view);
       if (clock > frames.at(-1)[0] + 0.08) endReplay();
     }
-    render(p);
-  }
+    lastPose = p;
+    render(p, view);
+  } else if (lastPose) render(lastPose, lens.read());
   requestAnimationFrame(frame);
 }
 window.IruMotion = {
@@ -474,6 +499,7 @@ window.IruMotion = {
         director.manual[k] = +sliders[k].value;
       }
   },
+  camera: lens.set,
   gesture: play,
   expression(key) {
     if (Object.hasOwn(moods, key)) director.mood = $("mood").value = key;
@@ -486,12 +512,16 @@ window.IruMotion = {
   pause,
   channels: [...channels],
 };
+window.addEventListener("message", (e) => {
+  if (e.source === parent && e.data === "iru-stop-inputs") pause(true);
+});
 window.addEventListener("pagehide", () => {
+  lens.stop();
   stopAudio();
   if (resource) URL.revokeObjectURL(resource);
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) stopAudio();
+  if (document.hidden) pause(true);
 });
 renderer(canvas, rig)
   .then((draw) => {

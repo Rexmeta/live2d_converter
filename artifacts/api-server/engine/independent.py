@@ -1,4 +1,4 @@
-"""Registered PSD layers. Slot indices are stable identifiers in saved recipes."""
+"""Registered scene layers. Slot indices are stable identifiers in saved recipes."""
 NAMES=['Face','Left Eye White','Mouth','Clothes','Body','Front Hair',
        'Left Front Hair','Right Front Hair','Left Back Hair','Right Back Hair','Headwear',
        'Left Brow','Right Brow','Right Eye White','Left Iris','Right Iris',

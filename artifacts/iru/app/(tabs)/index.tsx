@@ -1,5 +1,4 @@
 import { MotionPlayer } from "@/components/MotionPlayer";
-import { RestorePanel, firstLook } from "@/components/RestorePanel";
 import { RemixDraft } from "@/components/remixDraft";
 import React, { useState } from "react";
 import {
@@ -32,40 +31,16 @@ import { useAuth } from "@clerk/expo";
 import { useRouter } from "expo-router";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { readArt, sample, saveCard } from "@/components/studioFiles";
-import { Puppet } from "@/components/Puppet";
 import colors from "@/constants/colors";
 import { labels, issue, reviewPart, move } from "@/components/landmarks";
 import { LandmarkSurface } from "@/components/LandmarkSurface";
 
 const c = colors.light;
-const styles = [
-  [
-    "local",
-    "코드 복원",
-    "원본 픽셀에서 눈·입·머리카락을 분리하고 빈 곳을 주변 색으로 채웁니다. 정면 일러스트에 적합하며 사진 밖의 의상은 새로 그리지 않습니다.",
-  ],
-  [
-    "auto",
-    "간편 작화",
-    "사진이나 사물도 정해진 도형으로 재해석합니다. 원본과 다른 캐릭터가 될 수 있어요.",
-  ],
-  [
-    "faithful",
-    "AI 복원",
-    "원본에서 눈·얼굴·머리카락을 분할하고, 가려지거나 잘린 부분만 파츠별로 보완합니다. 원본과 비교한 뒤 모델을 만드세요.",
-  ],
-  [
-    "mascot",
-    "마스코트",
-    "소재의 색과 형태를 활용해 큰 눈과 둥근 얼굴의 마스코트로 재해석합니다.",
-  ],
-] as const;
 const tips = [
   "PNG, JPG, WebP, GIF, BMP, TIFF, AVIF를 지원합니다. 움직이는 이미지는 첫 장을 사용합니다. 여러 대상이 있으면 중앙의 주요 대상 하나를 참고합니다.",
-  "코드 복원은 서버에서 처리하며 Gemini 키가 필요 없습니다. AI 복원에서는 영역 분할 후 필요한 파츠만 선택해 복원합니다. 간편 작화에서는 Gemini가 원본의 색과 형태를 설계하면 각 파츠를 빈 투명 레이어에 그립니다. 추가 채색은 선택한 파츠만 개별 요청하며 윤곽이 맞지 않으면 기본 작화를 유지합니다.",
+  "원본을 다시 그리지 않고 얼굴과 머리카락을 분리합니다. 정면 일러스트에 적합합니다.",
   "파츠 합성본에서 눈과 입, 턱 위치를 확인하세요. 점을 드래그하거나 원하는 위치를 누르세요. 눈 크기는 양쪽에 적용됩니다.",
-  "파츠 조립에는 추가 이미지 요청이 없습니다. 파츠 합성본은 서버에서 최대 1시간 보관합니다. AI 모드에서 새로 그리면 비용이 발생합니다.",
-  "코드 모션 ZIP은 압축을 풀고 index.html을 엽니다. 음성 반응은 단어 해석이 아닌 소리의 리듬과 음높이를 이용합니다. 호환 모드에서는 AIRI나 Live2D ZIP을 저장합니다.",
+  "복원한 파츠는 1시간 동안 조정할 수 있습니다. ZIP을 풀고 index.html을 열면 카메라와 음성을 제어할 수 있습니다.",
 ];
 export default function Studio() {
   const { draft, setDraft } = React.useContext(RemixDraft);
@@ -91,7 +66,6 @@ export default function Studio() {
       model: string;
       packId?: string;
       sourcesZip?: string;
-      interactive?: boolean;
     }>({ zip: "", model: "" });
   const [crop, setCrop] = useState<{
     uri: string;
@@ -103,18 +77,8 @@ export default function Studio() {
   const [saved, setSaved] = useState(false);
   const [history, setHistory] = useState<Entry[]>([]);
   const [advice, setAdvice] = useState("");
-  const [styleIndex, setStyleIndex] = useState(0);
-  const local = styleIndex === 0;
-  const changed = local && points.some((v, i) => initial[i] !== v);
-  const faithful = styleIndex === 2;
-  const [session, setSession] = useState<PuppetResult>();
-  const [selection, select] = useState<number[]>([]);
-  const pending = !!session?.missingSlots?.length;
-  const hasPaint = !!session?.partThumbs?.some(Boolean);
+  const changed = points.some((v, i) => initial[i] !== v);
   const [masterId, setMasterId] = useState("");
-  const [details, setDetails] = useState<number[]>([]);
-  const [interactive, setInteractive] = useState(true);
-  const [automatic, setAutomatic] = useState(true);
   React.useEffect(
     () => () => {
       if (Platform.OS === "web" && art.uri.startsWith("blob:"))
@@ -127,12 +91,12 @@ export default function Studio() {
   const problem = stage === 1 ? issue(points) : "";
   const width = Math.min(screen.width, 490) - 40;
   const height =
-    stage === 2 && result.interactive
+    stage === 2
       ? 680
       : stage
         ? Math.min(425, screen.height * 0.47)
         : Math.min(390, Math.max(260, screen.height * 0.395));
-  const display = stage && crop && (!session || hasPaint) ? crop : art;
+  const display = stage && crop ? crop : art;
   const scale = Math.min(width / display.width, height / display.height);
   const w = display.width * scale,
     h = display.height * scale;
@@ -157,8 +121,6 @@ export default function Studio() {
     );
   }
   const clear = () => {
-    setSession(undefined);
-    select([]);
     setInitial([]);
     setReview("");
     setHistory([]);
@@ -191,23 +153,14 @@ export default function Studio() {
       setNote("갤러리에서 이미지를 다시 선택하세요.");
     }
   }
-  async function run(
-    modelOnly = false,
-    sources = false,
-    paint = false,
-    redrawOnly = false,
-  ) {
-    if (!paint && (problem || (pending && stage === 1))) return;
+  async function run(sources = false) {
+    if (problem) return;
     if (!name.trim()) {
       setNote("캐릭터 이름을 입력하세요.");
       return;
     }
     if (stage !== 2 && !isSignedIn) {
-      setNote(
-        local
-          ? "내 파츠를 저장하려면 로그인하세요. Gemini 키는 필요 없습니다."
-          : "모델을 만들려면 로그인하고 Gemini API 키를 등록하세요.",
-      );
+      setNote("내 파츠를 저장하려면 로그인하세요.");
       router.push("/settings");
       return;
     }
@@ -221,19 +174,13 @@ export default function Studio() {
     };
     if (stage !== 2) {
       setAdvice("");
-      event(
-        paint
-          ? `선택한 파츠 ${selection.length}개 복원 요청`
-          : stage
-            ? "기준점 적용"
-            : `원본 분석 · ${styles[styleIndex][1]}`,
-      );
+      event(stage ? "기준점 적용" : "원본 픽셀 분석");
     }
     try {
       if (stage === 2) {
         await saveCard(
-          sources ? result.sourcesZip! : modelOnly ? result.model : result.zip,
-          `${name.trim()}-${sources ? "Layers" : result.interactive ? "Iru-Motion" : modelOnly ? "Live2D" : "AIRI"}`,
+          sources ? result.sourcesZip! : result.zip,
+          `${name.trim()}-${sources ? "Layers" : "Iru-Scene"}`,
         );
         setSaved(true);
         return;
@@ -249,15 +196,7 @@ export default function Studio() {
           data: {
             image: sourceId ? "" : image,
             masterId: sourceId || undefined,
-            repair: paint || !sourceId || changed,
-            redrawOnly,
-            detailSlots: paint
-              ? selection
-              : sourceId || faithful
-                ? []
-                : details,
-            interactive,
-            drawingStyle: styles[styleIndex][0],
+            repair: !sourceId || changed,
             name: name.trim(),
             description,
             points: positions,
@@ -277,9 +216,9 @@ export default function Studio() {
         }
         return current;
       };
-      let data = await settle(await submit(paint ? [] : points));
+      const data = await settle(await submit(points));
       if (
-        (!stage || paint || changed) &&
+        (!stage || changed) &&
         data?.points?.length === 11 &&
         data.preview &&
         data.width &&
@@ -287,14 +226,6 @@ export default function Studio() {
       ) {
         if (!data.masterId) throw new Error("Missing master");
         setMasterId(data.masterId);
-        if (data.availableSlots) {
-          setSession(data);
-          select(
-            paint
-              ? []
-              : firstLook.filter((i) => data.missingSlots?.includes(i)),
-          );
-        }
         setCrop({
           uri: "data:image/png;base64," + data.preview,
           width: data.width,
@@ -303,15 +234,7 @@ export default function Studio() {
         setInitial(data.points);
         setActive(reviewPart(data.message));
         setReview(data.review ? data.message.split(".")[0] : "");
-        setPoints(paint ? points : data.points);
-        if (
-          !local &&
-          !faithful &&
-          automatic &&
-          !data.review &&
-          !issue(data.points)
-        )
-          data = await settle(await submit(data.points, data.masterId));
+        setPoints(data.points);
       }
       if (!Array.isArray(data?.points) || typeof data.message !== "string") {
         setNote(
@@ -323,7 +246,7 @@ export default function Studio() {
       if (data.zip && data.model) {
         setResult(data);
         setSaved(false);
-      } else if (!paint && data.points.length) setPoints(data.points);
+      } else if (data.points.length) setPoints(data.points);
       if (Platform.OS !== "web") void Haptics.selectionAsync().catch(() => {});
     } catch (error) {
       const { status, data } =
@@ -352,7 +275,7 @@ export default function Studio() {
       }
       if (typeof data?.message === "string") {
         setNote(data.message);
-        if (status === 401 || status === 428) router.push("/settings");
+        if (status === 401) router.push("/settings");
         return;
       }
       if (stage === 2)
@@ -443,8 +366,8 @@ export default function Studio() {
                 {
                   [
                     "Iru Studio",
-                    busy ? "모델 생성 중" : pending ? "원본 복원" : "파츠 보정",
-                    "모델 미리보기",
+                    busy ? "장면 생성 중" : "파츠 보정",
+                    "장면 미리보기",
                   ][stage]
                 }
               </Text>
@@ -473,7 +396,6 @@ export default function Studio() {
               />
               <Text style={s.meta}>
                 적용하면 현재 작업이 교체돼요. 필요한 ZIP은 먼저 저장하세요.
-                코드 복원은 Gemini를 사용하지 않아요.
               </Text>
               <View style={s.row}>
                 {button(
@@ -538,12 +460,12 @@ export default function Studio() {
               },
             )}
           <View style={s.steps}>
-            {["이미지 선택", "파츠 보정", "모델 저장"].map((label, i) => (
+            {["이미지 선택", "파츠 보정", "장면 저장"].map((label, i) => (
               <React.Fragment key={label}>
                 {i > 0 && icon("chevron-right", 14, c.soft)}
                 <Text style={[s.meta, i === stage && s.tint]}>
                   {i + 1}.{" "}
-                  {i === 1 && stage === 1 && busy ? "모델 생성" : label}
+                  {i === 1 && stage === 1 && busy ? "장면 생성" : label}
                 </Text>
               </React.Fragment>
             ))}
@@ -601,11 +523,7 @@ export default function Studio() {
             )}
             {stage === 2 ? (
               <View style={StyleSheet.absoluteFill}>
-                {result.interactive ? (
-                  <MotionPlayer html={result.model} />
-                ) : (
-                  <Puppet model={result.model} />
-                )}
+                <MotionPlayer html={result.model} />
               </View>
             ) : (
               <View style={{ width: w, height: h }}>
@@ -616,7 +534,6 @@ export default function Studio() {
                   pointerEvents="none"
                 />
                 {stage === 1 &&
-                  !pending &&
                   labels.map((title, i) => {
                     const r = points[8 + Math.max(0, i - 1)] * w,
                       t = r * [0.85, 0.85, 0.8, 1.23][i],
@@ -655,7 +572,7 @@ export default function Studio() {
                       </View>
                     );
                   })}
-                {stage === 1 && !pending && !busy && (
+                {stage === 1 && !busy && (
                   <LandmarkSurface
                     width={w}
                     height={h}
@@ -703,16 +620,7 @@ export default function Studio() {
             <GenerationLog entries={history} advice={advice} />
           )}
 
-          {stage === 1 && session && !busy && (
-            <RestorePanel
-              source={art.uri ? { uri: art.uri } : sample}
-              session={session}
-              selection={selection}
-              select={select}
-              paint={(redraw) => run(false, false, true, redraw)}
-            />
-          )}
-          {stage === 1 && pending && !busy ? null : !stage ? (
+          {!stage ? (
             <>
               <View style={s.row}>
                 <Text style={s.meta}>
@@ -781,7 +689,7 @@ export default function Studio() {
                   { padding: 6 },
                 )}
               </View>
-              {local && (
+              {
                 <View style={{ gap: 8 }}>
                   <Text style={s.meta}>
                     원본과 복원 결과를 비교하세요. 눈과 입 크기나 위치를 바꾸면
@@ -819,8 +727,8 @@ export default function Studio() {
                     ))}
                   </View>
                 </View>
-              )}
-              {!!review && !session && (
+              }
+              {!!review && (
                 <Text style={[s.meta, { color: c.accent2 }]}>
                   {review} · 표시된 위치가 맞으면 바로 생성해도 됩니다.
                 </Text>
@@ -893,120 +801,26 @@ export default function Studio() {
             <>
               <Text style={s.brand}>{name}</Text>
               <Text style={s.meta}>
-                {result.interactive
-                  ? "ZIP을 풀고 index.html을 브라우저에서 여세요. 마이크 사용이 제한된 경우 음성 파일을 선택하세요. 제어 코드와 레이어 데이터도 포함됩니다."
-                  : "AIRI에서는 AIRI ZIP을, Live2D 모델만 추가할 때는 Live2D ZIP을 선택하세요."}
+                ZIP을 풀고 index.html을 여세요. 카메라로 구도를 조정하고 음성
+                탭에서 마이크나 파일을 연결할 수 있어요.
               </Text>
             </>
           )}
           {!stage && (
-            <View style={{ gap: 9 }}>
-              <Text style={s.label}>캐릭터 설계 방식</Text>
-              <View style={[s.inline, { flexWrap: "wrap" }]}>
-                {styles.map(([, label], i) =>
-                  button(
-                    label,
-                    () => setStyleIndex(i),
-                    <Text style={[s.small, styleIndex === i && s.tint]}>
-                      {label}
-                    </Text>,
-                    [s.chip, styleIndex === i && { borderColor: c.lavender }],
-                  ),
-                )}
-              </View>
-              <Text style={s.meta}>{styles[styleIndex][2]}</Text>
-              {!local && !faithful && (
-                <>
-                  {" "}
-                  <Text style={[s.label, { marginTop: 10 }]}>
-                    파츠별 정밀 채색 · 선택
-                  </Text>
-                  <Text style={s.meta}>
-                    기본 작화에서도 각 파츠를 따로 그립니다. 질감과 명암을 더할
-                    파츠만 선택하세요.
-                  </Text>
-                  <View style={[s.inline, { flexWrap: "wrap" }]}>
-                    {[
-                      "의상",
-                      "앞머리",
-                      "왼쪽 옆머리",
-                      "오른쪽 옆머리",
-                      "왼쪽 뒷머리",
-                      "오른쪽 뒷머리",
-                      "머리 장식",
-                    ].map((label, i) => {
-                      const id = [3, 5, 6, 7, 8, 9, 10][i],
-                        selected = details.includes(id);
-                      return button(
-                        label,
-                        () =>
-                          setDetails((prev) =>
-                            prev.includes(id)
-                              ? prev.filter((k) => k !== id)
-                              : [...prev, id],
-                          ),
-                        <Text style={[s.small, selected && s.tint]}>
-                          {selected ? "✓ " : ""}
-                          {label}
-                        </Text>,
-                        [s.chip, selected && { borderColor: c.lavender }],
-                      );
-                    })}
-                  </View>
-                  <Text style={s.meta}>
-                    추가 이미지 요청 최대 {details.length}회 · 없는 파츠는
-                    건너뜁니다. 검사에서 제외된 채색에도 비용이 발생할 수
-                    있습니다.
-                  </Text>
-                </>
-              )}
-            </View>
-          )}
-          {stage !== 2 && !pending && !busy && (
-            <View style={{ gap: 9 }}>
-              <Text style={s.label}>애니메이션 엔진</Text>
-              <View style={[s.inline, { flexWrap: "wrap" }]}>
-                {["코드 모션", "Live2D 호환"].map((title, i) =>
-                  button(
-                    title,
-                    () => setInteractive(i === 0),
-                    <Text
-                      style={[s.small, interactive === (i === 0) && s.tint]}
-                    >
-                      {title}
-                    </Text>,
-                    [
-                      s.chip,
-                      interactive === (i === 0) && { borderColor: c.lavender },
-                    ],
-                  ),
-                )}
-              </View>
+            <View style={{ gap: 7 }}>
+              <Text style={s.label}>실시간 장면 만들기</Text>
               <Text style={s.meta}>
-                {interactive
-                  ? "터치와 음성에 반응하는 독립 실행 캐릭터입니다. 시선·표정·고개·어깨를 제어하고 동작을 기록할 수 있어요."
-                  : "기존 AIRI 카드와 Live2D 모델 ZIP을 만듭니다."}
+                원본에서 눈과 입, 머리카락을 분리합니다. 위치를 확인한 뒤
+                카메라로 구도를 잡고 목소리와 터치로 캐릭터를 움직여 보세요.
               </Text>
             </View>
           )}
-          {!stage &&
-            !local &&
-            !faithful &&
-            button(
-              "자동 생성 전 파츠 보정",
-              () => setAutomatic(!automatic),
-              <View style={s.inline}>
-                {icon(automatic ? "square" : "check-square", 18, c.lavender)}
-                <Text style={s.small}>생성 전에 파츠 위치 직접 보정</Text>
-              </View>,
-              { paddingVertical: 4 },
-            )}
           {stage === 2 &&
             result.sourcesZip &&
             button(
               "파츠 원본 저장",
-              () => run(false, true),
-              <Text style={s.tint}>파츠 원본 저장 · PSD + 투명 PNG</Text>,
+              () => run(true),
+              <Text style={s.tint}>파츠 원본 저장 · 좌표 + 투명 PNG</Text>,
               s.chip,
             )}
           {stage === 2 && saved && (
@@ -1025,77 +839,47 @@ export default function Studio() {
             </Text>
           )}
           {!!note && <Text style={[s.meta, { color: c.alert }]}>{note}</Text>}
-          {(!pending || busy) &&
-            button(
-              "다음 단계",
-              () => run(),
-              busy ? (
-                <>
-                  <ActivityIndicator color={c.night} />
-                  <Text style={s.action}>
-                    {
-                      [
-                        "이미지 처리 중…",
-                        pending ? "파츠 복원 중…" : "모델 생성 및 검사 중…",
-                        "저장 중…",
-                      ][stage]
-                    }
-                  </Text>
-                </>
-              ) : (
-                <>
-                  {stage === 2 ? (
-                    icon("download", 20, c.night)
-                  ) : (
-                    <MaterialCommunityIcons
-                      name="creation"
-                      size={21}
-                      color={c.night}
-                    />
-                  )}
-                  <Text style={s.action}>
-                    {
-                      [
-                        local
-                          ? "코드로 원본 복원"
-                          : faithful
-                            ? "원본 분석 및 영역 분할"
-                            : automatic
-                              ? interactive
-                                ? "코드 모션 자동 생성"
-                                : "Live2D 자동 생성"
-                              : "파츠 그리기",
-                        problem
-                          ? "기준점을 확인하세요"
-                          : changed
-                            ? "수정한 위치로 다시 복원"
-                            : interactive
-                              ? "이 위치로 코드 모션 만들기"
-                              : session
-                                ? "합성본 승인 · 모델 생성"
-                                : "이 위치로 모델 생성",
-                        result.interactive
-                          ? "코드 모션 ZIP 저장"
-                          : Platform.OS === "web"
-                            ? "AIRI ZIP 다운로드"
-                            : "AIRI ZIP 저장 및 공유",
-                      ][stage]
-                    }
-                  </Text>
-                  {stage !== 2 && icon("arrow-right", 19, c.night)}
-                </>
-              ),
-              [s.main, problem ? { opacity: 0.45 } : null],
-            )}
+          {button(
+            "다음 단계",
+            () => run(),
+            busy ? (
+              <>
+                <ActivityIndicator color={c.night} />
+                <Text style={s.action}>
+                  {["이미지 처리 중…", "장면 만드는 중…", "저장 중…"][stage]}
+                </Text>
+              </>
+            ) : (
+              <>
+                {stage === 2 ? (
+                  icon("download", 20, c.night)
+                ) : (
+                  <MaterialCommunityIcons
+                    name="creation"
+                    size={21}
+                    color={c.night}
+                  />
+                )}
+                <Text style={s.action}>
+                  {
+                    [
+                      "원본 분석 및 파츠 복원",
+                      problem
+                        ? "기준점을 확인하세요"
+                        : changed
+                          ? "수정한 위치로 다시 복원"
+                          : "실시간 장면 만들기",
+                      "실행 파일 ZIP 저장",
+                    ][stage]
+                  }
+                </Text>
+                {stage !== 2 && icon("arrow-right", 19, c.night)}
+              </>
+            ),
+            [s.main, problem ? { opacity: 0.45 } : null],
+          )}
           {stage === 2 ? (
             <View style={s.row}>
-              {!result.interactive &&
-                button(
-                  "모델 ZIP",
-                  () => run(true),
-                  <Text style={s.tint}>Live2D ZIP만 저장</Text>,
-                  { padding: 10 },
-                )}
               {button("처음으로", clear, <Text style={s.tint}>처음으로</Text>, {
                 alignSelf: "center",
                 padding: 10,
@@ -1104,12 +888,8 @@ export default function Studio() {
           ) : (
             <Text style={[s.meta, { textAlign: "center" }]}>
               {stage
-                ? "1시간 동안 위치 조정과 모델 조립은 추가 이미지 비용이 없습니다."
-                : local
-                  ? "로그인 필요 · Gemini 키와 외부 이미지 생성 비용 없음"
-                  : faithful
-                    ? "Gemini 분석 1회 · 이미지 생성은 다음 단계에서 직접 선택합니다."
-                    : "Gemini 설계 1회 + 선택한 파츠별 추가 채색 비용이 발생합니다."}
+                ? "1시간 동안 위치를 다시 조정할 수 있습니다."
+                : "로그인 필요 · 외부 이미지 생성 비용 없음"}
             </Text>
           )}
           {!busy && !!history.length && (

@@ -111,6 +111,10 @@ function features(wave, bins, rate) {
   for (const v of wave) energy += v * v;
   const rms = Math.sqrt(energy / wave.length);
   if (rms < 0.006) return { rms, pitch: 0, brightness: 0 };
+  let low = 0,
+    mid = 0,
+    front = 0,
+    hiss = 0;
   let total = 0,
     high = 0;
   for (let i = 1; i < bins.length; i++) {
@@ -118,6 +122,12 @@ function features(wave, bins, rate) {
     if (hz > 6000) break;
     const v = bins[i] ** 2;
     total += v;
+    // Emphasize spectral peaks rather than the logarithmic FFT noise floor.
+    const energy = (bins[i] / 255) ** 5;
+    if (hz >= 220 && hz < 500) low += energy;
+    else if (hz >= 500 && hz < 1050) mid += energy;
+    else if (hz >= 1500 && hz < 3100) front += energy;
+    else if (hz >= 3400) hiss += energy;
     if (hz > 1250) high += v;
   }
   let best = 0.52,
@@ -139,7 +149,23 @@ function features(wave, bins, rate) {
       pitch = rate / lag;
     }
   }
-  return { rms, pitch, brightness: high / (total + 1) };
+  const voiced = low + mid + front;
+  const spread = front / (0.01 + voiced),
+    aperture = mid / (0.01 + mid + low);
+  const friction = hiss / (0.01 + voiced + hiss);
+  const articulation =
+    voiced + hiss < 0.025
+      ? null
+      : {
+          open: clamp(
+            (0.62 + 0.5 * aperture - 0.26 * spread) * (1 - 0.67 * friction),
+            0.14,
+            1,
+          ),
+          round: clamp((1 - aperture) * 0.95 - spread * 2.35 - friction, -1, 1),
+          stretch: clamp(spread * 1.35 + friction * 0.45, 0, 1),
+        };
+  return { rms, pitch, brightness: high / (total + 1), articulation };
 }
 class Director {
   constructor() {
@@ -275,10 +301,11 @@ class Director {
     const v = this.level,
       accent = this.accent,
       inf = this.intonation;
+    const mouth = input.articulation;
     add({
-      jaw: v,
-      round: v * (1 - this.brightness * 3.5),
-      smile: v * (this.brightness * 2.6 - 0.38),
+      jaw: v * (mouth?.open ?? 1),
+      round: v * (mouth?.round ?? 1 - this.brightness * 3.5),
+      smile: v * (mouth?.stretch ?? this.brightness * 2.6 - 0.38),
     });
     if (this.gestures) {
       const beat = t - this.lastAccent,

@@ -23,7 +23,7 @@ export const partLibraryResponseRecipesItemDescriptionMax = 4000;
 
 export const partLibraryResponseRecipesItemSourcesItemMax = 64;
 
-export const partLibraryResponseRecipesItemSourcesMin = 4;
+export const partLibraryResponseRecipesItemSourcesMin = 28;
 export const partLibraryResponseRecipesItemSourcesMax = 28;
 
 
@@ -41,8 +41,7 @@ export const PartLibraryResponse = zod.object({
   "description": zod.string().max(partLibraryResponseRecipesItemDescriptionMax),
   "sources": zod.array(zod.string().max(partLibraryResponseRecipesItemSourcesItemMax)).min(partLibraryResponseRecipesItemSourcesMin).max(partLibraryResponseRecipesItemSourcesMax),
   "color": zod.enum(['original', 'mint', 'violet', 'rose', 'ocean']),
-  "build": zod.boolean().optional(),
-  "interactive": zod.boolean().optional()
+  "build": zod.boolean().optional()
 }))
 })
 
@@ -64,7 +63,7 @@ export const mixPartsBodyDescriptionMax = 4000;
 
 export const mixPartsBodySourcesItemMax = 64;
 
-export const mixPartsBodySourcesMin = 4;
+export const mixPartsBodySourcesMin = 28;
 export const mixPartsBodySourcesMax = 28;
 
 
@@ -74,8 +73,7 @@ export const MixPartsBody = zod.object({
   "description": zod.string().max(mixPartsBodyDescriptionMax),
   "sources": zod.array(zod.string().max(mixPartsBodySourcesItemMax)).min(mixPartsBodySourcesMin).max(mixPartsBodySourcesMax),
   "color": zod.enum(['original', 'mint', 'violet', 'rose', 'ocean']),
-  "build": zod.boolean().optional(),
-  "interactive": zod.boolean().optional()
+  "build": zod.boolean().optional()
 })
 
 export const MixPartsResponse = zod.object({
@@ -84,11 +82,6 @@ export const MixPartsResponse = zod.object({
   "zip": zod.string(),
   "packId": zod.string().optional(),
   "sourcesZip": zod.string().optional(),
-  "interactive": zod.boolean().optional(),
-  "availableSlots": zod.array(zod.int()).optional(),
-  "missingSlots": zod.array(zod.int()).optional(),
-  "partThumbs": zod.array(zod.string()).optional(),
-  "identity": zod.string().optional(),
   "model": zod.string(),
   "masterId": zod.string().optional(),
   "preview": zod.string().optional(),
@@ -107,18 +100,10 @@ export const MixPartsResponse = zod.object({
 })
 
 
-export const makePuppetBodyDetailSlotsMax = 28;
-
-
-
 export const MakePuppetBody = zod.object({
   "image": zod.string(),
   "repair": zod.boolean().optional(),
-  "interactive": zod.boolean().optional(),
   "masterId": zod.string().optional(),
-  "drawingStyle": zod.enum(['auto', 'faithful', 'mascot', 'local']).optional(),
-  "redrawOnly": zod.boolean().optional(),
-  "detailSlots": zod.array(zod.int()).max(makePuppetBodyDetailSlotsMax).optional(),
   "name": zod.string(),
   "description": zod.string(),
   "points": zod.array(zod.number())
@@ -130,11 +115,6 @@ export const MakePuppetResponse = zod.object({
   "zip": zod.string(),
   "packId": zod.string().optional(),
   "sourcesZip": zod.string().optional(),
-  "interactive": zod.boolean().optional(),
-  "availableSlots": zod.array(zod.int()).optional(),
-  "missingSlots": zod.array(zod.int()).optional(),
-  "partThumbs": zod.array(zod.string()).optional(),
-  "identity": zod.string().optional(),
   "model": zod.string(),
   "masterId": zod.string().optional(),
   "preview": zod.string().optional(),
@@ -163,11 +143,6 @@ export const GetPuppetJobResponse = zod.object({
   "zip": zod.string(),
   "packId": zod.string().optional(),
   "sourcesZip": zod.string().optional(),
-  "interactive": zod.boolean().optional(),
-  "availableSlots": zod.array(zod.int()).optional(),
-  "missingSlots": zod.array(zod.int()).optional(),
-  "partThumbs": zod.array(zod.string()).optional(),
-  "identity": zod.string().optional(),
   "model": zod.string(),
   "masterId": zod.string().optional(),
   "preview": zod.string().optional(),
@@ -187,46 +162,12 @@ export const GetPuppetJobResponse = zod.object({
 
 
 export const GetSettingsResponse = zod.object({
-  "configured": zod.boolean(),
-  "keyHint": zod.string(),
-  "model": zod.string(),
-  "models": zod.array(zod.object({
-  "id": zod.string(),
-  "label": zod.string()
-}))
-})
-
-
-export const SaveSettingsBody = zod.object({
-  "geminiKey": zod.string().optional(),
-  "model": zod.string()
-})
-
-export const SaveSettingsResponse = zod.object({
-  "configured": zod.boolean(),
-  "keyHint": zod.string(),
-  "model": zod.string(),
-  "models": zod.array(zod.object({
-  "id": zod.string(),
-  "label": zod.string()
-}))
+  "configured": zod.boolean()
 })
 
 
 export const DeleteGeminiKeyResponse = zod.object({
-  "configured": zod.boolean(),
-  "keyHint": zod.string(),
-  "model": zod.string(),
-  "models": zod.array(zod.object({
-  "id": zod.string(),
-  "label": zod.string()
-}))
-})
-
-
-export const TestGeminiKeyResponse = zod.object({
-  "ok": zod.boolean(),
-  "message": zod.string()
+  "configured": zod.boolean()
 })
 
 

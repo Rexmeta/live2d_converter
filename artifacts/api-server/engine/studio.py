@@ -1,50 +1,14 @@
-"""Part-first production. Assemble completed independent layers."""
-import base64,io,json,sys,subprocess
-from pathlib import Path
-import numpy as np
-from PIL import Image,ImageOps,UnidentifiedImageError
-from artwork import draw,W,H
-from independent import NAMES,ORDER,REQUIRED
+"""Register original image layers in a shared coordinate space."""
+import base64,io,json,sys
+from PIL import Image
+from independent import NAMES,ORDER
 from library import encode,pack
-from master import render,thumbnail
-from compile_psd import compile_psd,archive
-
-Image.MAX_IMAGE_PIXELS=16000000
-
-def proxy(piece):
-    # Only a single independent drawing is shown to the detail painter.
-    fit=ImageOps.contain(piece,(896,896),Image.Resampling.LANCZOS)
-    page=Image.new('RGBA',(1024,1024),'#00ff00')
-    left,top=(1024-fit.width)//2,(1024-fit.height)//2
-    page.alpha_composite(fit,(left,top))
-    alpha=Image.new('L',page.size);alpha.paste(fit.getchannel('A'),(left,top))
-    return page.convert('RGB'),alpha
-
+from master import thumbnail
+from interactive import archive,package
+W,H=1024,1200
 
 def unpack(raw):
     return Image.open(io.BytesIO(base64.b64decode(raw,validate=True)),formats=['PNG','JPEG','WEBP']).convert('RGBA')
-
-
-def paint(piece,raw):
-    """Apply an isolated paint pass only when silhouette and registration agree.
-    Preserve the native ink edge and all hidden geometry. No portrait fallback.
-    """
-    page,expected=proxy(piece)
-    try:result=unpack(raw).resize(page.size,Image.Resampling.LANCZOS)
-    except (UnidentifiedImageError,Image.DecompressionBombError,OSError,ValueError):return None
-    pixels=np.asarray(result).astype('int16');target=np.asarray(expected)>128
-    chroma=pixels[:,:,1]-np.maximum(pixels[:,:,0],pixels[:,:,2]);fg=(chroma<85)&(pixels[:,:,3]>128)
-    if (fg&target).sum()/max(1,(fg|target).sum())<.88:return None
-    if (fg&target).sum()/max(1,target.sum())<.94:return None
-    if np.abs(pixels[:,:,:3][target]-np.asarray(page)[target]).mean()>64:return None
-    # Only use the interior where the two independent drawings agree.
-    import cv2 as cv
-    distance=cv.distanceTransform((fg&target).astype('uint8'),cv.DIST_L2,3)
-    blend=Image.fromarray((np.clip((distance-2)/7,0,1)*236).astype('uint8'))
-    box=expected.getbbox()
-    painted=result.crop(box).resize(piece.size,Image.Resampling.LANCZOS)
-    painted.putalpha(piece.getchannel('A'))
-    return Image.composite(painted,piece,blend.crop(box).resize(piece.size))
 
 
 def position(items,base,points,absolute=False):
@@ -88,7 +52,7 @@ def preview(stack):
 
 
 def source_files(stack,points,plan=None):
-    files={'character.psd':Path('avatar.psd').read_bytes(), 'layout.json':dict(points=points,layers=[n for n,_ in stack],canvas=list(stack[0][1].size))}
+    files={'layout.json':dict(points=points,layers=[n for n,_ in stack],canvas=list(stack[0][1].size))}
     if plan:files['design.json']=plan
     for z,(name,frame) in enumerate(stack):
         buf=io.BytesIO();frame.save(buf,'PNG');files[f'parts/{z:02}-{name}.png']=buf.getvalue()
@@ -96,46 +60,15 @@ def source_files(stack,points,plan=None):
 
 
 def studio(data,proof):
-    mode=data['mode']
-    if mode=='draft':
-        stack,points=draw(data['plan'])
-        items=pack(stack,points)['layers']['items']
-        for i in REQUIRED:
-            if NAMES[i] not in items:raise ValueError('필수 파츠 작화 실패 · 새 설계를 요청하세요.')
-        guides={}
-        for i in data.get('slots',[]):
-            if NAMES[i] in items:guides[i]=encode(proxy(unpack(items[NAMES[i]][2]))[0])
-        return dict(items=items,points=points,guides=guides)
-    items=data['items'];points=data['points'];rejected=[]
-    for key,raw in data.get('passes',{}).items():
-        name=NAMES[int(key)]
-        painted=paint(unpack(items[name][2]),raw)
-        if painted is None:rejected.append(int(key))
-        else:items[name][2]=encode(painted)
-    stack=position(items,data['base'],points)
-    flat=preview(stack)
-    if mode=='proof':
-        for i,label in [(0,'얼굴 바탕'),(4,'몸통'),(3,'의상'),(5,'앞머리'),(6,'왼쪽 옆머리'),(7,'오른쪽 옆머리'),(8,'왼쪽 뒷머리'),(9,'오른쪽 뒷머리'),(10,'장식'),(14,'홍채'),(18,'코'),(2,'입 안')]:
-            if NAMES[i] in items:proof[label]=thumbnail(unpack(items[NAMES[i]][2]))
-        proof['전체 작화']=thumbnail(flat)
-        return dict(points=points,width=W,height=H,items=items,rejected=rejected,preview=encode(flat),message='',review=bool(rejected),zip='',model='')
-    psd,_=render(stack,(W,H));psd.save('avatar.psd')
-    proof['모델 조립']=thumbnail(flat)
-    bundle=pack(stack,points);bundle['layers']['origin']='cel';bundle['tags']='독립 작화 '+bundle['tags']
-    if data['plan'].get('pixel'):
-        bundle['layers']['origin']='pixel';bundle['tags']='코드 복원 '+bundle['tags']
-    if data['plan'].get('sourceAligned'):bundle['tags']='독립 작화 원본 복원 '+bundle['tags']
-    data['longLocks']=all(NAMES[i] in items for i in (8,9))
-    if data.get('interactive'):
-        from interactive import package
-        return dict(pack=bundle,message='',points=points,sourcesZip=source_files(stack,points,data['plan']),**package(stack,bundle,data['name']))
-    model,card=compile_psd(data)
-    return dict(pack=bundle,message='',points=points,model=base64.b64encode(model).decode(),zip=base64.b64encode(card).decode(),sourcesZip=source_files(stack,points,data['plan']))
-
+    points=data['points']
+    stack=position(data['items'],data['base'],points)
+    proof['장면 합성']=thumbnail(preview(stack))
+    bundle=pack(stack,points)
+    bundle['tags']='코드 복원 '+bundle['tags']
+    return dict(pack=bundle,message='',points=points,sourcesZip=source_files(stack,points),**package(stack,bundle,data['name']))
 
 if __name__=='__main__':
     proof={}
     try:result=studio(json.load(sys.stdin),proof)
     except ValueError as e:result=dict(error=422,message=str(e))
-    except subprocess.SubprocessError:result=dict(error=422,message='작화 또는 모션 검사가 중단되었습니다. 기준점을 초기화하고 다시 조립하세요.')
     print(json.dumps(dict(**result,proof=proof)))

@@ -81,7 +81,7 @@ paths:
             schema: {$ref: '#/components/schemas/Mix'}
       responses:
         '200':
-          description: Preview or model
+          description: Preview or scene
           content:
             application/json:
               schema: {$ref: '#/components/schemas/PuppetResult'}
@@ -96,7 +96,7 @@ paths:
               $ref: '#/components/schemas/PuppetInput'
       responses:
         '200':
-          description: detected parts or compiled model
+          description: detected parts or interactive scene
           content:
             application/json:
               schema:
@@ -132,21 +132,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Settings'
-    put:
-      operationId: saveSettings
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SettingsInput'
-      responses:
-        '200':
-          description: saved settings
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Settings'
   /settings/key:
     delete:
       operationId: deleteGeminiKey
@@ -157,16 +142,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Settings'
-  /settings/test:
-    post:
-      operationId: testGeminiKey
-      responses:
-        '200':
-          description: key check result
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TestResult'
 components:
   schemas:
     Mix:
@@ -175,10 +150,9 @@ components:
       properties:
         name: {type: string, maxLength: 80}
         description: {type: string, maxLength: 4000}
-        sources: {type: array, minItems: 4, maxItems: 28, items: {type: string, maxLength: 64}}
+        sources: {type: array, minItems: 28, maxItems: 28, items: {type: string, maxLength: 64}}
         color: {type: string, enum: [original, mint, violet, rose, ocean]}
         build: {type: boolean}
-        interactive: {type: boolean}
     HealthStatus:
       type: object
       properties:
@@ -189,31 +163,9 @@ components:
 
     Settings:
       type: object
-      required: [configured, keyHint, model, models]
+      required: [configured]
       properties:
         configured: {type: boolean}
-        keyHint: {type: string}
-        model: {type: string}
-        models:
-          type: array
-          items:
-            type: object
-            required: [id, label]
-            properties:
-              id: {type: string}
-              label: {type: string}
-    SettingsInput:
-      type: object
-      required: [model]
-      properties:
-        geminiKey: {type: string}
-        model: {type: string}
-    TestResult:
-      type: object
-      required: [ok, message]
-      properties:
-        ok: {type: boolean}
-        message: {type: string}
     PuppetResult:
       type: object
       required: [points, message, zip, model]
@@ -223,11 +175,6 @@ components:
         zip: {type: string}
         packId: {type: string}
         sourcesZip: {type: string}
-        interactive: {type: boolean}
-        availableSlots: {type: array, items: {type: integer}}
-        missingSlots: {type: array, items: {type: integer}}
-        partThumbs: {type: array, items: {type: string}}
-        identity: {type: string}
         model: {type: string}
         masterId: {type: string}
         preview: {type: string}
@@ -253,11 +200,7 @@ components:
       properties:
         image: {type: string}
         repair: {type: boolean}
-        interactive: {type: boolean}
         masterId: {type: string}
-        drawingStyle: {type: string, enum: [auto, faithful, mascot, local]}
-        redrawOnly: {type: boolean}
-        detailSlots: {type: array, maxItems: 28, items: {type: integer}}
         name: {type: string}
         description: {type: string}
         points: {type: array, items: {type: number}}

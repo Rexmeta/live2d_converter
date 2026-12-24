@@ -10,10 +10,16 @@
     "ios": {
       "supportsTablet": false,
       "infoPlist": {
+        "NSCameraUsageDescription": "카메라로 사용자의 움직임을 감지해 장면 구도를 조정합니다.",
         "NSMicrophoneUsageDescription": "목소리의 리듬과 음높이로 캐릭터의 입과 몸짓을 제어합니다."
       }
     },
-    "android": { "permissions": ["android.permission.RECORD_AUDIO"] },
+    "android": {
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA"
+      ]
+    },
     "web": {
       "favicon": "./assets/images/icon.png",
       "output": "static"

@@ -13,11 +13,6 @@ export interface PuppetResult {
   zip: string;
   packId?: string;
   sourcesZip?: string;
-  interactive?: boolean;
-  availableSlots?: number[];
-  missingSlots?: number[];
-  partThumbs?: string[];
-  identity?: string;
   model: string;
   masterId?: string;
   preview?: string;

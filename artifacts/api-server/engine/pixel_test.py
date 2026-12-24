@@ -1,7 +1,12 @@
 """Exercise source reconstruction, correction, library replay and export offline."""
 import base64,json,os,sys,tempfile
 from pathlib import Path
-from master_test import validate
+import io,zipfile
+def validate(output,total):
+    bundle=zipfile.ZipFile(io.BytesIO(base64.b64decode(output['zip'])))
+    assert not bundle.testzip() and bundle.read('index.html').decode()==output['model']
+    assert len(json.loads(bundle.read('source/rig.json'))['items'])==total
+
 from pixel import reconstruct
 from library import compose,encode
 from studio import studio

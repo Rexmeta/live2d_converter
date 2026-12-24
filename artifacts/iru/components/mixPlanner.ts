@@ -2,7 +2,6 @@ import type {
   PartLibrary200PacksItem as Pack,
   Mix,
 } from "@workspace/api-client-react";
-export const legacyGroups = ["얼굴·머리", "눈", "입", "의상"];
 export const detailedGroups = [
   "얼굴 바탕",
   "왼쪽 흰자",
@@ -71,8 +70,7 @@ export function recommend(
   const sources = [...draft.sources];
   const matched = new Set<string>();
   let face = packs.find((p) => p.id === sources[0]) || packs[0];
-  const detailed = sources.length > 4;
-  const groups = detailed ? detailedGroups : legacyGroups;
+  const groups = detailedGroups;
   groups.forEach((group, i) => {
     if (locks[i]) return;
     const related = [
@@ -83,7 +81,7 @@ export function recommend(
       [19, 20],
       [22, 23],
     ].find((set) => set.includes(i));
-    if (detailed && related && related[0] !== i) {
+    if (related && related[0] !== i) {
       const preferred = packs.find((p) => p.id === sources[related[0]]);
       if (preferred?.slots.includes(i)) {
         sources[i] = preferred.id;

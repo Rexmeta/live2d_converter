@@ -1,4 +1,4 @@
-"""Normalize before detection and compilation so the editing and PSD planes match."""
+"""Normalize before detection so the editing and rendering planes match."""
 import cv2 as cv
 import numpy as np
 from PIL import Image, ImageOps

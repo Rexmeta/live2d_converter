@@ -141,7 +141,10 @@ def reconstruct(raw,manual=None):
     put(26,np.broadcast_to(np.uint8(.4*skin+.6*np.array([215,101,116])),rgb.shape),tongue)
     outline=inside&~ellipse(mx,my,max(1,mr-1.6),max(1,mr*.49-1.5));put(27,np.broadcast_to(lip,rgb.shape),outline)
     nose=ellipse((mx+cx)/2,ey+.51*(my-ey),.095*g,.108*g)&visible&~holes
-    if nose.any():put(18,rgb,nose);clean=heal(clean,nose)
+    if nose.any():
+        # Feather the periphery so moving the tip never reveals a circular patch.
+        feather=np.clip(cv.distanceTransform(nose.astype('uint8'),cv.DIST_L2,3)/max(2,g*.048),0,1)
+        put(18,rgb,np.uint8(feather*255));clean=heal(clean,feather>.55)
     # Overlap the neck, side locks and head margins. The neutral composition stays registered.
     print("PIX_HAIR",file=sys.stderr,flush=True)
     cut=cy+.045*g;body=(Y>cut)&visible&(abs(X-cx)<fw*(.56+np.clip((Y-cut)/g,0,1)*1.12))
@@ -156,7 +159,7 @@ def reconstruct(raw,manual=None):
     bangs=forehead&(Y<ey-r*(1.22+.28*np.cos((X-cx)/r*2)))
     if bangs.sum()>.08*g*g:put(5,clean,bangs)
     else:bangs[:]=False
-    head=headZone&~side&~bangs
+    head=(headZone|(body&(Y<=cut+max(3,.02*g))))&~side&~bangs
     # Fill hidden overlap bands so head turns cannot expose transparent seams.
     band=max(3,int(.095*g));headExtra=grow(head,band)&visible&~head&(side|bangs)
     base=heal(clean,headExtra);put(0,base,np.where(head|headExtra,alpha,0))
@@ -172,7 +175,10 @@ def reconstruct(raw,manual=None):
             under=cv.GaussianBlur(under,(0,0),max(1,g*.014));under[rear&~lock]=rgb[rear&~lock]
             put(8+j,under,np.where(mask,alpha,0))
     # Keep clothing and the neck on separate planes. The unseen torso uses a neutral underlay.
-    torso=rgb.copy();torso[clothes]=np.percentile(rgb[clothes],38,axis=0) if clothes.any() else 0
+    torso=rgb.copy()
+    if clothes.any():
+        inset=cv.erode(clothes.astype('uint8'),np.ones((5,5),'uint8'))>0
+        torso[inset]=np.percentile(rgb[clothes],38,axis=0)
     extra=grow(body,band)&visible&~body&headZone
     torso=heal(torso,extra)
     put(4,torso,np.where(body|extra,alpha,0));put(3,rgb,np.where(clothes,alpha,0))

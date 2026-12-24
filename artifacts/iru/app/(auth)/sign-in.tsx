@@ -52,7 +52,7 @@ export default function SignInScreen() {
     >
       <Text style={ui.title}>{trust ? "이메일 인증" : "로그인"}</Text>
       <Text style={ui.meta}>
-        {trust ? "이메일로 보낸 인증 코드를 입력하세요." : "이루 스튜디오 계정으로 로그인하면 Gemini API 키를 안전하게 저장할 수 있습니다."}
+        {trust ? "이메일로 보낸 인증 코드를 입력하세요." : "이루 스튜디오 계정으로 로그인하면 원본을 복원하고 내 파츠를 저장할 수 있습니다."}
       </Text>
       {trust ? (
         <>

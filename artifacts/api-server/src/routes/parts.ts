@@ -61,7 +61,12 @@ export function partsRouter(
           >`(select coalesce(json_agg(pos-1 order by pos), '[]'::json) from jsonb_array_elements_text(${packs.thumbs}) with ordinality as piece(png,pos) where png <> '')`,
         })
         .from(packs)
-        .where(eq(packs.owner, owner))
+        .where(
+          and(
+            eq(packs.owner, owner),
+            sql`${packs.layers}->>'origin' = 'pixel'`,
+          ),
+        )
         .orderBy(desc(packs.created)),
       db
         .select({
@@ -112,21 +117,16 @@ export function partsRouter(
           message:
             "내 라이브러리에 없는 파츠입니다. 새로고침 후 다시 선택하세요.",
         });
-      const detailed = sources.length === 28;
       if (
-        new Set(
-          Object.values(layers).map((v) => (v as { origin?: string }).origin),
-        ).size > 1 ||
-        (!detailed && sources.length !== 4) ||
+        sources.length !== 28 ||
         !sources[0] ||
-        (!detailed && sources.includes("")) ||
         Object.values(layers).some(
-          (v) => ((v as { version?: number }).version === 2) !== detailed,
+          (v) => (v as { origin?: string }).origin !== "pixel",
         )
       )
         return void res
           .status(422)
-          .json({ message: "기존 세트와 독립 파츠는 별도로 조합하세요." });
+          .json({ message: "원본 복원 장면에서 파츠를 선택하세요." });
       const result = await engine(
         { ...parsed.data, packs: layers },
         build ? 90000 : 20000,

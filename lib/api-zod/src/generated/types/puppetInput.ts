@@ -5,17 +5,11 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { PuppetInputDrawingStyle } from './puppetInputDrawingStyle';
 
 export interface PuppetInput {
   image: string;
   repair?: boolean;
-  interactive?: boolean;
   masterId?: string;
-  drawingStyle?: PuppetInputDrawingStyle;
-  redrawOnly?: boolean;
-  /** @maxItems 28 */
-  detailSlots?: number[];
   name: string;
   description: string;
   points: number[];

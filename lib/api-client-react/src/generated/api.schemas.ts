@@ -22,40 +22,21 @@ export interface Mix {
   /** @maxLength 4000 */
   description: string;
   /**
-     * @minItems 4
+     * @minItems 28
      * @maxItems 28
      * @items.maxLength 64
      */
   sources: string[];
   color: MixColor;
   build?: boolean;
-  interactive?: boolean;
 }
 
 export interface HealthStatus {
   status: string;
 }
 
-export type SettingsModelsItem = {
-  id: string;
-  label: string;
-};
-
 export interface Settings {
   configured: boolean;
-  keyHint: string;
-  model: string;
-  models: SettingsModelsItem[];
-}
-
-export interface SettingsInput {
-  geminiKey?: string;
-  model: string;
-}
-
-export interface TestResult {
-  ok: boolean;
-  message: string;
 }
 
 export type PuppetResultHistoryItem = {
@@ -71,11 +52,6 @@ export interface PuppetResult {
   zip: string;
   packId?: string;
   sourcesZip?: string;
-  interactive?: boolean;
-  availableSlots?: number[];
-  missingSlots?: number[];
-  partThumbs?: string[];
-  identity?: string;
   model: string;
   masterId?: string;
   preview?: string;
@@ -88,25 +64,10 @@ export interface PuppetResult {
   advice?: string;
 }
 
-export type PuppetInputDrawingStyle = typeof PuppetInputDrawingStyle[keyof typeof PuppetInputDrawingStyle];
-
-
-export const PuppetInputDrawingStyle = {
-  auto: 'auto',
-  faithful: 'faithful',
-  mascot: 'mascot',
-  local: 'local',
-} as const;
-
 export interface PuppetInput {
   image: string;
   repair?: boolean;
-  interactive?: boolean;
   masterId?: string;
-  drawingStyle?: PuppetInputDrawingStyle;
-  redrawOnly?: boolean;
-  /** @maxItems 28 */
-  detailSlots?: number[];
   name: string;
   description: string;
   points: number[];

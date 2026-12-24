@@ -1,7 +1,7 @@
 kind = "mobile"
 previewPath = "/"
 title = "이루 스튜디오"
-description = "일러스트를 부위별로 보정해 새 Live2D 모델을 만들고 AIRI 카드로 저장하는 모바일 앱"
+description = "원본 그림을 복원하고 카메라와 음성으로 제어하는 실시간 캐릭터 장면 제작 앱"
 version = "1.0.0"
 id = "artifacts/iru"
 router = "expo-domain"

@@ -32,9 +32,7 @@ import type {
   PartThumbsParams,
   PuppetInput,
   PuppetResult,
-  Settings,
-  SettingsInput,
-  TestResult
+  Settings
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -717,74 +715,6 @@ export function useGetSettings<TData = Awaited<ReturnType<typeof getSettings>>, 
 
 
 
-export const getSaveSettingsUrl = () => {
-
-
-
-
-  return `/api/settings`
-}
-
-export const saveSettings = async (settingsInput: SettingsInput, options?: Parameters<typeof customFetch>[1]): Promise<Settings> => {
-
-  return customFetch<Settings>(getSaveSettingsUrl(),
-  {
-    ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(settingsInput)
-  }
-);}
-
-
-
-
-
-export const getSaveSettingsMutationKey = () => ['saveSettings'] as const;
-
-export const getSaveSettingsMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSettings>>, TError,SaveSettingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof saveSettings>>, TError,SaveSettingsMutationVariables, TContext> => {
-
-const mutationKey = getSaveSettingsMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveSettings>>, SaveSettingsMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  saveSettings(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SaveSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof saveSettings>>>
-    export type SaveSettingsMutationBody = BodyType<SettingsInput>
-    export type SaveSettingsMutationError = ErrorType<unknown>
-    export type SaveSettingsMutationVariables = {data: BodyType<SettingsInput>}
-
-    export const useSaveSettings = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSettings>>, TError,SaveSettingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof saveSettings>>,
-        TError,
-        SaveSettingsMutationVariables,
-        TContext
-      > => {
-      return useMutation(getSaveSettingsMutationOptions(options), queryClient);
-    }
-
 export const getDeleteGeminiKeyUrl = () => {
 
 
@@ -851,73 +781,5 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getDeleteGeminiKeyMutationOptions(options), queryClient);
-    }
-
-export const getTestGeminiKeyUrl = () => {
-
-
-
-
-  return `/api/settings/test`
-}
-
-export const testGeminiKey = async ( options?: Parameters<typeof customFetch>[1]): Promise<TestResult> => {
-
-  return customFetch<TestResult>(getTestGeminiKeyUrl(),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-
-export const getTestGeminiKeyMutationKey = () => ['testGeminiKey'] as const;
-
-export const getTestGeminiKeyMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testGeminiKey>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof testGeminiKey>>, TError,void, TContext> => {
-
-const mutationKey = getTestGeminiKeyMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof testGeminiKey>>, void> = () => {
-
-
-          return  testGeminiKey(requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type TestGeminiKeyMutationResult = NonNullable<Awaited<ReturnType<typeof testGeminiKey>>>
-
-    export type TestGeminiKeyMutationError = ErrorType<unknown>
-
-
-    export const useTestGeminiKey = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testGeminiKey>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof testGeminiKey>>,
-        TError,
-        void,
-        TContext
-      > => {
-      return useMutation(getTestGeminiKeyMutationOptions(options), queryClient);
     }
 

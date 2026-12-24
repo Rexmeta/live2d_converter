@@ -336,3 +336,31 @@ mtime_ms = 1798087145180
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/9435826a-9a8b-40ef-a5f9-099b940a6a99/6f247d2b-0392-410c-be7e-6414837262eb"
 storage_version_token = "1798087210254966"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "00UB8suRFinfzdxTD5vaU"
+uri = "file://generated-artifacts/Iru-Scene.html"
+type = "html"
+title = "Iru Scene · 첨부 원본으로 만든 실시간 장면"
+description = "다운로드 후 브라우저에서 열어 카메라 구도와 음성·터치 반응을 조절하세요."
+logical_id = "ec71d41a-f6dc-4e0a-93b7-baffe7d166f5"
+content_hash = "sha256:8366589644453c5febece75dc9f13f35a35dcc4df95df84be1be89e57ec8a5e7"
+size = 1657394
+mtime_ms = 1798088254222
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/ec71d41a-f6dc-4e0a-93b7-baffe7d166f5/be778acc-af63-44d5-bb16-8f10d194a75a"
+storage_version_token = "1798088284058881"
+content_type = "text/html"
+
+[[outputs]]
+id = "WFk1goURagGoExen0nHQ6"
+uri = "file://generated-artifacts/Iru-Scene.zip"
+type = "unspecified"
+title = "Iru Scene · 실행판과 편집용 소스"
+description = "독립 실행 index.html, 20개 레이어와 기준점, 표면·카메라·음성 제어 코드, 한국어 사용 안내"
+logical_id = "afbfe414-4c16-4302-92d1-1aadbd5b09e8"
+content_hash = "sha256:b74d14870189cb512562524591066c6ae1c345d6d1ff02023a5092bdf54d5601"
+size = 2468364
+mtime_ms = 1798088254223
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/afbfe414-4c16-4302-92d1-1aadbd5b09e8/359ca115-b21c-4c2f-a929-d186d783f23e"
+storage_version_token = "1798088285432020"
+content_type = "application/octet-stream"

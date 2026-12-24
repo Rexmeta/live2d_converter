@@ -13,12 +13,11 @@ export interface Mix {
   /** @maxLength 4000 */
   description: string;
   /**
-     * @minItems 4
+     * @minItems 28
      * @maxItems 28
      * @items.maxLength 64
      */
   sources: string[];
   color: MixColor;
   build?: boolean;
-  interactive?: boolean;
 }
