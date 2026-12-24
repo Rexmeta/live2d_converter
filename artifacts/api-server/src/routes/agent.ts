@@ -1,5 +1,7 @@
 import { Router } from "express";
+import { eq } from "drizzle-orm";
 import { AskAgentBody, AskAgentResponse } from "@workspace/api-zod";
+import { db, userSettingsTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/requireAuth";
 
 const instructions = `이루 스마트폰 도우미. 사용자의 마지막 요청에 JSON 객체 한 개로 답한다. previous는 직전 문맥, localTime은 기기 현지 시각이다. 실행 권한은 없으며 완료를 주장하지 않는다. 지정한 키 외에 다른 키를 넣지 않는다.
@@ -11,6 +13,49 @@ const instructions = `이루 스마트폰 도우미. 사용자의 마지막 요�
 const router = Router();
 const usage = new Map<string, number>();
 const pending = new Set<string>();
+async function ask(provider: string, model: string, prompt: string, signal: AbortSignal) {
+  if (provider === "gemini") {
+    const { ai } = await import("@workspace/integrations-gemini-ai");
+    const response = await ai.models.generateContent({
+      model,
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config: { responseMimeType: "application/json", maxOutputTokens: 8192 },
+    });
+    return response.text ?? "";
+  }
+  if (provider === "anthropic") {
+    const { anthropic } = await import("@workspace/integrations-anthropic-ai");
+    const response = await anthropic.messages.create(
+      {
+        model,
+        max_tokens: 8192,
+        system: instructions,
+        messages: [{ role: "user", content: prompt }],
+      },
+      { timeout: 30000, maxRetries: 0, signal },
+    );
+    return response.content
+      .filter((block) => block.type === "text")
+      .map((block) => block.text)
+      .join("");
+  }
+  if (provider === "openai") {
+    const { openai } = await import("@workspace/integrations-openai-ai-server");
+    const response = await openai.chat.completions.create(
+      {
+        model,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: instructions },
+          { role: "user", content: prompt },
+        ],
+      },
+      { timeout: 30000, maxRetries: 0, signal },
+    );
+    return response.choices[0]?.message.content ?? "";
+  }
+  throw new Error("Unsupported provider");
+}
 router.post("/agent", requireAuth, async (req, res) => {
   res.set("Cache-Control", "no-store");
   const input = AskAgentBody.strict().safeParse(req.body);
@@ -35,21 +80,46 @@ router.post("/agent", requireAuth, async (req, res) => {
   const controller = new AbortController();
   res.once("close", () => controller.abort());
   try {
-    const { openai } = await import("@workspace/integrations-openai-ai-server");
-    const result = await openai.chat.completions.create(
-      {
-        model: "gpt-6-luna",
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: instructions },
-          { role: "user", content: JSON.stringify(input.data) },
-        ],
-      },
-      { timeout: 30000, maxRetries: 0, signal: controller.signal },
+    const [settings] = await db
+      .select({
+        provider: userSettingsTable.agentProvider,
+        model: userSettingsTable.agentModel,
+      })
+      .from(userSettingsTable)
+      .where(eq(userSettingsTable.userId, id));
+    const provider = settings?.provider ?? "gemini";
+    const model = settings?.model ?? "gemini-4-neon";
+    const envAvailable =
+      provider === "gemini"
+        ? !!(
+            process.env.AI_INTEGRATIONS_GEMINI_BASE_URL &&
+            process.env.AI_INTEGRATIONS_GEMINI_API_KEY
+          )
+        : provider === "anthropic"
+          ? !!(
+              process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL &&
+              process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY
+            )
+          : !!(
+              process.env.AI_INTEGRATIONS_OPENAI_BASE_URL &&
+              process.env.AI_INTEGRATIONS_OPENAI_API_KEY
+            );
+    if (!envAvailable) {
+      if (!res.destroyed)
+        res.status(503).json({
+          message: "선택한 AI 공급자 연결을 사용할 수 없습니다. 설정에서 변경하세요.",
+        });
+      return;
+    }
+    const raw = await ask(
+      provider,
+      model,
+      JSON.stringify(input.data),
+      controller.signal,
     );
     res.json(
       AskAgentResponse.strict().parse(
-        JSON.parse(result.choices[0]?.message.content ?? ""),
+        JSON.parse(raw),
       ),
     );
   } catch {

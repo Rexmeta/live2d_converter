@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AgentModelSelection,
   AgentRequest,
   AskAgent200,
   HealthStatus,
@@ -818,5 +819,73 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getDeleteGeminiKeyMutationOptions(options), queryClient);
+    }
+
+export const getSaveAgentModelUrl = () => {
+
+
+
+
+  return `/api/settings/agent-model`
+}
+
+export const saveAgentModel = async (agentModelSelection: AgentModelSelection, options?: Parameters<typeof customFetch>[1]): Promise<Settings> => {
+
+  return customFetch<Settings>(getSaveAgentModelUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(agentModelSelection)
+  }
+);}
+
+
+
+
+
+export const getSaveAgentModelMutationKey = () => ['saveAgentModel'] as const;
+
+export const getSaveAgentModelMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveAgentModel>>, TError,SaveAgentModelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveAgentModel>>, TError,SaveAgentModelMutationVariables, TContext> => {
+
+const mutationKey = getSaveAgentModelMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveAgentModel>>, SaveAgentModelMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveAgentModel(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveAgentModelMutationResult = NonNullable<Awaited<ReturnType<typeof saveAgentModel>>>
+    export type SaveAgentModelMutationBody = BodyType<AgentModelSelection>
+    export type SaveAgentModelMutationError = ErrorType<unknown>
+    export type SaveAgentModelMutationVariables = {data: BodyType<AgentModelSelection>}
+
+    export const useSaveAgentModel = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveAgentModel>>, TError,SaveAgentModelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveAgentModel>>,
+        TError,
+        SaveAgentModelMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveAgentModelMutationOptions(options), queryClient);
     }
 

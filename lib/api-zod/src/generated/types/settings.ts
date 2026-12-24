@@ -5,7 +5,12 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { SettingsAgentProvider } from './settingsAgentProvider';
+import type { SettingsAvailableProvidersItem } from './settingsAvailableProvidersItem';
 
 export interface Settings {
   configured: boolean;
+  agentProvider: SettingsAgentProvider;
+  agentModel: string;
+  availableProviders: SettingsAvailableProvidersItem[];
 }

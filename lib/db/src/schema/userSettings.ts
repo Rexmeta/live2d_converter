@@ -7,6 +7,8 @@ export const userSettingsTable = pgTable("user_settings", {
   voiceCount: integer("voice_count").notNull().default(0),
   geminiKey: text("gemini_key"),
   imageModel: text("image_model").notNull().default("gemini-2.5-flash-image"),
+  agentProvider: text("agent_provider").notNull().default("gemini"),
+  agentModel: text("agent_model").notNull().default("gemini-4-neon"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 

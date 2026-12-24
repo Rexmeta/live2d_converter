@@ -155,12 +155,31 @@ export const SynthesizeResponse = zod.object({
 
 
 export const GetSettingsResponse = zod.object({
-  "configured": zod.boolean()
+  "configured": zod.boolean(),
+  "agentProvider": zod.enum(['gemini', 'openai', 'anthropic']),
+  "agentModel": zod.string(),
+  "availableProviders": zod.array(zod.enum(['gemini', 'openai', 'anthropic']))
 })
 
 
 export const DeleteGeminiKeyResponse = zod.object({
-  "configured": zod.boolean()
+  "configured": zod.boolean(),
+  "agentProvider": zod.enum(['gemini', 'openai', 'anthropic']),
+  "agentModel": zod.string(),
+  "availableProviders": zod.array(zod.enum(['gemini', 'openai', 'anthropic']))
+})
+
+
+export const SaveAgentModelBody = zod.object({
+  "provider": zod.enum(['gemini', 'openai', 'anthropic']),
+  "model": zod.enum(['gemini-4-neon', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gpt-6.1-sol', 'gpt-6-luna', 'gpt-6-astra', 'claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-opus-5-6'])
+})
+
+export const SaveAgentModelResponse = zod.object({
+  "configured": zod.boolean(),
+  "agentProvider": zod.enum(['gemini', 'openai', 'anthropic']),
+  "agentModel": zod.string(),
+  "availableProviders": zod.array(zod.enum(['gemini', 'openai', 'anthropic']))
 })
 
 

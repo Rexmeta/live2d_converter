@@ -146,6 +146,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Settings'
+  /settings/agent-model:
+    put:
+      operationId: saveAgentModel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentModelSelection'
+      responses:
+        '200':
+          description: saved account AI provider and model
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
 components:
   schemas:
     AgentRequest:
@@ -192,9 +208,23 @@ components:
 
     Settings:
       type: object
-      required: [configured]
+      required: [configured, agentProvider, agentModel, availableProviders]
       properties:
         configured: {type: boolean}
+        agentProvider: {type: string, enum: [gemini, openai, anthropic]}
+        agentModel: {type: string}
+        availableProviders:
+          type: array
+          items: {type: string, enum: [gemini, openai, anthropic]}
+    AgentModelSelection:
+      type: object
+      additionalProperties: false
+      required: [provider, model]
+      properties:
+        provider: {type: string, enum: [gemini, openai, anthropic]}
+        model:
+          type: string
+          enum: [gemini-4-neon, gemini-4-hydrogen, gemini-3.8-flash, gpt-6.1-sol, gpt-6-luna, gpt-6-astra, claude-sonnet-5-6, claude-haiku-5-5, claude-opus-5-6]
     PuppetResult:
       type: object
       required: [message, zip, model]

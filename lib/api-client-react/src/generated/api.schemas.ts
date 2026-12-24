@@ -88,8 +88,58 @@ export interface HealthStatus {
   status: string;
 }
 
+export type SettingsAgentProvider = typeof SettingsAgentProvider[keyof typeof SettingsAgentProvider];
+
+
+export const SettingsAgentProvider = {
+  gemini: 'gemini',
+  openai: 'openai',
+  anthropic: 'anthropic',
+} as const;
+
+export type SettingsAvailableProvidersItem = typeof SettingsAvailableProvidersItem[keyof typeof SettingsAvailableProvidersItem];
+
+
+export const SettingsAvailableProvidersItem = {
+  gemini: 'gemini',
+  openai: 'openai',
+  anthropic: 'anthropic',
+} as const;
+
 export interface Settings {
   configured: boolean;
+  agentProvider: SettingsAgentProvider;
+  agentModel: string;
+  availableProviders: SettingsAvailableProvidersItem[];
+}
+
+export type AgentModelSelectionProvider = typeof AgentModelSelectionProvider[keyof typeof AgentModelSelectionProvider];
+
+
+export const AgentModelSelectionProvider = {
+  gemini: 'gemini',
+  openai: 'openai',
+  anthropic: 'anthropic',
+} as const;
+
+export type AgentModelSelectionModel = typeof AgentModelSelectionModel[keyof typeof AgentModelSelectionModel];
+
+
+export const AgentModelSelectionModel = {
+  'gemini-4-neon': 'gemini-4-neon',
+  'gemini-4-hydrogen': 'gemini-4-hydrogen',
+  'gemini-38-flash': 'gemini-3.8-flash',
+  'gpt-61-sol': 'gpt-6.1-sol',
+  'gpt-6-luna': 'gpt-6-luna',
+  'gpt-6-astra': 'gpt-6-astra',
+  'claude-sonnet-5-6': 'claude-sonnet-5-6',
+  'claude-haiku-5-5': 'claude-haiku-5-5',
+  'claude-opus-5-6': 'claude-opus-5-6',
+} as const;
+
+export interface AgentModelSelection {
+  provider: AgentModelSelectionProvider;
+  model: AgentModelSelectionModel;
 }
 
 export type PuppetResultHistoryItem = {

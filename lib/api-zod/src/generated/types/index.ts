@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './agentModelSelection';
+export * from './agentModelSelectionModel';
+export * from './agentModelSelectionProvider';
 export * from './agentRequest';
 export * from './askAgent200';
 export * from './askAgent200Kind';
@@ -18,6 +21,8 @@ export * from './puppetInputStyle';
 export * from './puppetResult';
 export * from './puppetResultHistoryItem';
 export * from './settings';
+export * from './settingsAgentProvider';
+export * from './settingsAvailableProvidersItem';
 export * from './speechInput';
 export * from './speechInputMode';
 export * from './synthesize200';

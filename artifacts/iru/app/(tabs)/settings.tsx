@@ -1,5 +1,6 @@
 import { AvatarSettings } from "@/components/floating/Floating";
 import { VoiceSettings } from "@/components/VoiceSettings";
+import { AgentModelSettings } from "@/components/AgentModelSettings";
 import React, { useState } from "react";
 import { ScrollView, Text, View, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -85,6 +86,7 @@ export default function Settings() {
       </Card>
 
       {userId && <AvatarSettings />}
+      {userId && <AgentModelSettings />}
       {userId ? (
         <VoiceSettings key={userId} id={userId} />
       ) : (
