@@ -8,7 +8,7 @@ def build_volume(image,reverse,rig):
     width,height=image.size
     # Use a regular lattice so the live texture coordinates remain stable as
     # eyes and mouth change. Only occupied cells produce geometry.
-    nx,ny=112,132
+    nx,ny=(152,184) if rig["profile"]["scope"]=="full" else (112,132)
     alpha=np.asarray(image.getchannel('A'))
     mask=cv.resize(alpha,(nx,ny),interpolation=cv.INTER_AREA)>95
     mask=cv.morphologyEx(mask.astype('uint8'),cv.MORPH_CLOSE,np.ones((3,3),'uint8'))
@@ -24,6 +24,15 @@ def build_volume(image,reverse,rig):
     gap=rig['span']*rig['scale'];eye=rig['eye']
     yy,xx=np.mgrid[:ny+1,:nx+1];dx=(xx*width/nx-width/2)/gap;dy=(yy*height/ny-eye)/gap
     radius=gap*(.74+.13*np.exp(-dy*dy))
+    a=rig['profile']
+    level=(yy*height/ny-eye-164*rig['scale'])/(rig['scale']*a['stature'])
+    lateral=np.abs(xx*width/nx-width/2)/(rig['scale']*a['build'])
+    limb=np.clip((lateral-119)/48,0,1)
+    leg=np.clip((level-312)/81,0,1)
+    trunk=gap*a['build']*(.84-.17*np.exp(-((level-198)/74)**2))
+    body=trunk*(1-limb*.54)*(1-leg*.43)+gap*.24*np.clip((level-741)/65,0,1)
+    blend=np.clip(level/71,0,1)
+    radius=radius*(1-blend)+body*blend
     # Rounded cross-sections at the hair, trunk and each visible limb.
     thickness=np.sqrt(np.maximum(0,radius**2-np.maximum(0,radius-distance)**2))
     thickness=cv.GaussianBlur(thickness,(3,3),.72)*(occupied==4)

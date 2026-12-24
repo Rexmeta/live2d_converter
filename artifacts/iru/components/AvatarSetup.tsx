@@ -18,7 +18,7 @@ export type Options = Required<
     PuppetInput,
     "scope" | "style" | "complete" | "volume" | "backdrop" | "scenery"
   >
-> & { preview: string };
+> & { preview: string; outfit: string };
 export const defaults: Options = {
   scope: "upper",
   style: "illustration",
@@ -27,6 +27,7 @@ export const defaults: Options = {
   backdrop: "studio",
   scenery: "",
   preview: "",
+  outfit: "",
 };
 export function AvatarSetup({
   options: o,
@@ -42,7 +43,7 @@ export function AvatarSetup({
   report: (text: string) => void;
 }) {
   function row(
-    key: "scope" | "style" | "backdrop",
+    key: "scope" | "style" | "backdrop" | "outfit",
     label: string,
     choices: string[][],
   ) {
@@ -117,6 +118,20 @@ export function AvatarSetup({
         ["upper", "상반신"],
         ["full", "전신"],
       ])}
+      {o.scope === "full" && (
+        <View style={s.card}>
+          {row("outfit", "하의와 신발", [
+            ["", "자동"],
+            ["청바지", "청바지 · 운동화"],
+            ["정장 바지", "정장 바지 · 구두"],
+            ["플리츠 스커트", "스커트 · 구두"],
+          ])}
+          <Text style={s.description}>
+            원본에 보이지 않는 다리와 신발은 추정해요. 자동 대신 의상을 고르면
+            선택한 조합으로 그립니다.
+          </Text>
+        </View>
+      )}
       {row("style", "캐릭터 스타일", [
         ["portrait", "인물화"],
         ["cartoon", "카툰"],

@@ -8,17 +8,35 @@ from interactive import package
 
 def studio(data):
     a=data['profile'].copy();scope=data['scope'];a.update(scope=scope,style=data['style'])
+    # A second design can supply missing clothing but never replaces the face.
+    design=data.get('design')
+    if design:
+        if a['inferred']:
+            for key in ('pants','denim','shoes','stature','build','legs','waist'):
+                if not design['inferred']:a[key]=design[key]
+        if not a['topVisible']:
+            for key in ('cloth','accent','jacket','openCoat','bib','sheen'):a[key]=design[key]
+        for key in ('earrings','choker','long'):
+            if design[key] and not a[key]:
+                a[key]=True
+                detail={'earrings':'studs','choker':'rings','long':'length'}[key]
+                a[detail]=design[detail]
     text=data.get('description','').lower()
-    for key,terms in [('jacket','정장|재킷|자켓|suit|jacket'),('glasses','안경|glasses'),('earrings','귀걸이|earring'),('choker','초커|choker'),('hood','후드|hoodie'),('long','긴 ?머리|long hair'),('fringe','앞머리|bangs')]:
+    for key,terms in [('jacket','정장(?! 바지)|재킷|자켓|suit|jacket'),('glasses','안경|glasses'),('earrings','귀걸이|earring'),('choker','초커|choker'),('hood','후드|hoodie'),('long','긴 ?머리|long hair'),('fringe','앞머리|bangs')]:
         if re.search(terms,text):a[key]=not bool(re.search('(?:'+terms+')(?:은|는|을|를)? ?(?:없|제외|빼)',text))
     if re.search('단발|짧은 ?머리|short hair',text):a['long']=False
     for word,color in {'검정':'#292634','검은':'#292634','금발':'#dfb975','갈색':'#7c4b3b','은발':'#d3ced9','빨간':'#b2314d','파란':'#355dbe','분홍':'#e795ac','보라':'#8e72c3','하얀':'#f7f4ff'}.items():
         if word in ('금발','은발') and word in text:a['hair']=color
         for key,terms in [('hair','머리|헤어'),('cloth','옷|후드|정장|재킷|셔츠'),('iris','눈|홍채')]:
             if re.search(word+' *(?:'+terms+')',text):a[key]=color
+    for choice in re.findall('청바지|정장 바지|스커트|치마|jeans|trousers|skirt',text):
+        a['skirt']=choice in ('스커트','치마','skirt')
+        a['denim']=choice in ('청바지','jeans')
+        a['pants']='#385886' if a['denim'] else '#383341' if a['skirt'] else '#272836'
+        a['shoes']='#e5dfdb' if a['denim'] else '#302630'
     a['eyeSize']=round(a['eyeSize']*(.92 if a['style']=='portrait' else 1),3)
-    unit={'face':2.42,'upper':1.7,'full':.94}[scope]
-    size=[1024,1200];eye=round(212*unit);span=round(112*a['width']**.5,2)
+    unit={'face':2.42,'upper':min(1.7,1170/(376+273*a['stature'])),'full':1140/(376+836*a['stature'])}[scope]
+    size=[1024,1200];eye=round(212*unit);span=round(235*a['eyeSpan']*a['width'],2)
     rig=dict(version=3,name=data['name'][:80],size=size,profile=a,eye=eye,span=span,scale=unit,solid=bool(data.get('volume')))
     pose=subprocess.run(['node',str(Path(__file__).with_name('pose.cjs'))],input=json.dumps(rig),text=True,capture_output=True,timeout=15)
     if pose.returncode:raise ValueError('기본 포즈를 그리지 못했습니다. 서버의 벡터 렌더러를 확인하세요.')

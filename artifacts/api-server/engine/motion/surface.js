@@ -1,3 +1,16 @@
+// Transfer shoulder rotation through elbow and cuff; feet stay planted.
+function armWeights(rig, x, y) {
+  const { build = 1, stature = 1 } = rig.profile || {};
+  const height = ((y - rig.eye) / rig.scale - 164) / stature;
+  const lateral = (x - rig.size[0] / 2) / (rig.scale * build);
+  return {
+    reach:
+      ease((height - 55) / 342) *
+      ease((lateral - 136) / 20) *
+      (1 - ease((height - 460) / 165)),
+    balance: 1 - ease((height - 195) / 568),
+  };
+}
 // The rest pose defines the projection; no source-image coordinates are used.
 function makeMesh(rig) {
   const [w, h] = rig.size,
@@ -6,7 +19,7 @@ function makeMesh(rig) {
     cx = w / 2,
     mid = cx,
     chin = eye + 132 * rig.scale;
-  const cols = 48,
+  const cols = rig.profile?.scope === "full" ? 192 : 92,
     rows = 56,
     verts = [],
     indices = [];
@@ -26,7 +39,17 @@ function makeMesh(rig) {
           0.12 * Math.exp(-11 * dx * dx - 7 * (dy - 0.34) ** 2));
       const jaw = Math.exp(-3 * dx * dx - ((y - chin) / (0.4 * g)) ** 2);
       const n = verts.length;
-      verts.push({ u, v, x, y, head, shoulder, depth, jaw });
+      verts.push({
+        u,
+        v,
+        x,
+        y,
+        head,
+        shoulder,
+        depth,
+        jaw,
+        ...armWeights(rig, x, y),
+      });
       if (i && j)
         indices.push(n - cols - 2, n - cols - 1, n, n - cols - 2, n, n - 1);
     }
@@ -41,7 +64,18 @@ function makeMesh(rig) {
       sr = Math.sin(tilt),
       cr = Math.cos(tilt);
     let idx = 0;
-    for (const { u, v, x, y, head, shoulder, depth, jaw } of verts) {
+    for (const {
+      u,
+      v,
+      x,
+      y,
+      head,
+      shoulder,
+      depth,
+      jaw,
+      reach,
+      balance,
+    } of verts) {
       const a =
         (p.tilt * 0.155 + p.sway * 0.021) * head +
         shoulder * (p.shoulder * 0.058 - p.tilt * 0.022);
@@ -52,11 +86,8 @@ function makeMesh(rig) {
         (x - cx) * (1 + 0.022 * p.breath * shoulder) * Math.cos(turn) +
         depth * Math.sin(turn);
       const py = y - chin + depth * p.pitch * 0.15 + jaw * p.jaw * g * 0.023;
-      const reach =
-        ease((y - chin - 0.58 * g) / (2.65 * g)) *
-        ease(((x - cx) / g - 1.04) / 0.56);
       const X =
-        reach * p.shoulder * g * 0.44 +
+        reach * Math.max(-0.07, p.shoulder) * rig.scale * 84 +
         (p.hair || 0) *
           g *
           0.047 *
@@ -66,9 +97,9 @@ function makeMesh(rig) {
         py * si +
         cx -
         w / 2 +
-        g * (0.076 * p.sway * (1 - head) + 0.036 * p.turn * head);
+        g * (0.076 * p.sway * balance * (1 - head) + 0.036 * p.turn * head);
       const Y =
-        -reach * Math.max(0, p.shoulder) * g * 0.31 +
+        -reach * Math.max(0, p.shoulder) * rig.scale * 44 +
         py * co +
         px * si +
         chin -

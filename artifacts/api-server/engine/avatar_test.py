@@ -28,8 +28,37 @@ def exercise(raw,scope,style,volume):
     print(scope,style,'3D' if volume else '2D',rig['size'])
 
 
+def reference_regression():
+    # No prompt or external edit. Keep source features even if an optional
+    # generated design proposes a different color, eye size and hairstyle.
+    root=Path(__file__).resolve().parents[3]
+    ref=next((root/'attached_assets').glob('880b82*.jpg'),None)
+    if not ref:
+        print('Optional original illustration unavailable; testing profile merge on sample.')
+        sample=prepare({'image':base64.b64encode((root/'artifacts/iru/assets/images/iru.png').read_bytes()).decode()})['profile']
+        return check_options(dict(sample,inferred=True,earrings=True,long=True))
+    source=prepare({'image':base64.b64encode(ref.read_bytes()).decode()})['profile']
+    assert source['long'] and source['fringe'] and source['sweep']<-.15
+    assert source['studs'][1]>=2 and source['earrings'] and source['rings']==2
+    assert source['inferred'] and source['eyeSize']>1.05 and source['eyeAspect']>.85
+    assert int(source['iris'][1:3],16)>int(source['iris'][3:5],16)+25
+    check_options(source)
+
+def check_options(source):
+    design=dict(source,iris='#231187',eyeSize=.77,long=False,earrings=False,inferred=False,stature=1.79)
+    for text in ('청바지','정장 바지','플리츠 스커트'):
+        result=studio(dict(profile=source,design=design,description=text,scope='full',style='illustration',name='example'))
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(result['zip']))) as z:
+            profile=json.loads(z.read('source/rig.json'))['profile']
+            for key in ('iris','eyeSize','studs','long','inferred'):
+                assert profile[key]==source[key]
+            assert profile['stature']==design['stature']
+            assert profile['denim']==(text=='청바지') and profile['skirt']==('스커트' in text)
+            assert z.read('source/design.js') in z.read('index.html')
+
 if __name__=='__main__':
     raw=base64.b64encode((Path(__file__).resolve().parents[2]/'iru/assets/images/iru.png').read_bytes()).decode()
     exercise(raw,'face','cartoon',False)
     exercise(raw,'upper','illustration',True)
     exercise(raw,'full','portrait',True)
+    reference_regression()

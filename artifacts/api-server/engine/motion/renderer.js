@@ -7,6 +7,11 @@ function drawDesign(ctx, rig, pose, back = false) {
   for (const o of design(rig, pose, back)) {
     ctx.save();
     ctx.scale(o.mirror, 1);
+    if (o.body) {
+      ctx.translate(0, 164);
+      ctx.scale(rig.profile.build, rig.profile.stature);
+      ctx.translate(0, -164);
+    }
     ctx.globalAlpha = o.alpha;
     if (o.clip) ctx.clip(new Path2D(o.clip));
     const path = new Path2D(o.d);

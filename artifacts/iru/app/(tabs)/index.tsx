@@ -176,7 +176,7 @@ export default function Studio() {
         }
         return current;
       };
-      const { preview, scenery, ...settings } = options;
+      const { preview, scenery, outfit, ...settings } = options;
       const data = await settle(
         await request.mutateAsync({
           data: {
@@ -184,7 +184,10 @@ export default function Studio() {
             scenery: settings.backdrop === "custom" ? scenery : undefined,
             image,
             name: name.trim(),
-            description,
+            description:
+              settings.scope === "full" && outfit
+                ? `${description}\n하의: ${outfit}`
+                : description,
           },
         }),
       );
@@ -465,7 +468,7 @@ export default function Studio() {
                 <TextInput
                   multiline
                   testID="description"
-                  maxLength={4000}
+                  maxLength={3980}
                   editable={!busy}
                   style={[s.input, { height: 60, textAlignVertical: "top" }]}
                   value={description}
@@ -527,10 +530,23 @@ export default function Studio() {
           )}
           {done ? (
             <View style={s.row}>
-              {button("처음으로", clear, <Text style={s.tint}>처음으로</Text>, {
-                alignSelf: "center",
-                padding: 10,
-              })}
+              {options.scope === "full" &&
+                button(
+                  "의상 다시 설정",
+                  clear,
+                  <Text style={s.tint}>의상 다시 설정</Text>,
+                  { padding: 10 },
+                )}
+              {options.scope !== "full" &&
+                button(
+                  "처음으로",
+                  clear,
+                  <Text style={s.tint}>처음으로</Text>,
+                  {
+                    alignSelf: "center",
+                    padding: 10,
+                  },
+                )}
             </View>
           ) : (
             <Text style={[s.meta, { textAlign: "center" }]}>

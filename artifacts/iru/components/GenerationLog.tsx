@@ -24,6 +24,12 @@ export function GenerationLog({
   const [selected, setSelected] = useState<Entry>();
   const [all, setAll] = useState(false);
   const pictures = entries.filter((e) => e.image);
+  const original = pictures.find((e) => e.text.startsWith("외형 참고"));
+  const neutral = pictures.find((e) => e.text.startsWith("코드 기본 포즈"));
+  const extras =
+    original && neutral
+      ? pictures.filter((e) => e !== original && e !== neutral)
+      : pictures;
   return (
     <View style={s.panel}>
       <View style={s.row}>
@@ -31,9 +37,37 @@ export function GenerationLog({
         <Text style={s.time}>최근 순</Text>
       </View>
       {advice ? <Text style={s.guide}>대처 방법 · {advice}</Text> : null}
-      {pictures.length > 0 && (
+      {original && neutral && (
+        <View style={s.row}>
+          {[original, neutral].map((entry, index) => (
+            <Pressable
+              key={index}
+              testID={`compare-${index}`}
+              accessibilityRole="button"
+              style={{ flex: 1 }}
+              onPress={() => setSelected(entry)}
+            >
+              <Image
+                source={source(entry)}
+                resizeMode="contain"
+                style={s.compare}
+              />
+              <Text style={s.caption}>
+                {index ? "기본 자세" : "원본"} · 확대
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {entries.some((e) => e.text.includes("하체 전체")) && (
+        <Text style={s.error}>
+          하체 추정 · 다리 비율과 신발은 원본과 다를 수 있어요. ‘의상 다시
+          설정’에서 변경하세요.
+        </Text>
+      )}
+      {extras.length > 0 && (
         <ScrollView horizontal contentContainerStyle={{ gap: 10 }}>
-          {pictures.map((e, i) => (
+          {extras.map((e, i) => (
             <Pressable
               key={i}
               testID={`sheet-${i}`}
@@ -121,6 +155,12 @@ const s = StyleSheet.create({
   },
   line: { flex: 1, color: c.ink, fontSize: 14, lineHeight: 20 },
   error: { color: c.alert },
+  compare: {
+    width: "100%",
+    aspectRatio: 0.78,
+    borderRadius: 12,
+    backgroundColor: c.base,
+  },
   image: {
     width: 94,
     height: 94,

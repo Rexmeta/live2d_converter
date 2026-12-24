@@ -137,6 +137,22 @@ const model = {
     width: 1,
     eyeSize: 1,
     long: true,
+    fringe: true,
+    tips: [0.3, 0.4, 0.6, 0.8, 0.9, 0.8, 0.5],
+    length: 389,
+    sweep: -0.5,
+    mouth: 15,
+    tilt: 3,
+    jawWidth: 0.55,
+    eyeAspect: 0.92,
+    scope: "full",
+    legs: 1,
+    waist: 0.88,
+    build: 1,
+    stature: 1.3,
+    sheen: 0.19,
+    pants: "#48487a",
+    shoes: "#202030",
   },
 };
 const rest = JSON.stringify(design(model, blank()));
@@ -150,7 +166,6 @@ for (const k of [
   "round",
   "brow",
   "wide",
-  "shoulder",
   "hair",
 ]) {
   const pose = blank();
@@ -161,3 +176,51 @@ for (const k of [
   assert.equal(JSON.stringify(design(model, blank())), rest);
 }
 console.log("Procedural expression and rest pose checks passed");
+
+// Gesture motion lives on the shared mesh, not the drawing perimeter.
+const camera = { yaw: 0, roll: 0, x: 0, y: 0, zoom: 1 };
+const full = makeMesh({ ...model, size: [1024, 1200], eye: 167, scale: 0.79 });
+const restGrid = full.project(blank(), camera, 1).slice();
+const wave = full.project({ ...blank(), shoulder: 1 }, camera, 1);
+assert(wave.some((v, i) => i % 4 === 0 && v - restGrid[i] > 0.05));
+assert.equal(wave.at(-4), restGrid.at(-4));
+// A gesture must not pull a pleated hem along with the wrist, even for a
+// short body or one with broad shoulders. Exercise both projections.
+const { armWeights, volumeMesh } = runInNewContext(
+  ["motion", "surface", "volume"]
+    .map((n) =>
+      readFileSync(new URL(`motion/${n}.js`, import.meta.url), "utf8"),
+    )
+    .join("\n") + ";({armWeights,volumeMesh})",
+);
+for (const build of [0.84, 1, 1.28])
+  for (const stature of [1.24, 1.94]) {
+    const rig = {
+      profile: { build, stature },
+      size: [1024, 1200],
+      span: 112,
+      eye: 140,
+      scale: 0.7,
+    };
+    const at = (x, y) => [
+      512 + x * build * 0.7,
+      140 + 0.7 * (164 + stature * (y - 164)),
+      16,
+      -16,
+    ];
+    const vertices = [at(134, 635), at(211, 580), at(90, 980)];
+    assert.equal(armWeights(rig, ...vertices[0]).reach, 0);
+    assert.equal(armWeights(rig, ...vertices[1]).reach, 1);
+    const surface = volumeMesh({
+      ...rig,
+      volume: { vertices, faces: [], walls: [] },
+    });
+    const idle = surface.project(blank(), camera, 1).slice();
+    const gesture = surface.project({ ...blank(), shoulder: 1 }, camera, 1);
+    assert(gesture.every(Number.isFinite));
+    assert(gesture[12] > idle[12] + 0.04 && gesture[13] < idle[13]);
+    assert(
+      Math.abs(gesture[0] - idle[0]) < 0.001 &&
+        Math.abs(gesture[24] - idle[24]) < 0.001,
+    );
+  }

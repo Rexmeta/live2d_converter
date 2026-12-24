@@ -420,3 +420,17 @@ mtime_ms = 1798100084500
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/3a478275-c55b-4412-9eb9-c7639b1468f3/7771e0da-1e20-4b57-b252-2cc3c5695319"
 storage_version_token = "1798100191063824"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "ycVyedNl-3F1Ow5TIlyzK"
+uri = "file://reports/Iru-comparison.zip"
+type = "unspecified"
+title = "이루 아바타 · 변경 전후 비교와 실행 예제"
+description = "비교표 5장, 2D 상반신과 3D 전신 HTML, 한국어 사용법과 한계 안내"
+logical_id = "365a1a4d-89c2-42c3-b1da-d5020328c4b4"
+content_hash = "sha256:4ec6af83c8e429523f9625aab9737a4ef4753c7cda88e68e644a83f6096ae476"
+size = 925743
+mtime_ms = 1798101455181
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/365a1a4d-89c2-42c3-b1da-d5020328c4b4/c0a415d7-ef37-4429-bab9-b14b4004d89b"
+storage_version_token = "1798101482984611"
+content_type = "application/octet-stream"

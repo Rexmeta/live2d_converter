@@ -103,11 +103,18 @@ async function generate(data: PuppetInput, job: Job) {
   job.advice =
     "한 사람의 얼굴과 헤어스타일이 선명하게 보이는 참고 이미지를 선택하세요.";
   record(job, "배경 제외 · 캐릭터 외형 분석");
-  let source = await engine({ image: data.image }, 45000, "prepare");
+  const source = await engine({ image: data.image }, 45000, "prepare");
   proofs(job, source);
   if (source.error) throw new Failure(source.message, source.error);
   const scope = data.scope ?? "upper",
     style = data.style ?? "illustration";
+  let design: unknown;
+  if (scope === "full" && (source.profile as { inferred: boolean }).inferred)
+    record(
+      job,
+      "원본에서 하체 전체를 확인하지 못해 다리 비율과 하의·신발을 추정했습니다.",
+      true,
+    );
   if (data.complete) {
     record(job, "AI 기본 포즈 디자인 · 유료 이미지 편집 1회");
     let image: string;
@@ -127,9 +134,15 @@ async function generate(data: PuppetInput, job: Job) {
       );
     }
     record(job, "디자인 수신 · 색상과 비율 추출");
-    source = await engine({ image }, 45000, "prepare");
-    proofs(job, source);
-    if (source.error) throw new Failure(source.message, source.error);
+    const candidate = await engine({ image }, 45000, "prepare");
+    if (candidate.error) throw new Failure(candidate.message, candidate.error);
+    record(
+      job,
+      "AI 디자인 · 미리보기",
+      false,
+      (candidate.proof as Record<string, string>)["외형 참고"],
+    );
+    design = candidate.profile;
   }
   job.stage = "pose";
   job.advice =
@@ -155,6 +168,7 @@ async function generate(data: PuppetInput, job: Job) {
       scope,
       style,
       profile: source.profile,
+      design,
       description: data.description,
       volume: !!data.volume,
       backdrop: data.backdrop,

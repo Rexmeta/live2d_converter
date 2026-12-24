@@ -14,6 +14,7 @@ function volumeMesh(rig) {
   const points = vertices.map(([x, y, front, back]) => ({
     x,
     y,
+    ...armWeights(rig, x, y),
     front,
     back,
     head: 1 - ease((y - chin + 0.35 * g) / (0.85 * g)),
@@ -28,7 +29,17 @@ function volumeMesh(rig) {
     const co = Math.cos(roll),
       si = Math.sin(roll);
     let j = 0;
-    for (const { x, y, front, back, head, shoulder, jaw } of points) {
+    for (const {
+      x,
+      y,
+      front,
+      back,
+      head,
+      shoulder,
+      jaw,
+      reach,
+      balance,
+    } of points) {
       const r =
         (p.tilt * 0.15 + p.sway * 0.025) * head +
         shoulder * (p.shoulder * 0.062 - p.tilt * 0.024);
@@ -38,11 +49,8 @@ function volumeMesh(rig) {
         nod = p.pitch * 0.21 * head;
       const dx = (x - cx) * (1 + p.breath * 0.02 * shoulder),
         dy = y - chin + g * p.jaw * 0.026 * jaw;
-      const reach =
-        ease((y - chin - 0.58 * g) / (2.65 * g)) *
-        ease(((x - cx) / g - 1.04) / 0.56);
       const X =
-        reach * p.shoulder * g * 0.44 +
+        reach * Math.max(-0.07, p.shoulder) * rig.scale * 84 +
         (p.hair || 0) *
           g *
           0.047 *
@@ -52,9 +60,9 @@ function volumeMesh(rig) {
         dy * Math.sin(r) +
         cx -
         w * 0.5 +
-        g * p.sway * 0.09 * (1 - head);
+        g * p.sway * balance * 0.09 * (1 - head);
       const Y =
-        -reach * Math.max(0, p.shoulder) * g * 0.31 +
+        -reach * Math.max(0, p.shoulder) * rig.scale * 44 +
         dx * Math.sin(r) +
         dy * Math.cos(r) -
         g * (p.breath * 0.028 + p.shoulder * 0.085) * shoulder;

@@ -18,7 +18,7 @@ function render(back) {
     }
     if (o.clip)
       svg += `<defs><clipPath id="c${i}"><path d="${o.clip}"/></clipPath></defs>`;
-    svg += `<path transform="scale(${o.mirror} 1)" d="${o.d}" opacity="${o.alpha}" fill="${fill}" stroke="${o.stroke}" stroke-width="${o.width}" ${o.clip ? `clip-path="url(#c${i})"` : ""}/>`;
+    svg += `<path transform="scale(${o.mirror} 1)${o.body ? ` translate(0 164) scale(${rig.profile.build} ${rig.profile.stature}) translate(0 -164)` : ""}" d="${o.d}" opacity="${o.alpha}" fill="${fill}" stroke="${o.stroke}" stroke-width="${o.width}" ${o.clip ? `clip-path="url(#c${i})"` : ""}/>`;
   }
   return new Resvg(svg + "</g></svg>").render().asPng().toString("base64");
 }
