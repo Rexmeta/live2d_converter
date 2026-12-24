@@ -178,6 +178,7 @@ components:
         sources: {type: array, minItems: 4, maxItems: 28, items: {type: string, maxLength: 64}}
         color: {type: string, enum: [original, mint, violet, rose, ocean]}
         build: {type: boolean}
+        interactive: {type: boolean}
     HealthStatus:
       type: object
       properties:
@@ -222,6 +223,7 @@ components:
         zip: {type: string}
         packId: {type: string}
         sourcesZip: {type: string}
+        interactive: {type: boolean}
         availableSlots: {type: array, items: {type: integer}}
         missingSlots: {type: array, items: {type: integer}}
         partThumbs: {type: array, items: {type: string}}
@@ -251,6 +253,7 @@ components:
       properties:
         image: {type: string}
         repair: {type: boolean}
+        interactive: {type: boolean}
         masterId: {type: string}
         drawingStyle: {type: string, enum: [auto, faithful, mascot, local]}
         redrawOnly: {type: boolean}

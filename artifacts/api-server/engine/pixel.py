@@ -126,7 +126,7 @@ def reconstruct(raw,manual=None):
     # Rebuild skin under animation layers from adjacent unobstructed colours.
     mouth=ellipse(mx,my,mr*1.13,max(mr*.85,g*.041))&visible
     if mouth.sum()<6:raise ValueError('입 위치가 얼굴 밖입니다. 입 중심을 다시 맞춰 주세요.')
-    holes|=mouth
+    holes|=grow(mouth,max(2,g*.045))
     clean=heal(face,holes)
     for area,(x,y) in zip(eyeMasks,eyes):
         cheek=ellipse(x,y+1.12*r,r*.46,r*.14)&visible

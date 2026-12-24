@@ -41,7 +41,8 @@ export const PartLibraryResponse = zod.object({
   "description": zod.string().max(partLibraryResponseRecipesItemDescriptionMax),
   "sources": zod.array(zod.string().max(partLibraryResponseRecipesItemSourcesItemMax)).min(partLibraryResponseRecipesItemSourcesMin).max(partLibraryResponseRecipesItemSourcesMax),
   "color": zod.enum(['original', 'mint', 'violet', 'rose', 'ocean']),
-  "build": zod.boolean().optional()
+  "build": zod.boolean().optional(),
+  "interactive": zod.boolean().optional()
 }))
 })
 
@@ -73,7 +74,8 @@ export const MixPartsBody = zod.object({
   "description": zod.string().max(mixPartsBodyDescriptionMax),
   "sources": zod.array(zod.string().max(mixPartsBodySourcesItemMax)).min(mixPartsBodySourcesMin).max(mixPartsBodySourcesMax),
   "color": zod.enum(['original', 'mint', 'violet', 'rose', 'ocean']),
-  "build": zod.boolean().optional()
+  "build": zod.boolean().optional(),
+  "interactive": zod.boolean().optional()
 })
 
 export const MixPartsResponse = zod.object({
@@ -82,6 +84,7 @@ export const MixPartsResponse = zod.object({
   "zip": zod.string(),
   "packId": zod.string().optional(),
   "sourcesZip": zod.string().optional(),
+  "interactive": zod.boolean().optional(),
   "availableSlots": zod.array(zod.int()).optional(),
   "missingSlots": zod.array(zod.int()).optional(),
   "partThumbs": zod.array(zod.string()).optional(),
@@ -111,6 +114,7 @@ export const makePuppetBodyDetailSlotsMax = 28;
 export const MakePuppetBody = zod.object({
   "image": zod.string(),
   "repair": zod.boolean().optional(),
+  "interactive": zod.boolean().optional(),
   "masterId": zod.string().optional(),
   "drawingStyle": zod.enum(['auto', 'faithful', 'mascot', 'local']).optional(),
   "redrawOnly": zod.boolean().optional(),
@@ -126,6 +130,7 @@ export const MakePuppetResponse = zod.object({
   "zip": zod.string(),
   "packId": zod.string().optional(),
   "sourcesZip": zod.string().optional(),
+  "interactive": zod.boolean().optional(),
   "availableSlots": zod.array(zod.int()).optional(),
   "missingSlots": zod.array(zod.int()).optional(),
   "partThumbs": zod.array(zod.string()).optional(),
@@ -158,6 +163,7 @@ export const GetPuppetJobResponse = zod.object({
   "zip": zod.string(),
   "packId": zod.string().optional(),
   "sourcesZip": zod.string().optional(),
+  "interactive": zod.boolean().optional(),
   "availableSlots": zod.array(zod.int()).optional(),
   "missingSlots": zod.array(zod.int()).optional(),
   "partThumbs": zod.array(zod.string()).optional(),

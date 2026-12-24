@@ -1,0 +1,17 @@
+Iru Motion | 코드 애니메이션
+압축을 풀고 index.html을 최신 브라우저에서 엽니다. 네트워크나 Live2D 없이 실행됩니다.
+모션: 드래그로 시선 이동, 탭으로 윙크. 제어 탭에서 자동 동작을 끄면 수동 자세를 만들 수 있습니다.
+음성: 마이크를 직접 켜거나 음성 파일을 선택합니다. 마이크 권한을 사용할 수 없는 브라우저에서는 HTTPS 또는 localhost에서 실행하거나 파일을 사용하세요. 소리는 전송되지 않습니다.
+소리의 세기, 음높이 변화와 리듬을 분석합니다. 단어나 음소를 인식하지 않으며 없는 손이나 팔을 생성하지 않습니다.
+기록: 최대 60초의 포즈를 기록해 JSON으로 내보내거나 다른 플레이어에서 열 수 있습니다. 음성과 영상은 저장하지 않습니다. 기록 후 음성 탭에서 내 기록 동작을 선택하면 말할 때 그 움직임이 적용됩니다.
+
+코드 제어 예 (index.html의 window.IruMotion):
+IruMotion.set({turn:0.4, pitch:-0.2, jaw:0.6, shoulder:0.5})
+IruMotion.look(-0.5,0.3)
+IruMotion.expression('happy')
+IruMotion.gesture('nod')
+IruMotion.gesture([[0,{}],[0.4,{tilt:.5,brow:.8}],[1,{}]])
+IruMotion.reset()
+IruMotion.channels 배열에서 모든 제어 이름 확인. 시간 단위 초, 제어 범위 -1~1 (입 열기·눈 감기·윙크 0~1).
+source/rig.json: 파츠별 PNG 데이터와 위치, 애니메이션 기준점. motion.js: 음성 분석과 동작 곡선. renderer.js: 레이어 변형. player.js: 상호작용.
+수정 시 source/player.html의 /*__ENGINE__*/을 motion.js, renderer.js, player.js 순서로 합친 코드로, __RIG__를 rig.json 내용으로 교체하세요. 신뢰할 수 있는 데이터만 사용하세요.

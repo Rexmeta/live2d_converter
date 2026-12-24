@@ -29,6 +29,7 @@ export interface Mix {
   sources: string[];
   color: MixColor;
   build?: boolean;
+  interactive?: boolean;
 }
 
 export interface HealthStatus {
@@ -70,6 +71,7 @@ export interface PuppetResult {
   zip: string;
   packId?: string;
   sourcesZip?: string;
+  interactive?: boolean;
   availableSlots?: number[];
   missingSlots?: number[];
   partThumbs?: string[];
@@ -99,6 +101,7 @@ export const PuppetInputDrawingStyle = {
 export interface PuppetInput {
   image: string;
   repair?: boolean;
+  interactive?: boolean;
   masterId?: string;
   drawingStyle?: PuppetInputDrawingStyle;
   redrawOnly?: boolean;

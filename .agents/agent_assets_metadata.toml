@@ -308,3 +308,31 @@ mtime_ms = 1798079368442
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/9e235fd6-b7b1-4f0e-9235-4ddfb1fdb9fd/562bbd50-2680-4c96-80f4-39b41e80cf89"
 storage_version_token = "1798079389939715"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "wqqTmRfr6UwB7hM28_kN6"
+uri = "file://generated-artifacts/Iru-Motion.html"
+type = "html"
+title = "Iru Motion · 첨부 캐릭터 실행판"
+description = "브라우저에서 여세요. 대화 시연은 무음으로 동작하며 음성 탭에서 마이크나 음성 파일을 사용할 수 있습니다."
+logical_id = "74a88a81-b2bb-4bc8-8798-12c870a8078e"
+content_hash = "sha256:0ae935fd56b33de00e359347d5ec7c3a578c4a0be26c3f56a687591e7f261aa7"
+size = 1638597
+mtime_ms = 1798087145178
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/74a88a81-b2bb-4bc8-8798-12c870a8078e/8b9e48b8-7fa8-43f4-af09-dc89c768d1ce"
+storage_version_token = "1798087208920597"
+content_type = "text/html"
+
+[[outputs]]
+id = "FhR8ZQI80CqFomYGXoyZh"
+uri = "file://generated-artifacts/Iru-Motion.zip"
+type = "unspecified"
+title = "Iru Motion · 독립 실행 파일과 편집 코드"
+description = "실행용 index.html, 20개 레이어 데이터, 제어·렌더링 코드, 한국어 사용법을 포함합니다."
+logical_id = "9435826a-9a8b-40ef-a5f9-099b940a6a99"
+content_hash = "sha256:0505983bb41be6b60816f7bd7d88493b6ff20b11550c293e6585a8b1c2881c90"
+size = 2453168
+mtime_ms = 1798087145180
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/9435826a-9a8b-40ef-a5f9-099b940a6a99/6f247d2b-0392-410c-be7e-6414837262eb"
+storage_version_token = "1798087210254966"
+content_type = "application/octet-stream"

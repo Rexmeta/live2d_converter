@@ -1,3 +1,4 @@
+import { MotionPlayer } from "@/components/MotionPlayer";
 import { RestorePanel, firstLook } from "@/components/RestorePanel";
 import { RemixDraft } from "@/components/remixDraft";
 import React, { useState } from "react";
@@ -64,7 +65,7 @@ const tips = [
   "코드 복원은 서버에서 처리하며 Gemini 키가 필요 없습니다. AI 복원에서는 영역 분할 후 필요한 파츠만 선택해 복원합니다. 간편 작화에서는 Gemini가 원본의 색과 형태를 설계하면 각 파츠를 빈 투명 레이어에 그립니다. 추가 채색은 선택한 파츠만 개별 요청하며 윤곽이 맞지 않으면 기본 작화를 유지합니다.",
   "파츠 합성본에서 눈과 입, 턱 위치를 확인하세요. 점을 드래그하거나 원하는 위치를 누르세요. 눈 크기는 양쪽에 적용됩니다.",
   "파츠 조립에는 추가 이미지 요청이 없습니다. 파츠 합성본은 서버에서 최대 1시간 보관합니다. AI 모드에서 새로 그리면 비용이 발생합니다.",
-  "움직임 검사 후 AIRI 카드 또는 Live2D 모델 ZIP을 저장할 수 있습니다.",
+  "코드 모션 ZIP은 압축을 풀고 index.html을 엽니다. 음성 반응은 단어 해석이 아닌 소리의 리듬과 음높이를 이용합니다. 호환 모드에서는 AIRI나 Live2D ZIP을 저장합니다.",
 ];
 export default function Studio() {
   const { draft, setDraft } = React.useContext(RemixDraft);
@@ -90,6 +91,7 @@ export default function Studio() {
       model: string;
       packId?: string;
       sourcesZip?: string;
+      interactive?: boolean;
     }>({ zip: "", model: "" });
   const [crop, setCrop] = useState<{
     uri: string;
@@ -111,6 +113,7 @@ export default function Studio() {
   const hasPaint = !!session?.partThumbs?.some(Boolean);
   const [masterId, setMasterId] = useState("");
   const [details, setDetails] = useState<number[]>([]);
+  const [interactive, setInteractive] = useState(true);
   const [automatic, setAutomatic] = useState(true);
   React.useEffect(
     () => () => {
@@ -123,9 +126,12 @@ export default function Studio() {
   const stage = result.zip ? 2 : points.length ? 1 : 0;
   const problem = stage === 1 ? issue(points) : "";
   const width = Math.min(screen.width, 490) - 40;
-  const height = stage
-    ? Math.min(425, screen.height * 0.47)
-    : Math.min(390, Math.max(260, screen.height * 0.395));
+  const height =
+    stage === 2 && result.interactive
+      ? 680
+      : stage
+        ? Math.min(425, screen.height * 0.47)
+        : Math.min(390, Math.max(260, screen.height * 0.395));
   const display = stage && crop && (!session || hasPaint) ? crop : art;
   const scale = Math.min(width / display.width, height / display.height);
   const w = display.width * scale,
@@ -227,7 +233,7 @@ export default function Studio() {
       if (stage === 2) {
         await saveCard(
           sources ? result.sourcesZip! : modelOnly ? result.model : result.zip,
-          `${name.trim()}-${sources ? "Layers" : modelOnly ? "Live2D" : "AIRI"}`,
+          `${name.trim()}-${sources ? "Layers" : result.interactive ? "Iru-Motion" : modelOnly ? "Live2D" : "AIRI"}`,
         );
         setSaved(true);
         return;
@@ -250,6 +256,7 @@ export default function Studio() {
               : sourceId || faithful
                 ? []
                 : details,
+            interactive,
             drawingStyle: styles[styleIndex][0],
             name: name.trim(),
             description,
@@ -594,7 +601,11 @@ export default function Studio() {
             )}
             {stage === 2 ? (
               <View style={StyleSheet.absoluteFill}>
-                <Puppet model={result.model} />
+                {result.interactive ? (
+                  <MotionPlayer html={result.model} />
+                ) : (
+                  <Puppet model={result.model} />
+                )}
               </View>
             ) : (
               <View style={{ width: w, height: h }}>
@@ -882,8 +893,9 @@ export default function Studio() {
             <>
               <Text style={s.brand}>{name}</Text>
               <Text style={s.meta}>
-                AIRI에서 캐릭터 카드를 가져올 때는 AIRI ZIP을, 모델만 추가할
-                때는 Live2D ZIP을 선택하세요. 압축은 풀지 마세요.
+                {result.interactive
+                  ? "ZIP을 풀고 index.html을 브라우저에서 여세요. 마이크 사용이 제한된 경우 음성 파일을 선택하세요. 제어 코드와 레이어 데이터도 포함됩니다."
+                  : "AIRI에서는 AIRI ZIP을, Live2D 모델만 추가할 때는 Live2D ZIP을 선택하세요."}
               </Text>
             </>
           )}
@@ -948,6 +960,33 @@ export default function Studio() {
                   </Text>
                 </>
               )}
+            </View>
+          )}
+          {stage !== 2 && !pending && !busy && (
+            <View style={{ gap: 9 }}>
+              <Text style={s.label}>애니메이션 엔진</Text>
+              <View style={[s.inline, { flexWrap: "wrap" }]}>
+                {["코드 모션", "Live2D 호환"].map((title, i) =>
+                  button(
+                    title,
+                    () => setInteractive(i === 0),
+                    <Text
+                      style={[s.small, interactive === (i === 0) && s.tint]}
+                    >
+                      {title}
+                    </Text>,
+                    [
+                      s.chip,
+                      interactive === (i === 0) && { borderColor: c.lavender },
+                    ],
+                  ),
+                )}
+              </View>
+              <Text style={s.meta}>
+                {interactive
+                  ? "터치와 음성에 반응하는 독립 실행 캐릭터입니다. 시선·표정·고개·어깨를 제어하고 동작을 기록할 수 있어요."
+                  : "기존 AIRI 카드와 Live2D 모델 ZIP을 만듭니다."}
+              </Text>
             </View>
           )}
           {!stage &&
@@ -1022,18 +1061,24 @@ export default function Studio() {
                           : faithful
                             ? "원본 분석 및 영역 분할"
                             : automatic
-                              ? "Live2D 자동 생성"
+                              ? interactive
+                                ? "코드 모션 자동 생성"
+                                : "Live2D 자동 생성"
                               : "파츠 그리기",
                         problem
                           ? "기준점을 확인하세요"
                           : changed
                             ? "수정한 위치로 다시 복원"
-                            : session
-                              ? "합성본 승인 · 모델 생성"
-                              : "이 위치로 모델 생성",
-                        Platform.OS === "web"
-                          ? "AIRI ZIP 다운로드"
-                          : "AIRI ZIP 저장 및 공유",
+                            : interactive
+                              ? "이 위치로 코드 모션 만들기"
+                              : session
+                                ? "합성본 승인 · 모델 생성"
+                                : "이 위치로 모델 생성",
+                        result.interactive
+                          ? "코드 모션 ZIP 저장"
+                          : Platform.OS === "web"
+                            ? "AIRI ZIP 다운로드"
+                            : "AIRI ZIP 저장 및 공유",
                       ][stage]
                     }
                   </Text>
@@ -1044,12 +1089,13 @@ export default function Studio() {
             )}
           {stage === 2 ? (
             <View style={s.row}>
-              {button(
-                "모델 ZIP",
-                () => run(true),
-                <Text style={s.tint}>Live2D ZIP만 저장</Text>,
-                { padding: 10 },
-              )}
+              {!result.interactive &&
+                button(
+                  "모델 ZIP",
+                  () => run(true),
+                  <Text style={s.tint}>Live2D ZIP만 저장</Text>,
+                  { padding: 10 },
+                )}
               {button("처음으로", clear, <Text style={s.tint}>처음으로</Text>, {
                 alignSelf: "center",
                 padding: 10,

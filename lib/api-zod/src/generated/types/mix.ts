@@ -20,4 +20,5 @@ export interface Mix {
   sources: string[];
   color: MixColor;
   build?: boolean;
+  interactive?: boolean;
 }

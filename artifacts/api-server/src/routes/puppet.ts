@@ -308,9 +308,12 @@ async function generate(
   job.advice =
     "완성된 개별 레이어는 유지됩니다. 위치 초기화 후 다시 조립하세요.";
   record(job, "검토한 독립 레이어 조립 · 추가 Gemini 호출 없음");
+  if (data.interactive)
+    record(job, "코드 모션 · 기준점과 레이어 연결, 음성·제스처 컨트롤 생성");
   const built = await engine(
     {
       mode: "build",
+      interactive: !!data.interactive,
       ...art,
       points: data.points,
       name: data.name,
@@ -344,13 +347,19 @@ async function generate(
   job.result = {
     packId,
     sourcesZip: built.sourcesZip,
+    interactive: !!built.interactive,
     points: data.points,
     message: "",
     zip: built.zip as string,
     model: built.model as string,
   };
   job.stage = "done";
-  record(job, "움직임 검사 통과 · ZIP 생성 완료");
+  record(
+    job,
+    data.interactive
+      ? "독립 실행 플레이어 · 제어 코드와 ZIP 생성 완료"
+      : "움직임 검사 통과 · ZIP 생성 완료",
+  );
 }
 router.get("/puppet/view.js", async (_, res) => {
   const license = await readFile(join(root, "engine/Mochi2D-LICENSE"), "utf8");

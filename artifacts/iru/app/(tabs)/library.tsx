@@ -1,3 +1,4 @@
+import { MotionPlayer } from "@/components/MotionPlayer";
 import { RemixDraft } from "@/components/remixDraft";
 import React, { useState, useCallback } from "react";
 import {
@@ -291,10 +292,13 @@ function Wizard({
     shuffle(round + 1);
     go(1);
   }
+  const [interactive, setInteractive] = useState(true);
   async function submit(build: boolean) {
     notify("");
     try {
-      const res = await request.mutateAsync({ data: { ...mix, build } });
+      const res = await request.mutateAsync({
+        data: { ...mix, build, interactive: interactive && detailed },
+      });
       show(res);
       go(build ? 3 : 2);
       if (build) reload();
@@ -310,7 +314,7 @@ function Wizard({
     try {
       await saveCard(
         sources ? result.sourcesZip! : model ? result.model : result.zip,
-        `${mix.name}-${sources ? "Layers" : model ? "Live2D" : "AIRI"}`,
+        `${mix.name}-${sources ? "Layers" : result.interactive ? "Iru-Motion" : model ? "Live2D" : "AIRI"}`,
       );
       notify("저장 요청을 보냈어요.");
     } catch {
@@ -695,6 +699,20 @@ function Wizard({
                 value={mix.description}
                 onChangeText={(description) => setMix({ ...mix, description })}
               />
+              {detailed && (
+                <View style={s.row}>
+                  <Action
+                    selected={interactive}
+                    label="코드 모션"
+                    go={() => setInteractive(true)}
+                  />
+                  <Action
+                    label="Live2D 호환"
+                    selected={!interactive}
+                    go={() => setInteractive(false)}
+                  />
+                </View>
+              )}
               <Action
                 main
                 label="모델 생성 · 레시피 저장"
@@ -736,16 +754,25 @@ function Wizard({
           {step === 3 && result && (
             <>
               <Text style={s.title}>{mix.name}</Text>
-              <View style={{ height: 350 }}>
-                <Puppet model={result.model} />
+              <View style={{ height: result.interactive ? 680 : 350 }}>
+                {result.interactive ? (
+                  <MotionPlayer html={result.model} />
+                ) : (
+                  <Puppet model={result.model} />
+                )}
               </View>
               <Text style={s.accent}>
-                {result.message || "모션 검사 통과 · 레시피 저장 완료"}
+                {result.message ||
+                  (result.interactive
+                    ? "레시피 저장 완료 · ZIP을 풀고 index.html을 여세요."
+                    : "모션 검사 통과 · 레시피 저장 완료")}
               </Text>
               <Action
                 main
                 icon="download"
-                label="AIRI ZIP 저장"
+                label={
+                  result.interactive ? "코드 모션 ZIP 저장" : "AIRI ZIP 저장"
+                }
                 go={() => download(false)}
               />
               {result.sourcesZip && (
@@ -754,7 +781,9 @@ function Wizard({
                   go={() => download(false, true)}
                 />
               )}
-              <Action label="Live2D ZIP 저장" go={() => download(true)} />
+              {!result.interactive && (
+                <Action label="Live2D ZIP 저장" go={() => download(true)} />
+              )}
               <Action
                 icon="layers"
                 label="이 조합에서 새로 만들기"

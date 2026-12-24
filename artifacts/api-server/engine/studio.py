@@ -126,6 +126,9 @@ def studio(data,proof):
         bundle['layers']['origin']='pixel';bundle['tags']='코드 복원 '+bundle['tags']
     if data['plan'].get('sourceAligned'):bundle['tags']='독립 작화 원본 복원 '+bundle['tags']
     data['longLocks']=all(NAMES[i] in items for i in (8,9))
+    if data.get('interactive'):
+        from interactive import package
+        return dict(pack=bundle,message='',points=points,sourcesZip=source_files(stack,points,data['plan']),**package(stack,bundle,data['name']))
     model,card=compile_psd(data)
     return dict(pack=bundle,message='',points=points,model=base64.b64encode(model).decode(),zip=base64.b64encode(card).decode(),sourcesZip=source_files(stack,points,data['plan']))
 

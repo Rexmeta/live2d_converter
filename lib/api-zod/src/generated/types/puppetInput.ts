@@ -10,6 +10,7 @@ import type { PuppetInputDrawingStyle } from './puppetInputDrawingStyle';
 export interface PuppetInput {
   image: string;
   repair?: boolean;
+  interactive?: boolean;
   masterId?: string;
   drawingStyle?: PuppetInputDrawingStyle;
   redrawOnly?: boolean;

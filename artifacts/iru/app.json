@@ -8,18 +8,17 @@
     "scheme": "iru",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "목소리의 리듬과 음높이로 캐릭터의 입과 몸짓을 제어합니다."
+      }
     },
-    "android": {},
+    "android": { "permissions": ["android.permission.RECORD_AUDIO"] },
     "web": {
       "favicon": "./assets/images/icon.png",
       "output": "static"
     },
-    "plugins": [
-      "expo-router",
-      "expo-sharing",
-      "expo-asset"
-    ],
+    "plugins": ["expo-router", "expo-sharing", "expo-asset"],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true

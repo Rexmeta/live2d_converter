@@ -159,11 +159,16 @@ def finish(data,stack,size,preview):
     if data.get('build'):
         psd,_=master.render(stack,size);psd.save('avatar.psd')
         data['longLocks']=all(k in dict(stack) for k in ('Left Back Hair','Right Back Hair'))
-        model,card=compile_psd(data)
         face=data['packs'][data['sources'][0]]
         if face.get('origin') in ('cel','pixel'):
             from studio import source_files
             result['sourcesZip']=source_files(stack,[v/size[1 if i in (1,3,5,7) else 0] for i,v in enumerate(face['anchors'])])
+        if data.get('interactive'):
+            from interactive import package
+            points=[v/size[1 if i in (1,3,5,7) else 0] for i,v in enumerate(face['anchors'])]
+            result.update(package(stack,pack(stack,points),data['name']))
+            return result
+        model,card=compile_psd(data)
         result.update(model=base64.b64encode(model).decode(),zip=base64.b64encode(card).decode())
     return result
 
