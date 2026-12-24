@@ -434,3 +434,17 @@ mtime_ms = 1798101455181
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/365a1a4d-89c2-42c3-b1da-d5020328c4b4/c0a415d7-ef37-4429-bab9-b14b4004d89b"
 storage_version_token = "1798101482984611"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "j4rPZ38SknPQ9uGSD2ly1"
+uri = "file://generated-artifacts/Iru-Call.zip"
+type = "unspecified"
+title = "이루 영상통화 · PC용 샘플 실행판"
+description = "압축을 풀고 index.html을 연 뒤 통화 → 아바타 출력창 열기를 선택하세요. OBS와 회의 앱 연결 안내가 포함되어 있습니다."
+logical_id = "13d1b924-785d-436b-9db5-c1c7f107145d"
+content_hash = "sha256:9387f6c1db2f3a23bd860680b3230f8ddfefe1c2d16792aa64d645f02076be46"
+size = 68992
+mtime_ms = 1798101954944
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/13d1b924-785d-436b-9db5-c1c7f107145d/1d1f311a-0d12-439a-b76f-aa6efe7fad1a"
+storage_version_token = "1798101992400508"
+content_type = "application/octet-stream"

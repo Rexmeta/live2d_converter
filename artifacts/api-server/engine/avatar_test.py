@@ -12,6 +12,7 @@ def exercise(raw,scope,style,volume):
     result=studio(dict(profile=char['profile'],scope=scope,style=style,name='studio',volume=volume,backdrop='mint'))
     with zipfile.ZipFile(io.BytesIO(base64.b64decode(result['zip']))) as z:
         assert not z.testzip() and z.read('index.html').decode()==result['model']
+        assert z.read('source/call.js') in z.read('index.html') and b'id="callOpen"' in z.read('index.html')
         rig=json.loads(z.read('source/rig.json'))
         assert rig['version']==3 and 'texture' not in rig and 'anchors' not in rig
         assert not {'items','layers','order'}.intersection(rig)

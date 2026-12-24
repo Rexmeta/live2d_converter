@@ -14,7 +14,7 @@ IruMotion.gesture([[0,{}],[0.4,{tilt:.5,brow:.8}],[1,{}]])
 IruMotion.reset()
 IruMotion.channels 배열에서 모든 제어 이름 확인. 시간 단위 초, 제어 범위 -1~1 (입 열기·눈 감기·윙크 0~1).
 source/rig.json: 코드로 그리는 외형과 정면 기본 자세의 비율. motion.js: 음성 분석과 동작 곡선. renderer.js: 연속 표면의 표정과 시선 계산. player.js: 상호작용.
-수정 시 source/player.html의 /*__ENGINE__*/을 motion.js, volume.js, surface.js, camera.js, design.js, renderer.js, agent.js, player.js 순서로 합친 코드로, __RIG__를 rig.json 내용으로 교체하세요. 신뢰할 수 있는 데이터만 사용하세요.
+수정 시 source/player.html의 /*__ENGINE__*/을 motion.js, volume.js, surface.js, camera.js, design.js, renderer.js, agent.js, call.js, player.js 순서로 합친 코드로, __RIG__를 rig.json 내용으로 교체하세요. 신뢰할 수 있는 데이터만 사용하세요.
 
 카메라 탭: 드래그로 이동하고 휠·핀치로 확대합니다. 좌우 시점은 그림의 깊이를 추정한 제한적 회전입니다. 기기 카메라는 얼굴 감지를 지원하는 환경에서는 얼굴을, 그 외에는 중앙에 맞춘 영역을 추적합니다. 탭을 바꾸어도 켜져 있습니다. 끄기 또는 일시 정지로 종료합니다. 카메라 이동도 동작 JSON에 기록됩니다.
 IruMotion.camera({zoom:1.3,x:0,y:0.08,yaw:10,roll:2})
@@ -33,3 +33,11 @@ iframe 사용 시 동일 출처의 HTTPS 부모에서만 {type:'iru-agent',actio
 frame.contentWindow.postMessage({type:'iru-agent', action:{emotion:'happy',gesture:'nod'}},location.origin)
 표정: neutral, happy, sad, angry, curious. 제스처: present, nod, shake, wink, laugh, bow, surprise, listen, blink.
 응답 상태는 자세만 조정합니다. 실제 입 움직임은 음성에서 계산합니다. 에이전트 모델이나 음성 합성 서비스 자체는 포함하지 않습니다.
+
+영상통화 · PC용 독립 실행판 (2D/3D)
+1. ZIP을 풀고 index.html을 PC 브라우저에서 여세요. 통화 탭에서 가로 16:9 또는 세로 9:16을 고르고 출력창을 엽니다. 팝업을 허용하고 두 창을 최소화하지 마세요.
+2. OBS → 소스 추가 → 창 캡처 → Iru • Avatar Output만 선택하세요. 조작창이나 디스플레이 전체를 선택하면 사생활이 노출될 수 있습니다. 창 테두리나 검은 여백은 자르고 장면 크기를 맞추세요. 투명은 검게 보이므로 필요하면 크로마키와 OBS 녹색 필터를 사용하세요.
+3. OBS에서 가상 카메라 시작 → Zoom PC 설정의 비디오에서 OBS Virtual Camera 선택. WeChat PC는 영상 통화 장치 설정에서 카메라 선택을 지원하는 경우에만 사용합니다. 미지원 시 서비스가 개별 창 공유를 제공할 때만 출력창을 공유하세요. 휴대폰의 시스템 카메라는 바뀌지 않습니다.
+4. 동작 탭에서 윙크하고 수신자 화면에 본인 카메라나 조작창이 보이지 않는지 확인하세요. 회의 앱의 자기 화면만 거울 모드일 수 있으므로 상대 화면을 기준으로 반전을 결정하세요.
+5. 가상 카메라는 영상 전용입니다. 이루 마이크는 립싱크용이고 실제 송화 및 음소거는 회의 앱에서 설정하세요. 합성 음성은 자동 전송되지 않습니다. 마이크가 거부되면 브라우저 권한과 HTTPS 환경을 확인하세요.
+6. 조작창 또는 출력창에서 Esc를 누르면 검은 화면으로 전환되고 이루의 카메라·음성이 중지됩니다. 다시 표시는 입력을 다시 켜지 않습니다. 종료 시 회의 앱 비디오 및 OBS 가상 카메라를 중지한 뒤 출력 종료를 누르세요. 외부 앱은 마지막 프레임을 유지할 수 있습니다.

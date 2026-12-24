@@ -49,5 +49,6 @@ async function renderer(canvas, rig) {
     ctx.clearRect(0, 0, w, h);
     drawDesign(ctx, rig, pose);
     project(flat, pose, camera);
+    callOutput?.draw(flat, pose, camera);
   };
 }

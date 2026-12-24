@@ -22,7 +22,7 @@ def package(image,rear,rig,options):
         from volume import build_volume
         rig['volume'],meshes=build_volume(image,rear,rig)
     payload=json.dumps(rig,ensure_ascii=True,separators=(',',':'),allow_nan=False).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
-    scripts={file:(ASSETS/file).read_text() for file in ('motion.js','volume.js','surface.js','camera.js','design.js','renderer.js','agent.js','player.js')}
+    scripts={file:(ASSETS/file).read_text() for file in ('motion.js','volume.js','surface.js','camera.js','design.js','renderer.js','agent.js','call.js','player.js')}
     html=(ASSETS/'player.html').read_text().replace('/*__ENGINE__*/','\n'.join(scripts.values())).replace('__RIG__',payload)
     files={'index.html':html.encode(),'source/rig.json':payload.encode(),'source/player.html':(ASSETS/'player.html').read_bytes(),'사용법.txt':(ASSETS/'guide.txt').read_bytes()}
     files.update(meshes)

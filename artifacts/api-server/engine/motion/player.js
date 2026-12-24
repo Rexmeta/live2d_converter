@@ -16,11 +16,13 @@ const bgOptions = {
   green: ["그린", "#00c749"],
   transparent: ["투명", "none"],
 };
+let callOutput;
 function background(key, custom) {
   stage.dataset.scene = key;
   stage.style.background = custom
     ? `center/cover no-repeat url("${custom}")`
     : bgOptions[key][1];
+  callOutput?.configure();
   for (const btn of $("backgrounds").children)
     btn.setAttribute("aria-pressed", String(btn.dataset.bg === key));
 }
@@ -266,6 +268,7 @@ function stopAudio() {
   }
   source = null;
   director.resetVoice();
+  callOutput?.update();
   $("mic").textContent = "마이크 켜기";
   $("hint").textContent = "드래그로 시선 이동 · 탭으로 윙크";
   $("meter").value = 0;
@@ -323,6 +326,7 @@ $("mic").onclick = async () => {
     if (!navigator.mediaDevices?.getUserMedia) throw Error();
     status("마이크 권한 확인 중…");
     await setup();
+    if (id !== requestId) return;
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true },
       video: false,
@@ -335,6 +339,7 @@ $("mic").onclick = async () => {
     source = actx.createMediaStreamSource(stream);
     source.connect(analyser);
     IruAgent.state("speaking");
+    callOutput?.update();
     $("mic").textContent = "마이크 끄기";
     $("hint").textContent = "마이크 입력 중";
     status("말소리에 맞춰 움직입니다.");
@@ -550,6 +555,10 @@ let last = 0,
   lastBeat = -2,
   high = false;
 function frame(ms) {
+  if (!document.hidden) advance(ms);
+  requestAnimationFrame(frame);
+}
+function advance(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000);
   last = ms;
   if (!paused) {
@@ -591,7 +600,6 @@ function frame(ms) {
     lastPose = p;
     render(p, view);
   } else if (lastPose) render(lastPose, lens.read());
-  requestAnimationFrame(frame);
 }
 window.IruMotion = {
   set(values) {
@@ -615,7 +623,10 @@ window.IruMotion = {
   channels: [...channels],
 };
 window.addEventListener("message", (e) => {
-  if (e.source === parent && e.data === "iru-stop-inputs") pause(true);
+  if (e.source === parent && e.data === "iru-stop-inputs") {
+    callOutput?.end();
+    pause(true);
+  }
 });
 window.addEventListener("pagehide", () => {
   lens.stop();
@@ -623,8 +634,9 @@ window.addEventListener("pagehide", () => {
   if (resource) URL.revokeObjectURL(resource);
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) pause(true);
+  if (document.hidden && !callOutput?.active()) pause(true);
 });
+callOutput = callControls();
 window.IruAgent = agentBridge();
 renderer(canvas, rig)
   .then((draw) => {
