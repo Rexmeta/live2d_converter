@@ -1,3 +1,4 @@
+import { VoiceSettings } from "@/components/VoiceSettings";
 import React, { useState } from "react";
 import { ScrollView, Text, View, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -19,7 +20,7 @@ const messageOf = (error: unknown, fallback: string) =>
 export default function Settings() {
   const inset = useSafeAreaInsets();
   const router = useRouter();
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, userId } = useAuth();
   const { user } = useUser();
   const { signOut } = useClerk();
   const queryClient = useQueryClient();
@@ -82,6 +83,17 @@ export default function Settings() {
         )}
       </Card>
 
+      {userId ? (
+        <VoiceSettings key={userId} id={userId} />
+      ) : (
+        <Card>
+          <Text style={ui.label}>음성 모델 · OpenAI</Text>
+          <Text style={ui.meta}>
+            로그인하면 한국어 AI 목소리를 미리 듣고 아바타에 연결할 수 있습니다.
+            합성 시 Replit 크레딧이 차감됩니다.
+          </Text>
+        </Card>
+      )}
       <Card>
         <Text style={ui.label}>카메라와 마이크</Text>
         <Text style={ui.meta}>

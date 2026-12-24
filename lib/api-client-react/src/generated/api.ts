@@ -28,7 +28,11 @@ import type {
   HealthStatus,
   PuppetInput,
   PuppetResult,
-  Settings
+  Settings,
+  SpeechInput,
+  Synthesize200,
+  VoiceStatus,
+  VoiceUpdate
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -353,6 +357,236 @@ export function useGetPuppetJob<TData = Awaited<ReturnType<typeof getPuppetJob>>
 
 
 
+
+export const getGetVoiceUrl = () => {
+
+
+
+
+  return `/api/voice`
+}
+
+export const getVoice = async ( options?: Parameters<typeof customFetch>[1]): Promise<VoiceStatus> => {
+
+  return customFetch<VoiceStatus>(getGetVoiceUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVoiceQueryKey = () => {
+    return [
+    `/api/voice`
+    ] as const;
+    }
+
+
+export const getGetVoiceQueryOptions = <TData = Awaited<ReturnType<typeof getVoice>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVoice>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVoiceQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVoice>>> = ({ signal }) => getVoice({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVoice>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVoiceQueryResult = NonNullable<Awaited<ReturnType<typeof getVoice>>>
+export type GetVoiceQueryError = ErrorType<unknown>
+
+
+export function useGetVoice<TData = Awaited<ReturnType<typeof getVoice>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVoice>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVoice>>,
+          TError,
+          Awaited<ReturnType<typeof getVoice>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVoice<TData = Awaited<ReturnType<typeof getVoice>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVoice>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVoice>>,
+          TError,
+          Awaited<ReturnType<typeof getVoice>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVoice<TData = Awaited<ReturnType<typeof getVoice>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVoice>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVoice<TData = Awaited<ReturnType<typeof getVoice>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVoice>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetVoiceQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveVoiceUrl = () => {
+
+
+
+
+  return `/api/voice`
+}
+
+export const saveVoice = async (voiceUpdate: VoiceUpdate, options?: Parameters<typeof customFetch>[1]): Promise<VoiceStatus> => {
+
+  return customFetch<VoiceStatus>(getSaveVoiceUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(voiceUpdate)
+  }
+);}
+
+
+
+
+
+export const getSaveVoiceMutationKey = () => ['saveVoice'] as const;
+
+export const getSaveVoiceMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveVoice>>, TError,SaveVoiceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveVoice>>, TError,SaveVoiceMutationVariables, TContext> => {
+
+const mutationKey = getSaveVoiceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveVoice>>, SaveVoiceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveVoice(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveVoiceMutationResult = NonNullable<Awaited<ReturnType<typeof saveVoice>>>
+    export type SaveVoiceMutationBody = BodyType<VoiceUpdate>
+    export type SaveVoiceMutationError = ErrorType<unknown>
+    export type SaveVoiceMutationVariables = {data: BodyType<VoiceUpdate>}
+
+    export const useSaveVoice = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveVoice>>, TError,SaveVoiceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveVoice>>,
+        TError,
+        SaveVoiceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveVoiceMutationOptions(options), queryClient);
+    }
+
+export const getSynthesizeUrl = () => {
+
+
+
+
+  return `/api/voice/speech`
+}
+
+export const synthesize = async (speechInput: SpeechInput, options?: Parameters<typeof customFetch>[1]): Promise<Synthesize200> => {
+
+  return customFetch<Synthesize200>(getSynthesizeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(speechInput)
+  }
+);}
+
+
+
+
+
+export const getSynthesizeMutationKey = () => ['synthesize'] as const;
+
+export const getSynthesizeMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof synthesize>>, TError,SynthesizeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof synthesize>>, TError,SynthesizeMutationVariables, TContext> => {
+
+const mutationKey = getSynthesizeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof synthesize>>, SynthesizeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  synthesize(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SynthesizeMutationResult = NonNullable<Awaited<ReturnType<typeof synthesize>>>
+    export type SynthesizeMutationBody = BodyType<SpeechInput>
+    export type SynthesizeMutationError = ErrorType<unknown>
+    export type SynthesizeMutationVariables = {data: BodyType<SpeechInput>}
+
+    export const useSynthesize = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof synthesize>>, TError,SynthesizeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof synthesize>>,
+        TError,
+        SynthesizeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSynthesizeMutationOptions(options), queryClient);
+    }
 
 export const getGetSettingsUrl = () => {
 

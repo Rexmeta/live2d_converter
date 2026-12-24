@@ -2,38 +2,154 @@ import React from "react";
 import { useFocusEffect } from "expo-router";
 import { Platform } from "react-native";
 import { WebView } from "react-native-webview";
+import { useAuth } from "@clerk/expo";
+import {
+  getGetVoiceQueryKey,
+  synthesize,
+  useGetVoice,
+  type VoiceChoice,
+} from "@workspace/api-client-react";
+import { speechPanel } from "./speechPanel";
+import colors from "@/constants/colors";
 
-// The server embeds only escaped JSON data and the local, versioned player script.
+export const voiceKey = (id: string) => [...getGetVoiceQueryKey(), id];
 export const MotionPlayer = React.memo(function MotionPlayer({
   html,
 }: {
   html: string;
 }) {
+  const { userId } = useAuth();
+  const voice = useGetVoice({
+    query: { queryKey: voiceKey(userId ?? ""), enabled: !!userId },
+  });
+  const selection =
+    userId && voice.data?.available ? voice.data.selection : undefined;
+  return (
+    <SpeechFrame
+      key={userId + JSON.stringify(selection)}
+      html={html}
+      selection={selection}
+    />
+  );
+});
+
+type Message = { type: string; id?: number; cancel?: number; text?: string };
+export function SpeechFrame({
+  html = "",
+  selection,
+}: {
+  html?: string;
+  selection?: VoiceChoice;
+}) {
   const web = React.useRef<HTMLIFrameElement>(null);
   const native = React.useRef<{
     injectJavaScript(script: string): void;
   } | null>(null);
+  const active = React.useRef(false);
+  const pending = React.useRef<{
+    id: number;
+    controller: AbortController;
+  } | null>(null);
+  const content = React.useMemo(
+    () => speechPanel(html, selection),
+    [html, selection],
+  );
+  const source = React.useMemo(
+    () => ({
+      html: content,
+      baseUrl: `https://${process.env.EXPO_PUBLIC_DOMAIN}/`,
+    }),
+    [content],
+  );
   useFocusEffect(
-    React.useCallback(
-      () => () => {
+    React.useCallback(() => {
+      active.current = true;
+      return () => {
+        active.current = false;
+        pending.current?.controller.abort();
+        pending.current = null;
         if (Platform.OS === "web")
-          web.current?.contentWindow?.postMessage("iru-stop-inputs", "*");
+          web.current?.contentWindow?.postMessage(
+            "iru-stop-inputs",
+            window.origin,
+          );
         else
           native.current?.injectJavaScript(
-            "window.IruMotion?.pause(true);true;",
+            "if(window.IruMotion)IruMotion.pause(true);else stopAudio();true;",
           );
-      },
-      [],
-    ),
+      };
+    }, []),
   );
+  const handle = React.useCallback(
+    async (message: Message) => {
+      if (!active.current || !selection || message?.type !== "iru-speech")
+        return;
+      const { id, text, cancel } = message;
+      if (cancel && pending.current?.id === cancel) {
+        pending.current.controller.abort();
+        pending.current = null;
+        return;
+      }
+      if (
+        !id ||
+        !Number.isSafeInteger(id) ||
+        typeof text !== "string" ||
+        pending.current
+      )
+        return;
+      const controller = new AbortController();
+      pending.current = { id, controller };
+      const respond = (result: { wav: string } | { error: string }) => {
+        if (controller.signal.aborted || !active.current) return;
+        const payload = { type: "iru-speech-result", id, ...result };
+        if (Platform.OS === "web")
+          web.current?.contentWindow?.postMessage(payload, window.origin);
+        else
+          native.current?.injectJavaScript(
+            `window.receiveSpeech?.(${JSON.stringify(payload)});true;`,
+          );
+      };
+      try {
+        respond(
+          await synthesize(
+            {
+              text,
+              selection,
+              mode: html ? "avatar" : "preview",
+              confirmed: true,
+            },
+            { signal: controller.signal },
+          ),
+        );
+      } catch (e) {
+        respond({
+          error:
+            (e as { data?: { message?: string } })?.data?.message ??
+            "연결을 확인하고 다시 시도하세요.",
+        });
+      } finally {
+        if (pending.current?.controller === controller) pending.current = null;
+      }
+    },
+    [html, selection],
+  );
+  React.useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const listen = (e: MessageEvent) => {
+      if (e.source === web.current?.contentWindow && e.origin === window.origin)
+        void handle(e.data);
+    };
+    window.addEventListener("message", listen);
+    return () => window.removeEventListener("message", listen);
+  }, [handle]);
   if (Platform.OS === "web")
     return (
       <iframe
         ref={web}
-        title="Iru Scene · 음성 및 동작 제어"
-        allow="microphone; camera"
+        title={html ? "Iru Scene · 음성 및 동작 제어" : "음성 미리듣기"}
+        allow={html ? "microphone; camera; autoplay" : "autoplay"}
         style={{ border: 0, width: "100%", height: "100%" }}
-        srcDoc={html}
+        srcDoc={content}
       />
     );
   return (
@@ -42,11 +158,21 @@ export const MotionPlayer = React.memo(function MotionPlayer({
         native.current = instance;
       }}
       originWhitelist={["*"]}
-      source={{ html, baseUrl: `https://${process.env.EXPO_PUBLIC_DOMAIN}/` }}
-      style={{ flex: 1, backgroundColor: "#10101b" }}
+      source={source}
+      onMessage={(e) => {
+        try {
+          void handle(JSON.parse(e.nativeEvent.data));
+        } catch {
+          /* Ignore unrelated WebView messages. */
+        }
+      }}
+      style={{
+        flex: 1,
+        backgroundColor: html ? colors.light.night : colors.light.base,
+      }}
       allowsInlineMediaPlayback
       mediaPlaybackRequiresUserAction={false}
       nestedScrollEnabled
     />
   );
-});
+}

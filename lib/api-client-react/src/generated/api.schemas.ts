@@ -5,6 +5,72 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type SpeechInputMode = typeof SpeechInputMode[keyof typeof SpeechInputMode];
+
+
+export const SpeechInputMode = {
+  preview: 'preview',
+  avatar: 'avatar',
+} as const;
+
+export type VoiceChoiceModel = typeof VoiceChoiceModel[keyof typeof VoiceChoiceModel];
+
+
+export const VoiceChoiceModel = {
+  'gpt-audio-mini': 'gpt-audio-mini',
+  'gpt-audio': 'gpt-audio',
+} as const;
+
+export type VoiceChoiceVoice = typeof VoiceChoiceVoice[keyof typeof VoiceChoiceVoice];
+
+
+export const VoiceChoiceVoice = {
+  alloy: 'alloy',
+  ash: 'ash',
+  coral: 'coral',
+  echo: 'echo',
+  sage: 'sage',
+  shimmer: 'shimmer',
+} as const;
+
+export type VoiceChoiceSpeed = typeof VoiceChoiceSpeed[keyof typeof VoiceChoiceSpeed];
+
+
+export const VoiceChoiceSpeed = {
+  '08': 0.8,
+  NUMBER_1: 1,
+  '12': 1.2,
+} as const;
+
+export interface VoiceChoice {
+  model: VoiceChoiceModel;
+  voice: VoiceChoiceVoice;
+  speed: VoiceChoiceSpeed;
+}
+
+export interface SpeechInput {
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  text: string;
+  selection: VoiceChoice;
+  mode: SpeechInputMode;
+  confirmed: boolean;
+}
+
+/**
+ * Empty object disconnects the voice
+ */
+export interface VoiceUpdate {
+  selection?: VoiceChoice;
+}
+
+export interface VoiceStatus {
+  available: boolean;
+  selection?: VoiceChoice;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -72,4 +138,8 @@ export interface PuppetInput {
   name: string;
   description: string;
 }
+
+export type Synthesize200 = {
+  wav: string;
+};
 

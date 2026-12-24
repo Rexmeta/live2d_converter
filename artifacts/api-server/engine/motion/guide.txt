@@ -27,6 +27,7 @@ IruAgent.command({state:'thinking',gesture:'listen'})
 await IruAgent.speak(audioBlob) // TTS 음성 Blob 또는 원격 AI 음성 MediaStream. 브라우저에서 사용자 클릭 후 재생하세요.
 IruAgent.stop() // 연결 해제. 제공한 MediaStream 트랙의 종료는 호출자 책임입니다.
 IruAgent.current // idle, listening, thinking, speaking
+이루 앱 실행 화면에서만 IruAgent.command({reply:'안녕하세요!'})로 음성 탭에 답변을 준비할 수 있습니다. 사용자가 직접 유료 발화 버튼을 눌러야 합성됩니다. 오프라인 ZIP에는 서버 연결이 없으므로 speak로 직접 오디오를 제공하세요.
 window.addEventListener('iru-state',e=>console.log(e.detail))
 iframe 사용 시 동일 출처의 HTTPS 부모에서만 {type:'iru-agent',action:{state:'listening'}} 메시지 전달 가능. 예:
 frame.contentWindow.postMessage({type:'iru-agent', action:{emotion:'happy',gesture:'nod'}},location.origin)

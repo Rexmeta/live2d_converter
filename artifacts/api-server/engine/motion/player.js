@@ -247,6 +247,7 @@ function pause(value) {
 }
 $("pause").onclick = () => pause(!paused);
 function stopAudio() {
+  window.dispatchEvent(new Event("iru-audio-stop"));
   window.IruAgent?.state("idle");
   requestId++;
   demo = false;
@@ -256,13 +257,46 @@ function stopAudio() {
     mic.getTracks().forEach((t) => t.stop());
     mic = null;
   }
-  if (source) source.disconnect();
+  if (source) {
+    if (source.buffer) {
+      source.onended = null;
+      source.stop();
+    }
+    source.disconnect();
+  }
   source = null;
   director.resetVoice();
   $("mic").textContent = "마이크 켜기";
   $("hint").textContent = "드래그로 시선 이동 · 탭으로 윙크";
   $("meter").value = 0;
   status("");
+}
+// Reserve the audio input on a user gesture, before the async voice response.
+async function prepareSpeech() {
+  stopAudio();
+  endReplay();
+  pause(false);
+  audio.hidden = true;
+  const ticket = requestId;
+  await setup();
+  if (ticket !== requestId) return;
+  IruAgent.state("thinking");
+  return async (bytes, speed) => {
+    const decoded = await actx.decodeAudioData(bytes);
+    if (ticket !== requestId) return;
+    const node = actx.createBufferSource();
+    node.buffer = decoded;
+    node.playbackRate.value = speed;
+    node.connect(analyser);
+    node.connect(actx.destination);
+    node.onended = () => {
+      if (ticket === requestId) stopAudio();
+    };
+    node.start();
+    source = node;
+    IruAgent.state("speaking");
+    $("hint").textContent = "AI 음성 재생 중";
+  };
 }
 async function setup() {
   if (!actx) {
@@ -333,8 +367,10 @@ $("file").onchange = async (e) => {
   audio.src = resource = URL.createObjectURL(file);
   audio.hidden = false;
   e.target.value = "";
+  const ticket = requestId;
   try {
     await setup();
+    if (ticket !== requestId) return;
     connectFile();
     await audio.play();
   } catch {

@@ -69,6 +69,55 @@ export const GetPuppetJobResponse = zod.object({
 })
 
 
+export const GetVoiceResponse = zod.object({
+  "available": zod.boolean(),
+  "selection": zod.object({
+  "model": zod.enum(['gpt-audio-mini', 'gpt-audio']),
+  "voice": zod.enum(['alloy', 'ash', 'coral', 'echo', 'sage', 'shimmer']),
+  "speed": zod.union([zod.literal(0.8),zod.literal(1),zod.literal(1.2)])
+}).optional()
+})
+
+
+export const SaveVoiceBody = zod.object({
+  "selection": zod.object({
+  "model": zod.enum(['gpt-audio-mini', 'gpt-audio']),
+  "voice": zod.enum(['alloy', 'ash', 'coral', 'echo', 'sage', 'shimmer']),
+  "speed": zod.union([zod.literal(0.8),zod.literal(1),zod.literal(1.2)])
+}).optional()
+}).describe('Empty object disconnects the voice')
+
+export const SaveVoiceResponse = zod.object({
+  "available": zod.boolean(),
+  "selection": zod.object({
+  "model": zod.enum(['gpt-audio-mini', 'gpt-audio']),
+  "voice": zod.enum(['alloy', 'ash', 'coral', 'echo', 'sage', 'shimmer']),
+  "speed": zod.union([zod.literal(0.8),zod.literal(1),zod.literal(1.2)])
+}).optional()
+})
+
+
+export const synthesizeBodyTextMin = 1;
+export const synthesizeBodyTextMax = 300;
+
+
+
+export const SynthesizeBody = zod.object({
+  "text": zod.string().min(synthesizeBodyTextMin).max(synthesizeBodyTextMax),
+  "selection": zod.object({
+  "model": zod.enum(['gpt-audio-mini', 'gpt-audio']),
+  "voice": zod.enum(['alloy', 'ash', 'coral', 'echo', 'sage', 'shimmer']),
+  "speed": zod.union([zod.literal(0.8),zod.literal(1),zod.literal(1.2)])
+}),
+  "mode": zod.enum(['preview', 'avatar']),
+  "confirmed": zod.boolean()
+})
+
+export const SynthesizeResponse = zod.object({
+  "wav": zod.string()
+})
+
+
 export const GetSettingsResponse = zod.object({
   "configured": zod.boolean()
 })

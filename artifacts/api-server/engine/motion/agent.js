@@ -32,6 +32,9 @@ function agentBridge() {
     if (Array.isArray(cmd.gaze)) IruMotion.look(...cmd.gaze);
     if (cmd.pose) IruMotion.set(cmd.pose);
     if (cmd.camera) lens.set(cmd.camera);
+    // Queue text for review only. Agent commands never authorize paid audio.
+    if (typeof cmd.reply === "string")
+      window.dispatchEvent(new CustomEvent("iru-reply", { detail: cmd.reply }));
   }
   async function speak(value) {
     const stream =
@@ -92,7 +95,7 @@ function agentBridge() {
     if (
       e.origin === "null" ||
       e.source !== parent ||
-      e.origin !== location.origin ||
+      e.origin !== window.origin ||
       e.data?.type !== "iru-agent"
     )
       return;

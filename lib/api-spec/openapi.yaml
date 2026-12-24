@@ -61,6 +61,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PuppetResult'
+  /voice:
+    get:
+      operationId: getVoice
+      responses:
+        '200':
+          description: Server availability and account selection
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoiceStatus'}
+    put:
+      operationId: saveVoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoiceUpdate'
+      responses:
+        '200':
+          description: Updated account selection
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoiceStatus'}
+  /voice/speech:
+    post:
+      operationId: synthesize
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpeechInput'
+      responses:
+        '200':
+          description: Base64 WAV audio
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [wav]
+                properties:
+                  wav: {type: string}
   /settings:
     get:
       operationId: getSettings
@@ -83,6 +125,32 @@ paths:
                 $ref: '#/components/schemas/Settings'
 components:
   schemas:
+    SpeechInput:
+      type: object
+      required: [text, selection, mode, confirmed]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 300}
+        selection: {$ref: '#/components/schemas/VoiceChoice'}
+        mode: {type: string, enum: [preview, avatar]}
+        confirmed: {type: boolean}
+    VoiceUpdate:
+      type: object
+      description: Empty object disconnects the voice
+      properties:
+        selection: {$ref: '#/components/schemas/VoiceChoice'}
+    VoiceChoice:
+      type: object
+      required: [model, voice, speed]
+      properties:
+        model: {type: string, enum: [gpt-audio-mini, gpt-audio]}
+        voice: {type: string, enum: [alloy, ash, coral, echo, sage, shimmer]}
+        speed: {type: number, enum: [0.8, 1, 1.2]}
+    VoiceStatus:
+      type: object
+      required: [available]
+      properties:
+        available: {type: boolean}
+        selection: {$ref: '#/components/schemas/VoiceChoice'}
     HealthStatus:
       type: object
       properties:
