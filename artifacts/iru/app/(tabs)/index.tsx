@@ -1,6 +1,5 @@
 import { AvatarSetup, defaults, bgColors } from "@/components/AvatarSetup";
 import { MotionPlayer } from "@/components/MotionPlayer";
-import { RemixDraft } from "@/components/remixDraft";
 import React, { useState } from "react";
 import {
   View,
@@ -33,18 +32,17 @@ import { useRouter } from "expo-router";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { readArt, sample, saveCard } from "@/components/studioFiles";
 import colors from "@/constants/colors";
-import { labels, issue, reviewPart, move } from "@/components/landmarks";
+import { labels, issue, reviewPoint, move } from "@/components/landmarks";
 import { LandmarkSurface } from "@/components/LandmarkSurface";
 
 const c = colors.light;
 const tips = [
   "PNG, JPG, WebP, GIF, BMP, TIFF, AVIF를 지원합니다. 움직이는 이미지는 첫 장을 사용합니다. 여러 명이라면 한 명만 남도록 잘라 주세요.",
   "한 명의 정면 사진이나 그림을 선택하세요. 범위와 화풍을 설정하고 배경이 제거된 캐릭터를 확인합니다. AI 완성만 별도 비용이 발생합니다.",
-  "파츠 합성본에서 눈과 입, 턱 위치를 확인하세요. 점을 드래그하거나 원하는 위치를 누르세요. 눈 크기는 양쪽에 적용됩니다.",
-  "복원한 파츠는 1시간 동안 조정할 수 있습니다. ZIP을 풀고 index.html을 열면 카메라와 음성을 제어할 수 있습니다.",
+  "캐릭터에서 눈과 입, 턱 위치를 확인하세요. 점을 드래그하거나 원하는 위치를 누르세요. 눈 크기는 양쪽에 적용됩니다.",
+  "동작 기준점은 1시간 동안 조정할 수 있습니다. ZIP을 풀고 index.html을 열면 카메라와 음성을 제어할 수 있습니다.",
 ];
 export default function Studio() {
-  const { draft, setDraft } = React.useContext(RemixDraft);
   const { isSignedIn } = useAuth(),
     router = useRouter();
   const inset = useSafeAreaInsets(),
@@ -65,8 +63,6 @@ export default function Studio() {
     [result, setResult] = useState<{
       zip: string;
       model: string;
-      packId?: string;
-      sourcesZip?: string;
     }>({ zip: "", model: "" });
   const [crop, setCrop] = useState<{
     uri: string;
@@ -78,7 +74,6 @@ export default function Studio() {
   const [saved, setSaved] = useState(false);
   const [history, setHistory] = useState<Entry[]>([]);
   const [advice, setAdvice] = useState("");
-  const changed = points.some((v, i) => initial[i] !== v);
   const [options, updateOptions] = useState(defaults);
   const [character, setCharacter] = useState<{
     uri: string;
@@ -164,14 +159,14 @@ export default function Studio() {
       setNote("갤러리에서 이미지를 다시 선택하세요.");
     }
   }
-  async function run(sources = false) {
+  async function run() {
     if (problem) return;
     if (!name.trim()) {
       setNote("캐릭터 이름을 입력하세요.");
       return;
     }
     if (stage !== 2 && !isSignedIn) {
-      setNote("내 파츠를 저장하려면 로그인하세요.");
+      setNote("아바타를 생성하려면 로그인하세요.");
       router.push("/settings");
       return;
     }
@@ -195,10 +190,7 @@ export default function Studio() {
     }
     try {
       if (stage === 2) {
-        await saveCard(
-          sources ? result.sourcesZip! : result.zip,
-          `${name.trim()}-${sources ? "Layers" : "Iru-Scene"}`,
-        );
+        await saveCard(result.zip, `${name.trim()}-Iru-Scene`);
         setSaved(true);
         return;
       }
@@ -217,12 +209,11 @@ export default function Studio() {
             volume: options.volume,
             backdrop: options.backdrop,
             scenery:
-              stage === 1 && !changed && options.backdrop === "custom"
+              stage === 1 && options.backdrop === "custom"
                 ? options.scenery
                 : undefined,
             image: sourceId ? "" : image,
             masterId: sourceId || undefined,
-            repair: !sourceId || changed,
             name: name.trim(),
             description,
             points: positions,
@@ -260,7 +251,7 @@ export default function Studio() {
         return;
       }
       if (
-        (!stage || changed) &&
+        !stage &&
         data?.points?.length === 11 &&
         data.preview &&
         data.width &&
@@ -274,7 +265,7 @@ export default function Studio() {
           height: data.height,
         });
         setInitial(data.points);
-        setActive(reviewPart(data.message));
+        setActive(reviewPoint(data.message));
         setReview(data.review ? data.message.split(".")[0] : "");
         setPoints(data.points);
       }
@@ -413,7 +404,7 @@ export default function Studio() {
                 {
                   [
                     checking ? "캐릭터 확인" : "Iru Studio",
-                    busy ? "장면 생성 중" : "파츠 보정",
+                    busy ? "장면 생성 중" : "동작 기준점",
                     "장면 미리보기",
                   ][stage]
                 }
@@ -426,89 +417,8 @@ export default function Studio() {
               s.round,
             )}
           </View>
-          {draft && (
-            <View
-              style={{
-                backgroundColor: c.base,
-                borderRadius: 16,
-                padding: 16,
-                gap: 12,
-              }}
-            >
-              <Text style={s.tint}>새 참고 그림 · {draft.name}</Text>
-              <Image
-                resizeMode="contain"
-                style={{ height: 118, width: "100%" }}
-                source={{ uri: draft.uri }}
-              />
-              <Text style={s.meta}>
-                적용하면 현재 작업이 교체돼요. 필요한 ZIP은 먼저 저장하세요.
-              </Text>
-              <View style={s.row}>
-                {button(
-                  "참고 그림 적용",
-                  () => {
-                    clear();
-                    setName(draft.name);
-                    setDescription(draft.description);
-                    setArt({
-                      uri: draft.uri,
-                      width: draft.width,
-                      height: draft.height,
-                    });
-                    setDraft(undefined);
-                  },
-                  <Text style={s.tint}>참고 그림 적용</Text>,
-                  { padding: 10 },
-                )}
-                {button(
-                  "취소",
-                  () => setDraft(undefined),
-                  <Text style={s.small}>취소</Text>,
-                  { padding: 10 },
-                )}
-              </View>
-            </View>
-          )}
-          {!checking &&
-            stage !== 1 &&
-            button(
-              "파츠 조합 열기",
-              () =>
-                router.push({
-                  pathname: "/library",
-                  params: {
-                    source: result.packId || "",
-                    visit: String(Date.now()),
-                  },
-                }),
-              <>
-                <Feather name="layers" size={20} color={c.accent2} />
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={s.tint}>
-                    {result.packId
-                      ? "이 캐릭터로 새 조합 만들기"
-                      : "파츠 라이브러리 · 조합 마법사"}
-                  </Text>
-                  <Text style={s.meta}>
-                    {result.packId
-                      ? "독립 파츠 저장 완료 · 다른 캐릭터와 섞어 보세요"
-                      : "생성한 파츠는 내 계정에 자동 저장돼요"}
-                  </Text>
-                </View>
-                {icon("chevron-right", 18, c.soft)}
-              </>,
-              {
-                backgroundColor: c.base,
-                padding: 14,
-                borderRadius: 16,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 12,
-              },
-            )}
           <View style={s.steps}>
-            {["설정", "캐릭터", "보정", "아바타"].map((label, i) => (
+            {["설정", "캐릭터", "기준점", "아바타"].map((label, i) => (
               <React.Fragment key={label}>
                 {i > 0 && icon("chevron-right", 14, c.soft)}
                 <Text
@@ -692,8 +602,8 @@ export default function Studio() {
             <>
               <Text style={s.label}>이 캐릭터로 라이브 아바타를 만들까요?</Text>
               <Text style={s.meta}>
-                머리카락과 옷의 경계, 신체 범위를 확인하세요. 배경은 별도
-                레이어이며 캐릭터에 합쳐지지 않습니다.
+                머리카락과 옷의 경계, 신체 범위를 확인하세요. 배경은 별도로
+                변경할 수 있습니다.
               </Text>
               {button(
                 "설정 변경",
@@ -762,64 +672,23 @@ export default function Studio() {
             </>
           ) : stage === 1 && busy ? (
             <Text style={s.meta}>
-              생성 기록에서 파츠별 진행 상황을 확인하세요.
+              생성 기록에서 단계별 진행 상황을 확인하세요.
             </Text>
           ) : stage === 1 ? (
             <>
               <View style={s.row}>
-                <Text style={s.label}>
-                  {masterId ? "파츠 합성본" : "원본"} · 기준점 확인
-                </Text>
+                <Text style={s.label}>캐릭터 · 기준점 확인</Text>
                 {button(
                   "초기화",
-                  () => adjust(initial, reviewPart(review)),
+                  () => adjust(initial, reviewPoint(review)),
                   <Text style={s.tint}>위치 초기화</Text>,
                   { padding: 6 },
                 )}
               </View>
-              {
-                <View style={{ gap: 8 }}>
-                  <Text style={s.meta}>
-                    원본과 복원 결과를 비교하세요. 눈과 입 크기나 위치를 바꾸면
-                    원본을 다시 분석합니다. 머리카락과 장식 경계는 추정값입니다.
-                  </Text>
-                  <View style={s.row}>
-                    {[
-                      character
-                        ? { uri: character.uri }
-                        : art.uri
-                          ? { uri: art.uri }
-                          : sample,
-                      { uri: crop?.uri },
-                      {
-                        uri:
-                          "data:image/jpeg;base64," +
-                          [...history]
-                            .reverse()
-                            .find(
-                              (e) => e.text.startsWith("눈 감기") && e.image,
-                            )?.image,
-                      },
-                    ].map((source, i) => (
-                      <View key={i} style={{ width: "32%", gap: 6 }}>
-                        <Image
-                          resizeMode="contain"
-                          style={{
-                            width: "100%",
-                            height: 120,
-                            borderRadius: 8,
-                            backgroundColor: c.surface,
-                          }}
-                          source={source}
-                        />
-                        <Text style={[s.meta, { textAlign: "center" }]}>
-                          {["캐릭터", "복원 · 발음", "눈 감기"][i]}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              }
+              <Text style={s.meta}>
+                눈·입·턱의 중심을 드래그해 맞추세요. 그림은 그대로 두고 움직임의
+                기준만 바꿉니다.
+              </Text>
               {!!review && (
                 <Text style={[s.meta, { color: c.accent2 }]}>
                   {review} · 표시된 위치가 맞으면 바로 생성해도 됩니다.
@@ -907,14 +776,6 @@ export default function Studio() {
               report={setNote}
             />
           )}
-          {stage === 2 &&
-            result.sourcesZip &&
-            button(
-              "파츠 원본 저장",
-              () => run(true),
-              <Text style={s.tint}>파츠 원본 저장 · 좌표 + 투명 PNG</Text>,
-              s.chip,
-            )}
           {stage === 2 && saved && (
             <Text style={[s.meta, { color: c.accent2 }]}>
               {Platform.OS === "web"
@@ -956,15 +817,11 @@ export default function Studio() {
                   {
                     [
                       checking
-                        ? "이 캐릭터로 파츠 복원"
+                        ? "동작 기준점 찾기"
                         : options.complete
                           ? "AI로 캐릭터 완성 · 유료 1회"
                           : "배경 제거 및 캐릭터 준비",
-                      problem
-                        ? "기준점을 확인하세요"
-                        : changed
-                          ? "수정한 위치로 다시 복원"
-                          : "실시간 장면 만들기",
+                      problem ? "기준점을 확인하세요" : "라이브 아바타 생성",
                       "실행 파일 ZIP 저장",
                     ][stage]
                   }

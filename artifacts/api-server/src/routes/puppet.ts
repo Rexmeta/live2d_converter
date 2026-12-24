@@ -6,9 +6,7 @@ import { randomUUID } from "node:crypto";
 import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
 import { requireAuth, type AuthedRequest } from "../middlewares/requireAuth";
-import { partsRouter, storePack } from "./parts";
 const router = Router();
-router.use("/parts", partsRouter(engine));
 const root = resolve(import.meta.dirname, "..");
 const base = resolve(root, "../../.cache/puppet");
 
@@ -25,7 +23,6 @@ type Result = {
 };
 type Job = {
   original?: string;
-  art?: { plan: Record<string, unknown>; items: unknown; base: unknown };
   userId: string;
   stage: string;
   history: Entry[];
@@ -50,7 +47,6 @@ function engine(
   input: unknown,
   timeout: number,
   script: string,
-  progress?: (text: string) => void,
 ): Promise<Output> {
   return mkdtemp(join(tmpdir(), "puppet-")).then((dir) =>
     new Promise<Output>((ok, no) => {
@@ -81,12 +77,6 @@ function engine(
           }
         },
       );
-      child.stderr?.on("data", (chunk) => {
-        if (String(chunk).includes("PIX_EYES"))
-          progress?.("홍채와 흰자 분리 · 가려진 피부색 복원");
-        if (String(chunk).includes("PIX_HAIR"))
-          progress?.("머리카락과 목 경계 보완 · 눈 감기 확인");
-      });
       child.stdin?.on("error", no);
       child.stdin?.end(JSON.stringify(input));
     }).finally(() => rm(dir, { recursive: true, force: true })),
@@ -110,12 +100,7 @@ function proofs(job: Job, output: Output) {
     );
   delete output.proof;
 }
-async function generate(
-  data: PuppetInput,
-  job: Job,
-  id: string,
-  art?: Job["art"],
-) {
+async function generate(data: PuppetInput, job: Job, id: string) {
   if (!data.masterId) {
     job.stage = "prepare";
     job.advice =
@@ -160,7 +145,7 @@ async function generate(
       if (out.error) throw new Failure(out.message, out.error);
     }
     job.original = out.image as string;
-    record(job, "캐릭터 완성 · 확인 후 라이브 파츠를 만듭니다.");
+    record(job, "캐릭터 완성 · 확인 후 동작 기준점을 찾습니다.");
     job.result = {
       prepared: true,
       masterId: id,
@@ -177,50 +162,24 @@ async function generate(
   const previous = jobs.get(data.masterId);
   if (!previous || previous.userId !== job.userId)
     throw new Failure("캐릭터 보관 시간이 지났습니다. 다시 준비하세요.", 410);
-  if (!art || data.repair) {
+  const image = previous.original;
+  if (!image)
+    throw new Failure("캐릭터 보관 시간이 지났습니다. 다시 준비하세요.", 410);
+  if (!data.points.length) {
     job.stage = "portrait";
-    job.advice =
-      "눈·입·턱을 확인하고 한 명의 정면 얼굴과 목이 보이는 이미지를 사용하세요.";
-    const original = previous.original;
-    if (!original)
-      throw new Failure(
-        "원본 보관 시간이 지났습니다. 이미지를 다시 선택하세요.",
-        410,
-      );
-    record(
-      job,
-      data.points.length
-        ? "변경한 기준점으로 원본 다시 복원"
-        : "원본 해상도와 얼굴 위치 분석 · 외부 이미지 API 사용 안 함",
-    );
-    const output = await engine(
-      { image: original, points: data.points },
-      60000,
-      "pixel",
-      (text) => record(job, text),
-    );
-    proofs(job, output);
+    job.advice = "눈과 입이 보이는 정면 캐릭터를 선택하세요.";
+    record(job, "캐릭터 윤곽과 표정 기준점 분석");
+    const output = await engine({ image }, 60000, "pixel");
     if (output.error) throw new Failure(output.message, output.error);
-    job.original = original;
-    job.art = {
-      plan: { pixel: true },
-      items: output.items,
-      base: output.points,
-    };
-    delete output.items;
-    record(
-      job,
-      `원본 기반 레이어 ${Object.keys(job.art.items as object).length}개 복원 · 합성본 확인`,
-    );
+    job.original = image;
+    record(job, "동작 기준점 계산 완료 · 위치를 확인하세요.");
     if (output.message) record(job, output.message, true);
     job.result = { ...output, masterId: id };
     return;
   }
   job.stage = "rig";
-  job.advice =
-    "완성된 개별 레이어는 유지됩니다. 위치 초기화 후 다시 조립하세요.";
-  record(job, "보정한 레이어와 카메라 기준점 정렬");
-  record(job, "코드 모션 · 기준점과 레이어 연결, 음성·제스처 컨트롤 생성");
+  job.advice = "눈·입·턱이 캐릭터 안에 있는지 확인하고 위치를 조정하세요.";
+  record(job, "단일 표면에 표정·시선·음성 제어 연결");
   let scenery: string | undefined;
   if (data.backdrop === "custom") {
     if (!data.scenery) throw new Failure("배경 이미지를 선택하세요.");
@@ -238,43 +197,20 @@ async function generate(
   );
   const built = await engine(
     {
-      mode: "build",
       volume: !!data.volume,
       backdrop: data.backdrop,
       scenery,
-      ...art,
+      image,
       points: data.points,
       name: data.name,
       description: data.description,
     },
     110000,
     "studio",
-    (text) => record(job, text),
   );
   proofs(job, built);
   if (built.error) throw new Failure(built.message, built.error);
-  record(job, "파츠 원본 PNG 및 좌표 데이터 제작 완료");
-  let packId: string | undefined;
-  try {
-    packId = await storePack(
-      job.userId,
-      data.name,
-      built.pack as Parameters<typeof storePack>[2],
-    );
-    record(
-      job,
-      `내 라이브러리 · 독립 파츠 ${(built.pack as { thumbs: string[] }).thumbs.filter(Boolean).length}개 저장 완료`,
-    );
-  } catch {
-    record(
-      job,
-      "파츠 저장 실패 · ZIP은 정상입니다. 같은 기준 그림에서 다시 조립해 주세요.",
-      true,
-    );
-  }
   job.result = {
-    packId,
-    sourcesZip: built.sourcesZip,
     points: data.points,
     message: "",
     zip: built.zip as string,
@@ -390,15 +326,6 @@ router.post(
     res.set("Cache-Control", "no-store");
     {
       const { userId } = req as AuthedRequest;
-      let art: Job["art"];
-      if (points.length) {
-        const source = jobs.get(parsed.data.masterId ?? "");
-        if (!source?.art || source.userId !== userId) {
-          fail("보관 시간이 지났습니다. 원본을 다시 선택하세요.", 410);
-          return;
-        }
-        art = source.art;
-      }
       const id = randomUUID();
       const job: Job = {
         userId,
@@ -407,7 +334,7 @@ router.post(
         updated: Date.now(),
       };
       jobs.set(id, job);
-      generate(parsed.data, job, id, art)
+      generate(parsed.data, job, id)
         .catch((err) => {
           job.failure =
             err instanceof Failure

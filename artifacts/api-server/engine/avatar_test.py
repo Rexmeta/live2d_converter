@@ -3,18 +3,20 @@ import base64, io, json, zipfile
 from collections import Counter
 from pathlib import Path
 from prepare import prepare
-from pixel import reconstruct
+from pixel import analyze
 from studio import studio
 
 
 def exercise(raw,scope,style,volume):
     char=prepare(dict(image=raw,scope=scope,style=style))
     assert 'items' not in char
-    art=reconstruct(char['image'])
-    result=studio(dict(items=art['items'],points=art['points'],base=art['points'],name='studio',volume=volume,backdrop='mint'),{})
+    art=analyze(char['image'])
+    result=studio(dict(image=char['image'],points=art['points'],name='studio',volume=volume,backdrop='mint'))
     with zipfile.ZipFile(io.BytesIO(base64.b64decode(result['zip']))) as z:
         assert not z.testzip() and z.read('index.html').decode()==result['model']
         rig=json.loads(z.read('source/rig.json'))
+        assert rig['version']==2 and rig['texture']==art['preview']
+        assert not {'items','layers','order'}.intersection(rig)
         assert rig['background']=='mint' and ('volume' in rig)==volume
         assert ('3D/character.obj' in z.namelist())==volume
         if volume:

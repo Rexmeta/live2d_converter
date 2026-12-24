@@ -6,7 +6,7 @@ import numpy as np
 import onnxruntime as ort
 from PIL import Image,ImageOps,UnidentifiedImageError
 from portrait import face_box,photo_face,normalize
-from library import encode
+from master import encode
 from master import thumbnail
 ROOT=Path(__file__).resolve().parents[3]/'.cache/puppet'
 cv.setNumThreads(1)

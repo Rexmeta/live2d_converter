@@ -11,7 +11,6 @@ import type { PuppetInputStyle } from './puppetInputStyle';
 
 export interface PuppetInput {
   image: string;
-  repair?: boolean;
   scope?: PuppetInputScope;
   style?: PuppetInputStyle;
   complete?: boolean;

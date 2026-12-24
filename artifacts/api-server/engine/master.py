@@ -6,3 +6,8 @@ def thumbnail(image):
     flat=Image.new('RGB',img.size,'#484258');flat.paste(img,mask=img.getchannel('A'))
     buf=io.BytesIO();flat.save(buf,'JPEG',quality=88)
     return base64.b64encode(buf.getvalue()).decode()
+
+def encode(image):
+    buf = io.BytesIO()
+    image.save(buf, 'PNG')
+    return base64.b64encode(buf.getvalue()).decode()

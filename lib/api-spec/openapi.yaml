@@ -24,67 +24,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
-  /parts:
-    get:
-      operationId: partLibrary
-      responses:
-        '200':
-          description: Personal library
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [packs, recipes]
-                properties:
-                  packs:
-                    type: array
-                    items:
-                      type: object
-                      required: [id, name, tags, shape, slots]
-                      properties:
-                        id: {type: string}
-                        name: {type: string}
-                        tags: {type: string}
-                        shape: {type: array, items: {type: number}}
-                        slots: {type: array, items: {type: integer}}
-                  recipes:
-                    type: array
-                    items: {$ref: '#/components/schemas/Mix'}
-  /parts/thumbs:
-    get:
-      operationId: partThumbs
-      parameters:
-        - name: ids
-          in: query
-          required: true
-          schema: {type: string}
-      responses:
-        '200':
-          description: Visible parts only
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  type: object
-                  required: [id, thumbs]
-                  properties:
-                    id: {type: string}
-                    thumbs: {type: array, items: {type: string}}
-  /parts/mix:
-    post:
-      operationId: mixParts
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/Mix'}
-      responses:
-        '200':
-          description: Preview or scene
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/PuppetResult'}
   /puppet:
     post:
       operationId: makePuppet
@@ -96,7 +35,7 @@ paths:
               $ref: '#/components/schemas/PuppetInput'
       responses:
         '200':
-          description: detected parts or interactive scene
+          description: animation landmarks or interactive scene
           content:
             application/json:
               schema:
@@ -144,15 +83,6 @@ paths:
                 $ref: '#/components/schemas/Settings'
 components:
   schemas:
-    Mix:
-      type: object
-      required: [name, description, sources, color]
-      properties:
-        name: {type: string, maxLength: 80}
-        description: {type: string, maxLength: 4000}
-        sources: {type: array, minItems: 28, maxItems: 28, items: {type: string, maxLength: 64}}
-        color: {type: string, enum: [original, mint, violet, rose, ocean]}
-        build: {type: boolean}
     HealthStatus:
       type: object
       properties:
@@ -173,8 +103,6 @@ components:
         points: {type: array, items: {type: number}}
         message: {type: string}
         zip: {type: string}
-        packId: {type: string}
-        sourcesZip: {type: string}
         model: {type: string}
         masterId: {type: string}
         preview: {type: string}
@@ -200,7 +128,6 @@ components:
       required: [image, name, description, points]
       properties:
         image: {type: string}
-        repair: {type: boolean}
         scope: {type: string, enum: [original,face,upper,full]}
         style: {type: string, enum: [original,cartoon,illustration]}
         complete: {type: boolean}

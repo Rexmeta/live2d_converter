@@ -1,8 +1,7 @@
-"""Build a portable motion scene directly from the registered pixel layers."""
+"""Build a portable motion scene directly from the approved continuous character surface."""
 import base64,json
 from pathlib import Path
-import numpy as np
-from independent import NAMES,ORDER,REQUIRED
+from master import encode
 import io,zipfile
 def archive(files):
     buf=io.BytesIO()
@@ -15,21 +14,16 @@ def archive(files):
 ASSETS=Path(__file__).with_name('motion')
 
 
-def package(stack,bundle,name,options=None):
-    options=options or {}
-    layers=bundle['layers']
-    items={NAMES.index(n):v for n,v in layers['items'].items()}
-    if not REQUIRED.issubset(items):raise ValueError('눈·입·얼굴·몸통을 선택한 뒤 다시 만들어 주세요.')
-    mouth=np.array(dict(stack)['Mouth']);pixels=mouth[mouth[:,:,3]>100,:3]
-    tone=np.median(pixels,axis=0) if len(pixels) else [85,49,65]
-    rig=dict(version=1,name=name[:80],size=layers['size'],anchors=layers['anchors'],order=[i for i in ORDER if i in items],items=items,ink='#'+''.join('%02x'%int(v) for v in tone))
+def package(image,points,name,options):
+    w,h=image.size
+    anchors=[v*(h if i in (1,3,5,7) else w) for i,v in enumerate(points)]
+    rig=dict(version=2,name=name[:80],size=image.size,anchors=anchors,texture=encode(image))
     rig['background']=options.get('backdrop') or 'studio'
     rig['scenery']=options.get('scenery') if rig['background']=='custom' else None
     meshes={}
     if options.get('volume'):
         from volume import build_volume
-        from studio import preview
-        rig['volume'],meshes=build_volume(preview(stack),layers['anchors'])
+        rig['volume'],meshes=build_volume(image,anchors)
     payload=json.dumps(rig,ensure_ascii=True,separators=(',',':'),allow_nan=False).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
     scripts={file:(ASSETS/file).read_text() for file in ('motion.js','volume.js','surface.js','camera.js','renderer.js','player.js')}
     html=(ASSETS/'player.html').read_text().replace('/*__ENGINE__*/','\n'.join(scripts.values())).replace('__RIG__',payload)

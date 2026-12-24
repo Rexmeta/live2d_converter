@@ -5,32 +5,6 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-export type MixColor = typeof MixColor[keyof typeof MixColor];
-
-
-export const MixColor = {
-  original: 'original',
-  mint: 'mint',
-  violet: 'violet',
-  rose: 'rose',
-  ocean: 'ocean',
-} as const;
-
-export interface Mix {
-  /** @maxLength 80 */
-  name: string;
-  /** @maxLength 4000 */
-  description: string;
-  /**
-     * @minItems 28
-     * @maxItems 28
-     * @items.maxLength 64
-     */
-  sources: string[];
-  color: MixColor;
-  build?: boolean;
-}
-
 export interface HealthStatus {
   status: string;
 }
@@ -50,8 +24,6 @@ export interface PuppetResult {
   points: number[];
   message: string;
   zip: string;
-  packId?: string;
-  sourcesZip?: string;
   model: string;
   masterId?: string;
   preview?: string;
@@ -98,7 +70,6 @@ export const PuppetInputBackdrop = {
 
 export interface PuppetInput {
   image: string;
-  repair?: boolean;
   scope?: PuppetInputScope;
   style?: PuppetInputStyle;
   complete?: boolean;
@@ -111,26 +82,4 @@ export interface PuppetInput {
   description: string;
   points: number[];
 }
-
-export type PartLibrary200PacksItem = {
-  id: string;
-  name: string;
-  tags: string;
-  shape: number[];
-  slots: number[];
-};
-
-export type PartLibrary200 = {
-  packs: PartLibrary200PacksItem[];
-  recipes: Mix[];
-};
-
-export type PartThumbsParams = {
-  ids: string;
-};
-
-export type PartThumbs200Item = {
-  id: string;
-  thumbs: string[];
-};
 

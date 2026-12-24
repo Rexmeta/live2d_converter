@@ -12,7 +12,7 @@ export function issue(p: number[]) {
   if (p[7] <= p[5]) return "턱 중심을 입 아래, 얼굴의 맨 아래쪽에 놓으세요.";
   return "";
 }
-export function reviewPart(message: string) {
+export function reviewPoint(message: string) {
   if (message.includes("왼쪽 눈")) return 0;
   if (message.includes("오른쪽 눈")) return 1;
   return message.includes("입 위치") ? 2 : 0;

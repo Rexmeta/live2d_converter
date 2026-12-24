@@ -53,6 +53,7 @@ function makeMesh(rig) {
         depth * Math.sin(turn);
       const py = y - chin + depth * p.pitch * 0.15 + jaw * p.jaw * g * 0.023;
       const X =
+        (p.hair || 0) * g * .047 * ease((Math.abs(x-cx)/g-.48)/.6) * head +
         px * co -
         py * si +
         cx -

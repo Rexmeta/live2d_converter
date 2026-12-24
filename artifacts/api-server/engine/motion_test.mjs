@@ -117,3 +117,49 @@ assert(
     articulation(4800).open < 0.4,
 );
 console.log("Tracking, camera mesh orientation and lip articulation passed");
+
+// A series of control changes must not alter the source or accumulate drift.
+const { expressionField, blank } = runInNewContext(
+  ["motion", "renderer"]
+    .map((n) =>
+      readFileSync(new URL(`motion/${n}.js`, import.meta.url), "utf8"),
+    )
+    .join("\n") + ";({expressionField,blank})",
+  {
+    ImageData: class {
+      constructor(data) {
+        this.data = data;
+      }
+    },
+  },
+);
+const source = {
+  data: Uint8ClampedArray.from({ length: 160 * 160 * 4 }, (_, i) =>
+    i % 4 === 3 ? 255 : i % 233,
+  ),
+};
+const reference = source.data.slice();
+const field = expressionField(
+  { size: [160, 160], anchors: [45, 60, 115, 60, 80, 102, 80, 126, 17, 11] },
+  source,
+);
+for (const channel of [
+  "lid",
+  "wink",
+  "jaw",
+  "lookX",
+  "lookY",
+  "smile",
+  "round",
+  "brow",
+  "wide",
+]) {
+  const pose = blank();
+  pose[channel] = 1;
+  assert.notDeepEqual(field.apply(pose).data, reference, channel);
+  assert.deepEqual(field.apply(blank()).data, reference, channel);
+}
+assert.deepEqual(source.data, reference);
+console.log(
+  "Nine continuous expression controls and exact neutral reset passed",
+);

@@ -13,7 +13,7 @@ IruMotion.gesture('nod')
 IruMotion.gesture([[0,{}],[0.4,{tilt:.5,brow:.8}],[1,{}]])
 IruMotion.reset()
 IruMotion.channels 배열에서 모든 제어 이름 확인. 시간 단위 초, 제어 범위 -1~1 (입 열기·눈 감기·윙크 0~1).
-source/rig.json: 파츠별 PNG 데이터와 위치, 애니메이션 기준점. motion.js: 음성 분석과 동작 곡선. renderer.js: 레이어 변형. player.js: 상호작용.
+source/rig.json: 단일 캐릭터 텍스처와 동작 기준점. motion.js: 음성 분석과 동작 곡선. renderer.js: 연속 표면의 표정과 시선 계산. player.js: 상호작용.
 수정 시 source/player.html의 /*__ENGINE__*/을 motion.js, volume.js, surface.js, camera.js, renderer.js, player.js 순서로 합친 코드로, __RIG__를 rig.json 내용으로 교체하세요. 신뢰할 수 있는 데이터만 사용하세요.
 
 카메라 탭: 드래그로 이동하고 휠·핀치로 확대합니다. 좌우 시점은 그림의 깊이를 추정한 제한적 회전입니다. 기기 카메라는 얼굴 감지를 지원하는 환경에서는 얼굴을, 그 외에는 중앙에 맞춘 영역을 추적합니다. 탭을 바꾸어도 켜져 있습니다. 끄기 또는 일시 정지로 종료합니다. 카메라 이동도 동작 JSON에 기록됩니다.

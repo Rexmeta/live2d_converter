@@ -38,6 +38,7 @@ function volumeMesh(rig) {
       const dx = (x - cx) * (1 + p.breath * 0.02 * shoulder),
         dy = y - chin + g * p.jaw * 0.026 * jaw;
       const X =
+        (p.hair || 0) * g * .047 * ease((Math.abs(x-cx)/g-.48)/.6) * head +
         dx * Math.cos(r) -
         dy * Math.sin(r) +
         cx -
