@@ -321,6 +321,9 @@ importers:
       expo-sms:
         specifier: ~58.0.3
         version: 58.0.3(expo@58.1.4)
+      expo-speech:
+        specifier: ~58.0.4
+        version: 58.0.4(expo@58.1.4)
       expo-splash-screen:
         specifier: ~58.0.15
         version: 58.0.15(expo@58.1.4)(typescript@6.0.3)
@@ -4073,6 +4076,11 @@ packages:
 
   expo-sms@58.0.3:
     resolution: {integrity: sha512-Gx8/hvtGjZfdJ+m6eKSVzMAZ8OeVa87J7pYIS6e2Tb4gKKO919CLyo2y1bQXr2btB8TnKEwYP4o6XV5oqvTZ+g==}
+    peerDependencies:
+      expo: '*'
+
+  expo-speech@58.0.4:
+    resolution: {integrity: sha512-AOwi6VkWfLh4OVUlK1bpvMqTgXHVMqcb+sqBu+mHfiCp4DZpsdDC7JGJEterXz7jdF9qPFwqwrtIarA2EaDHuQ==}
     peerDependencies:
       expo: '*'
 
@@ -9777,6 +9785,10 @@ snapshots:
       - typescript
 
   expo-sms@58.0.3(expo@58.1.4):
+    dependencies:
+      expo: 58.1.4(@babel/core@7.29.16)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native-webview@14.0.1(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.16)(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
+
+  expo-speech@58.0.4(expo@58.1.4):
     dependencies:
       expo: 58.1.4(@babel/core@7.29.16)(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native-webview@14.0.1(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.16)(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
 

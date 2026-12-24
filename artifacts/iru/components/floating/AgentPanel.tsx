@@ -7,8 +7,10 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
+import * as Speech from "expo-speech";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useGetSettings } from "@workspace/api-client-react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,6 +24,27 @@ const c = colors.light;
 const blank = { question: "", answer: "" };
 const builtin = "builtin";
 const vendors = { gemini: "Gemini", openai: "ChatGPT", anthropic: "Claude" };
+type RecognitionResult = {
+  isFinal: boolean;
+  0: { transcript: string };
+};
+type RecognitionEvent = {
+  resultIndex: number;
+  results: ArrayLike<RecognitionResult>;
+};
+type RecognitionError = { error: string };
+type BrowserRecognition = {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((event: RecognitionEvent) => void) | null;
+  onerror: ((event: RecognitionError) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+type BrowserRecognitionConstructor = new () => BrowserRecognition;
 const styles = StyleSheet.create({
   frame: { flex: 1, backgroundColor: c.night },
   content: {
@@ -34,6 +57,18 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 8 },
   answer: { color: c.ink, fontSize: 16, lineHeight: 24 },
   status: { color: c.lavender, fontSize: 15, lineHeight: 22 },
+  input: {
+    minHeight: 84,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    color: c.ink,
+    fontSize: 16,
+    textAlignVertical: "top",
+  },
 });
 export function AgentPanel({
   user,
@@ -64,6 +99,10 @@ export function AgentPanel({
   const [selected, setSelected] = useState(-1);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [voiceMode, setVoiceMode] = useState(true);
+  const [listening, setListening] = useState(false);
+  const input = useRef<React.ElementRef<typeof TextInput>>(null);
+  const recognition = useRef<BrowserRecognition | null>(null);
   const job = useRef<AbortController | null>(null);
   const running = useRef(false);
   const handoff = useRef("");
@@ -78,6 +117,79 @@ export function AgentPanel({
   const name = (value: string) =>
     value === builtin ? `이루 · ${vendor}` : value;
   const choices = proposal ? candidates(proposal) : [];
+  function speak(text: string) {
+    if (!voiceMode || !text.trim()) return;
+    const spoken = text.replace(/\s+/g, " ");
+    void Speech.stop().finally(() =>
+      Speech.speak(spoken, { language: "ko-KR" }),
+    );
+  }
+  function stopVoiceInput() {
+    const current = recognition.current;
+    recognition.current = null;
+    setListening(false);
+    try {
+      current?.stop();
+    } catch {
+      /* Recognition may already have ended. */
+    }
+  }
+  function startVoiceInput() {
+    if (busy) return;
+    setNote("");
+    if (Platform.OS === "web") {
+      const browser = window as typeof window & {
+        SpeechRecognition?: BrowserRecognitionConstructor;
+        webkitSpeechRecognition?: BrowserRecognitionConstructor;
+      };
+      const Recognition =
+        browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+      if (Recognition) {
+        try {
+          stopVoiceInput();
+          const current = new Recognition();
+          current.lang = "ko-KR";
+          current.interimResults = false;
+          current.maxAlternatives = 1;
+          current.onresult = (event) => {
+            const transcript = Array.from(event.results)
+              .slice(event.resultIndex)
+              .filter((result) => result.isFinal)
+              .map((result) => result[0].transcript)
+              .join(" ")
+              .trim();
+            if (transcript)
+              setText((previous) =>
+                `${previous.trim()} ${transcript}`.trim(),
+              );
+          };
+          current.onerror = () => {
+            setNote("마이크를 사용할 수 없습니다. 권한과 브라우저 설정을 확인하세요.");
+            setListening(false);
+            recognition.current = null;
+          };
+          current.onend = () => {
+            setListening(false);
+            recognition.current = null;
+          };
+          recognition.current = current;
+          setListening(true);
+          current.start();
+          return;
+        } catch {
+          recognition.current = null;
+          setListening(false);
+          setNote("음성 입력을 시작하지 못했습니다. 마이크 권한을 확인하세요.");
+          return;
+        }
+      }
+      setNote("이 브라우저는 음성 입력을 지원하지 않습니다. 문장을 입력해 주세요.");
+      input.current?.focus();
+      return;
+    }
+    setNote("키보드가 열리면 마이크 버튼을 눌러 말하세요.");
+    input.current?.focus();
+  }
   function reset(message: string, preserveResult = false) {
     if (!preserveResult) handoff.current = "";
     ticket.current++;
@@ -89,6 +201,8 @@ export function AgentPanel({
     setNote(handoff.current || message);
   }
   function clear() {
+    stopVoiceInput();
+    void Speech.stop();
     reset("");
     setPrevious(blank);
     setText("");
@@ -97,6 +211,8 @@ export function AgentPanel({
     const sub = AppState.addEventListener("change", (state) => {
       if (state !== "active") {
         ticket.current++;
+        stopVoiceInput();
+        void Speech.stop();
         if (!running.current) {
           reset("잠금 또는 화면 전환으로 대화와 대기 작업을 지웠습니다.", true);
           setPrevious(blank);
@@ -107,6 +223,8 @@ export function AgentPanel({
     return () => {
       ticket.current++;
       sub.remove();
+      recognition.current?.abort();
+      void Speech.stop();
       job.current?.abort();
     };
   }, []);
@@ -127,6 +245,7 @@ export function AgentPanel({
   }
   async function send(test: boolean) {
     if (job.current || running.current) return;
+    stopVoiceInput();
     Keyboard.dismiss();
     if (!active()) return reset("화면 잠금을 해제한 뒤 다시 시도하세요.");
     const next = test ? (custom ? host.trim() : builtin) : provider;
@@ -169,14 +288,17 @@ export function AgentPanel({
         setPrevious({ question: request, answer: describe(a) });
         setText("");
         setProposal(a);
+        speak(describe(a));
         if (candidates(a).length === 1) setSelected(0);
       }
     } catch (e) {
-      if (!controller.signal.aborted)
-        reset(
+      if (!controller.signal.aborted) {
+        const message =
           (e as { data?: { message?: string } })?.data?.message ??
-            "연결 또는 응답 형식을 확인하세요. 번호와 일정 시간을 정확히 입력해 다시 요청하세요. 실행하지 않았습니다.",
-        );
+          "연결 또는 응답 형식을 확인하세요. 번호와 일정 시간을 정확히 입력해 다시 요청하세요. 실행하지 않았습니다.";
+        reset(message);
+        speak(message);
+      }
     } finally {
       clearTimeout(timer);
       if (job.current === controller) {
@@ -202,11 +324,13 @@ export function AgentPanel({
         () => ticket.current === id,
       );
       setNote(handoff.current);
+      speak(handoff.current);
     } catch {
-      setNote(
+      const message =
         "열지 못했습니다. 잠금·권한·앱 설치 및 팝업 설정을 확인하거나 다른 앱을 선택하세요.\n" +
-          describe(proposal),
-      );
+        describe(proposal);
+      setNote(message);
+      speak(message);
     } finally {
       running.current = false;
       setExecuting(false);
@@ -318,6 +442,13 @@ export function AgentPanel({
                 <Text selectable style={styles.answer}>
                   {describe(proposal)}
                 </Text>
+                {voiceMode && (
+                  <Btn
+                    title="답변 다시 듣기"
+                    kind="quiet"
+                    onPress={() => speak(describe(proposal))}
+                  />
+                )}
                 {choices.some((v) => v.label.includes("검색")) && (
                   <Text style={ui.meta}>
                     직접 열 수 없는 앱입니다. 스토어에서 찾아보세요.
@@ -363,20 +494,64 @@ export function AgentPanel({
             )}
             {(!proposal || proposal.kind === "reply") && (
               <Card>
-                <Field
-                  testID="agent-text"
-                  label="무엇을 도와드릴까요?"
-                  multiline
-                  maxLength={600}
-                  editable={!busy}
-                  value={text}
-                  onChangeText={setText}
-                  placeholder="서울역까지 길 찾아줘"
-                />
+                <View style={styles.row}>
+                  <Text style={[ui.label, { flex: 1 }]}>
+                    {voiceMode ? "음성 대화" : "텍스트 대화"}
+                  </Text>
+                  <Btn
+                    title={voiceMode ? "음성 응답 켜짐" : "음성 응답 꺼짐"}
+                    kind="quiet"
+                    onPress={() => {
+                      if (voiceMode) void Speech.stop();
+                      setVoiceMode((enabled) => !enabled);
+                    }}
+                  />
+                </View>
+                {voiceMode && (
+                  <Text style={ui.meta}>
+                    {Platform.OS === "web"
+                      ? "마이크 버튼으로 말하면 요청을 입력합니다. AI 답변은 기기 음성으로 읽습니다. 인식은 브라우저에서 처리됩니다."
+                      : "마이크 버튼을 누른 뒤 키보드 받아쓰기 마이크로 말하세요. 인식은 키보드 서비스가 처리하고 AI 답변은 기기 음성으로 읽습니다."}
+                  </Text>
+                )}
+                <View style={{ gap: 6 }}>
+                  <Text style={ui.label}>무엇을 도와드릴까요?</Text>
+                  <TextInput
+                    ref={input}
+                    testID="agent-text"
+                    accessibilityLabel="무엇을 도와드릴까요?"
+                    multiline
+                    maxLength={600}
+                    editable={!busy}
+                    value={text}
+                    onChangeText={setText}
+                    placeholder="서울역까지 길 찾아줘"
+                    placeholderTextColor={c.soft}
+                    style={styles.input}
+                  />
+                </View>
+                <View style={styles.row}>
+                  <Btn
+                    title={listening ? "듣는 중… 중지" : "마이크로 말하기"}
+                    kind="quiet"
+                    disabled={busy}
+                    onPress={() =>
+                      listening ? stopVoiceInput() : startVoiceInput()
+                    }
+                  />
+                  <Btn
+                    title="텍스트로 입력"
+                    kind="quiet"
+                    disabled={busy}
+                    onPress={() => {
+                      stopVoiceInput();
+                      input.current?.focus();
+                    }}
+                  />
+                </View>
                 <Text style={ui.meta}>
-                  키보드 마이크로 받아쓰거나 직접 입력하세요. 음성 권한은 키보드
-                  설정에서 관리합니다. 예: 유튜브 열기, 내일 오후 3시 회의 등록,
-                  전화번호와 문자 초안 요청
+                  예: 유튜브 열기, 내일 오후 3시 회의 등록, 전화번호와 문자 초안
+                  요청. 외부 앱 실행은 계속 확인 후 진행합니다.
                 </Text>
                 <Text style={ui.meta}>
                   {provider === builtin
