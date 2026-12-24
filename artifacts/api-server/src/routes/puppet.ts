@@ -316,6 +316,17 @@ router.post(
       res.status(status).json({ model: "", zip: "", message });
     if (!parsed.success) {
       const field = parsed.error.issues[0].path[0];
+      req.log.warn(
+        {
+          fields: parsed.error.issues.map((i) => ({
+            path: i.path.join("."),
+            code: i.code,
+          })),
+          contentType: req.headers["content-type"],
+          bodyType: typeof req.body,
+        },
+        "Invalid avatar request",
+      );
       return void fail(
         field === "scenery"
           ? "4.5MB 이하 배경 이미지를 선택하세요."
