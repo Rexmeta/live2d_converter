@@ -1,3 +1,4 @@
+import { AvatarSetup, defaults, bgColors } from "@/components/AvatarSetup";
 import { MotionPlayer } from "@/components/MotionPlayer";
 import { RemixDraft } from "@/components/remixDraft";
 import React, { useState } from "react";
@@ -37,8 +38,8 @@ import { LandmarkSurface } from "@/components/LandmarkSurface";
 
 const c = colors.light;
 const tips = [
-  "PNG, JPG, WebP, GIF, BMP, TIFF, AVIF를 지원합니다. 움직이는 이미지는 첫 장을 사용합니다. 여러 대상이 있으면 중앙의 주요 대상 하나를 참고합니다.",
-  "원본을 다시 그리지 않고 얼굴과 머리카락을 분리합니다. 정면 일러스트에 적합합니다.",
+  "PNG, JPG, WebP, GIF, BMP, TIFF, AVIF를 지원합니다. 움직이는 이미지는 첫 장을 사용합니다. 여러 명이라면 한 명만 남도록 잘라 주세요.",
+  "한 명의 정면 사진이나 그림을 선택하세요. 범위와 화풍을 설정하고 배경이 제거된 캐릭터를 확인합니다. AI 완성만 별도 비용이 발생합니다.",
   "파츠 합성본에서 눈과 입, 턱 위치를 확인하세요. 점을 드래그하거나 원하는 위치를 누르세요. 눈 크기는 양쪽에 적용됩니다.",
   "복원한 파츠는 1시간 동안 조정할 수 있습니다. ZIP을 풀고 index.html을 열면 카메라와 음성을 제어할 수 있습니다.",
 ];
@@ -78,6 +79,13 @@ export default function Studio() {
   const [history, setHistory] = useState<Entry[]>([]);
   const [advice, setAdvice] = useState("");
   const changed = points.some((v, i) => initial[i] !== v);
+  const [options, updateOptions] = useState(defaults);
+  const [character, setCharacter] = useState<{
+    uri: string;
+    width: number;
+    height: number;
+    id: string;
+  }>();
   const [masterId, setMasterId] = useState("");
   React.useEffect(
     () => () => {
@@ -96,7 +104,8 @@ export default function Studio() {
       : stage
         ? Math.min(425, screen.height * 0.47)
         : Math.min(390, Math.max(260, screen.height * 0.395));
-  const display = stage && crop ? crop : art;
+  const checking = !stage && !!character;
+  const display = stage && crop ? crop : (character ?? art);
   const scale = Math.min(width / display.width, height / display.height);
   const w = display.width * scale,
     h = display.height * scale;
@@ -121,6 +130,8 @@ export default function Studio() {
     );
   }
   const clear = () => {
+    setCharacter(undefined);
+    updateOptions((o) => ({ ...o, complete: false }));
     setInitial([]);
     setReview("");
     setHistory([]);
@@ -167,14 +178,20 @@ export default function Studio() {
     setNote("");
     setBusy(true);
     let reading = stage !== 2;
-    let prefix: Entry[] = stage ? history : [];
+    let prefix: Entry[] = stage || checking ? history : [];
     const event = (text: string, warning = false) => {
       prefix = [...prefix, { at: Date.now(), text, warning }];
       setHistory(prefix);
     };
     if (stage !== 2) {
       setAdvice("");
-      event(stage ? "기준점 적용" : "원본 픽셀 분석");
+      event(
+        stage
+          ? "기준점 적용"
+          : checking
+            ? "완성 캐릭터 승인"
+            : "배경 제거 요청",
+      );
     }
     try {
       if (stage === 2) {
@@ -185,15 +202,24 @@ export default function Studio() {
         setSaved(true);
         return;
       }
-      const image = stage ? "" : await readArt(art.uri, art.file);
+      const image = stage || checking ? "" : await readArt(art.uri, art.file);
       reading = false;
-      if (!stage && (!image || image.length > 11500000)) {
+      if (!stage && !checking && (!image || image.length > 11500000)) {
         setNote("8MB 이하 이미지를 선택하세요.");
         return;
       }
       const submit = (positions: number[], sourceId = masterId) =>
         request.mutateAsync({
           data: {
+            scope: options.scope,
+            style: options.style,
+            complete: !sourceId && options.complete,
+            volume: options.volume,
+            backdrop: options.backdrop,
+            scenery:
+              stage === 1 && !changed && options.backdrop === "custom"
+                ? options.scenery
+                : undefined,
             image: sourceId ? "" : image,
             masterId: sourceId || undefined,
             repair: !sourceId || changed,
@@ -217,6 +243,22 @@ export default function Studio() {
         return current;
       };
       const data = await settle(await submit(points));
+      if (
+        data.prepared &&
+        data.preview &&
+        data.width &&
+        data.height &&
+        data.masterId
+      ) {
+        setCharacter({
+          uri: "data:image/png;base64," + data.preview,
+          width: data.width,
+          height: data.height,
+          id: data.masterId,
+        });
+        setMasterId(data.masterId);
+        return;
+      }
       if (
         (!stage || changed) &&
         data?.points?.length === 11 &&
@@ -331,7 +373,7 @@ export default function Studio() {
     <View style={{ flex: 1, backgroundColor: c.night }}>
       <StatusBar style="light" />
       <KeyboardAwareScrollViewCompat
-        key={stage}
+        key={checking ? "character" : stage}
         bottomOffset={22}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
@@ -343,12 +385,17 @@ export default function Studio() {
         <View style={{ width, gap: 16 }}>
           <View style={s.row}>
             <View style={s.inline}>
-              {stage ? (
+              {stage || checking ? (
                 button(
                   "뒤로",
                   () => {
                     if (stage === 2) {
                       setResult({ zip: "", model: "" });
+                      setNote("");
+                    } else if (stage === 1 && character) {
+                      setPoints([]);
+                      setCrop(undefined);
+                      setMasterId(character.id);
                       setNote("");
                     } else clear();
                   },
@@ -365,7 +412,7 @@ export default function Studio() {
               <Text style={s.brand}>
                 {
                   [
-                    "Iru Studio",
+                    checking ? "캐릭터 확인" : "Iru Studio",
                     busy ? "장면 생성 중" : "파츠 보정",
                     "장면 미리보기",
                   ][stage]
@@ -423,7 +470,8 @@ export default function Studio() {
               </View>
             </View>
           )}
-          {stage !== 1 &&
+          {!checking &&
+            stage !== 1 &&
             button(
               "파츠 조합 열기",
               () =>
@@ -460,39 +508,59 @@ export default function Studio() {
               },
             )}
           <View style={s.steps}>
-            {["이미지 선택", "파츠 보정", "장면 저장"].map((label, i) => (
+            {["설정", "캐릭터", "보정", "아바타"].map((label, i) => (
               <React.Fragment key={label}>
                 {i > 0 && icon("chevron-right", 14, c.soft)}
-                <Text style={[s.meta, i === stage && s.tint]}>
-                  {i + 1}.{" "}
-                  {i === 1 && stage === 1 && busy ? "장면 생성" : label}
+                <Text
+                  style={[
+                    s.meta,
+                    i === (checking ? 1 : stage ? stage + 1 : 0) && s.tint,
+                  ]}
+                >
+                  {i + 1}. {label}
                 </Text>
               </React.Fragment>
             ))}
           </View>
           <View style={[s.stage, { height }]}>
-            <LinearGradient
-              colors={[c.base, c.glow, c.base]}
-              start={{ x: 0.1, y: 0 }}
-              end={{ x: 0.85, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
-            {Array.from({ length: 52 }, (_, i) => (
-              <View
-                key={i}
-                style={{
-                  position: "absolute",
-                  left: `${(i * 37) % 99}%`,
-                  top: `${(i * i * 17 + 7) % 100}%`,
-                  width: i % 4 ? 2 : 4,
-                  aspectRatio: 1,
-                  backgroundColor: c.ink,
-                  borderRadius: 5,
-                  opacity: 0.15 + (i % 5) * 0.09,
-                }}
+            {options.backdrop === "custom" ? (
+              <Image
+                source={{ uri: options.preview }}
+                resizeMode="cover"
+                style={StyleSheet.absoluteFill}
               />
-            ))}
-            {!stage && (
+            ) : options.backdrop !== "studio" ? (
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: bgColors[options.backdrop] },
+                ]}
+              />
+            ) : (
+              <LinearGradient
+                colors={[c.base, c.glow, c.base]}
+                start={{ x: 0.1, y: 0 }}
+                end={{ x: 0.85, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+            )}
+            {options.backdrop === "studio" &&
+              Array.from({ length: 52 }, (_, i) => (
+                <View
+                  key={i}
+                  style={{
+                    position: "absolute",
+                    left: `${(i * 37) % 99}%`,
+                    top: `${(i * i * 17 + 7) % 100}%`,
+                    width: i % 4 ? 2 : 4,
+                    aspectRatio: 1,
+                    backgroundColor: c.ink,
+                    borderRadius: 5,
+                    opacity: 0.15 + (i % 5) * 0.09,
+                  }}
+                />
+              ))}
+            {!stage && !checking && (
               <>
                 <View
                   style={[
@@ -581,7 +649,7 @@ export default function Studio() {
                     onChange={adjust}
                   />
                 )}
-                {!stage && (
+                {!stage && !checking && (
                   <Pressable
                     testID="art"
                     accessibilityLabel="이미지 선택"
@@ -592,7 +660,7 @@ export default function Studio() {
                 )}
               </View>
             )}
-            {!stage && (
+            {!stage && !checking && (
               <>
                 <View
                   style={[s.badge, { position: "absolute", top: 14, left: 14 }]}
@@ -620,7 +688,21 @@ export default function Studio() {
             <GenerationLog entries={history} advice={advice} />
           )}
 
-          {!stage ? (
+          {checking ? (
+            <>
+              <Text style={s.label}>이 캐릭터로 라이브 아바타를 만들까요?</Text>
+              <Text style={s.meta}>
+                머리카락과 옷의 경계, 신체 범위를 확인하세요. 배경은 별도
+                레이어이며 캐릭터에 합쳐지지 않습니다.
+              </Text>
+              {button(
+                "설정 변경",
+                clear,
+                <Text style={s.tint}>범위와 스타일 다시 선택</Text>,
+                s.chip,
+              )}
+            </>
+          ) : !stage ? (
             <>
               <View style={s.row}>
                 <Text style={s.meta}>
@@ -642,6 +724,12 @@ export default function Studio() {
                   <Text style={s.meta}>이미지 / 최대 8MB</Text>
                 )}
               </View>
+              <AvatarSetup
+                options={options}
+                update={updateOptions}
+                disabled={busy}
+                report={setNote}
+              />
               <View style={{ gap: 9 }}>
                 <Text style={s.label}>캐릭터 이름</Text>
                 <TextInput
@@ -667,7 +755,7 @@ export default function Studio() {
                   style={[s.input, { height: 60, textAlignVertical: "top" }]}
                   value={description}
                   onChangeText={setDescription}
-                  placeholder="성격이나 말투를 적어주세요"
+                  placeholder="의상이나 소품 등 원하는 특징을 적어주세요"
                   placeholderTextColor={c.soft}
                 />
               </View>
@@ -697,7 +785,11 @@ export default function Studio() {
                   </Text>
                   <View style={s.row}>
                     {[
-                      art.uri ? { uri: art.uri } : sample,
+                      character
+                        ? { uri: character.uri }
+                        : art.uri
+                          ? { uri: art.uri }
+                          : sample,
                       { uri: crop?.uri },
                       {
                         uri:
@@ -721,7 +813,7 @@ export default function Studio() {
                           source={source}
                         />
                         <Text style={[s.meta, { textAlign: "center" }]}>
-                          {["원본", "복원 · 발음", "눈 감기"][i]}
+                          {["캐릭터", "복원 · 발음", "눈 감기"][i]}
                         </Text>
                       </View>
                     ))}
@@ -806,14 +898,14 @@ export default function Studio() {
               </Text>
             </>
           )}
-          {!stage && (
-            <View style={{ gap: 7 }}>
-              <Text style={s.label}>실시간 장면 만들기</Text>
-              <Text style={s.meta}>
-                원본에서 눈과 입, 머리카락을 분리합니다. 위치를 확인한 뒤
-                카메라로 구도를 잡고 목소리와 터치로 캐릭터를 움직여 보세요.
-              </Text>
-            </View>
+          {(checking || stage === 1) && !busy && (
+            <AvatarSetup
+              sceneOnly
+              options={options}
+              update={updateOptions}
+              disabled={busy}
+              report={setNote}
+            />
           )}
           {stage === 2 &&
             result.sourcesZip &&
@@ -863,7 +955,11 @@ export default function Studio() {
                 <Text style={s.action}>
                   {
                     [
-                      "원본 분석 및 파츠 복원",
+                      checking
+                        ? "이 캐릭터로 파츠 복원"
+                        : options.complete
+                          ? "AI로 캐릭터 완성 · 유료 1회"
+                          : "배경 제거 및 캐릭터 준비",
                       problem
                         ? "기준점을 확인하세요"
                         : changed
@@ -889,7 +985,11 @@ export default function Studio() {
             <Text style={[s.meta, { textAlign: "center" }]}>
               {stage
                 ? "1시간 동안 위치를 다시 조정할 수 있습니다."
-                : "로그인 필요 · 외부 이미지 생성 비용 없음"}
+                : checking
+                  ? "완성 이미지를 사용하며 추가 생성 비용은 없습니다."
+                  : options.complete
+                    ? "이미지 편집 1회 · Replit 크레딧 사용"
+                    : "로그인 필요 · 외부 이미지 생성 비용 없음"}
             </Text>
           )}
           {!busy && !!history.length && (

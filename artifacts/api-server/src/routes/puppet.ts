@@ -116,11 +116,72 @@ async function generate(
   id: string,
   art?: Job["art"],
 ) {
+  if (!data.masterId) {
+    job.stage = "prepare";
+    job.advice =
+      "한 명의 정면 이미지를 선택해 주세요. 원본 밖 신체는 AI 완성을 켜야 추가됩니다.";
+    record(job, "원본 배경 제거 · 캐릭터 윤곽 검사");
+    const opts = {
+      scope: data.scope ?? "original",
+      style: data.style ?? "original",
+    };
+    let out = await engine(
+      { ...opts, image: data.image, reference: !!data.complete },
+      45000,
+      "prepare",
+    );
+    proofs(job, out);
+    if (out.error) throw new Failure(out.message, out.error);
+    if (data.complete) {
+      record(job, "AI로 부족한 범위와 화풍 완성 중 · 이미지 편집 1회");
+      let image: string;
+      try {
+        const { completeCharacter } =
+          await import("@workspace/integrations-openai-ai-server");
+        image = await completeCharacter(
+          out.image as string,
+          opts.scope,
+          opts.style,
+          data.description,
+        );
+      } catch {
+        throw new Failure(
+          "AI로 캐릭터를 완성하지 못했습니다. 잠시 후 다시 시도하거나 AI 완성을 끄고 원본 범위를 선택하세요.",
+          502,
+        );
+      }
+      record(job, "완성 이미지 수신 · 배경 재분리와 구도 검사");
+      out = await engine(
+        { image, scope: opts.scope, style: "original" },
+        45000,
+        "prepare",
+      );
+      proofs(job, out);
+      if (out.error) throw new Failure(out.message, out.error);
+    }
+    job.original = out.image as string;
+    record(job, "캐릭터 완성 · 확인 후 라이브 파츠를 만듭니다.");
+    job.result = {
+      prepared: true,
+      masterId: id,
+      preview: job.original,
+      width: out.width,
+      height: out.height,
+      points: [],
+      message: out.message,
+      model: "",
+      zip: "",
+    };
+    return;
+  }
+  const previous = jobs.get(data.masterId);
+  if (!previous || previous.userId !== job.userId)
+    throw new Failure("캐릭터 보관 시간이 지났습니다. 다시 준비하세요.", 410);
   if (!art || data.repair) {
     job.stage = "portrait";
     job.advice =
       "눈·입·턱을 확인하고 한 명의 정면 얼굴과 목이 보이는 이미지를 사용하세요.";
-    const original = art ? jobs.get(data.masterId!)?.original : data.image;
+    const original = previous.original;
     if (!original)
       throw new Failure(
         "원본 보관 시간이 지났습니다. 이미지를 다시 선택하세요.",
@@ -160,9 +221,27 @@ async function generate(
     "완성된 개별 레이어는 유지됩니다. 위치 초기화 후 다시 조립하세요.";
   record(job, "보정한 레이어와 카메라 기준점 정렬");
   record(job, "코드 모션 · 기준점과 레이어 연결, 음성·제스처 컨트롤 생성");
+  let scenery: string | undefined;
+  if (data.backdrop === "custom") {
+    if (!data.scenery) throw new Failure("배경 이미지를 선택하세요.");
+    const bg = await engine(
+      { image: data.scenery, background: true },
+      18000,
+      "prepare",
+    );
+    if (bg.error) throw new Failure(bg.message, bg.error);
+    scenery = bg.image as string;
+  }
+  record(
+    job,
+    data.volume ? "3D 입체 메시와 텍스처 생성" : "2D 라이브 표면 생성",
+  );
   const built = await engine(
     {
       mode: "build",
+      volume: !!data.volume,
+      backdrop: data.backdrop,
+      scenery,
       ...art,
       points: data.points,
       name: data.name,
@@ -286,6 +365,8 @@ router.post(
       return void fail("캐릭터 설명을 4,000자 이내로 줄이세요.");
     if ((!image && !parsed.data.masterId) || image.length > 11500000)
       return void fail("8MB 이하 이미지를 선택하세요.");
+    if (points.length && !parsed.data.masterId)
+      return void fail("완성한 캐릭터를 먼저 확인하세요.");
     if (points.length) {
       if (points.length !== fields.length)
         return void fail(

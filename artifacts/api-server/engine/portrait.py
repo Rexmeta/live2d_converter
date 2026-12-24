@@ -71,3 +71,15 @@ def detect(img,root,reasons=None):
     values=[lx/w,ly/h,rx/w,ry/h,mx/w,my/h,mid/w,chin/h,gap*.29/w,gap*.16/w,bw*.50/w]
     if min(values)<.005 or max(values)>.995: reasons.append('기준점이 화면 밖에 있음')
     return [round(float(np.clip(v,.005,.995)),6) for v in values],bool(reasons)
+
+
+def photo_face(im,root):
+    w,h=im.size
+    img=Image.new('RGB',(w,h),'white');img.paste(im,mask=im.getchannel('A'))
+    net=cv.FaceDetectorYN_create(str(root/'photo.onnx'),'',(w,h),.78,.35,100)
+    _,rows=net.detect(cv.cvtColor(np.asarray(img),cv.COLOR_RGB2BGR))
+    if rows is None:return None
+    rows=[row for row in rows if row[-1]>.89 or row[3]<h*.2]
+    if not rows:return None
+    if len(rows)>1:raise ValueError('여러 명의 얼굴이 있습니다. 한 명만 남도록 잘라 주세요.')
+    return rows[0].tolist()

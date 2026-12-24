@@ -8,6 +8,59 @@ document.title = rig.name + " · Iru Scene";
 const status = (text) => {
   $("status").textContent = text;
 };
+const stage = document.querySelector("section");
+const bgOptions = {
+  studio: ["스튜디오", ""],
+  sky: ["하늘", "#b3d8ff"],
+  mint: ["민트", "#a0e4cf"],
+  green: ["그린", "#00c749"],
+  transparent: ["투명", "none"],
+};
+function background(key, custom) {
+  stage.dataset.scene = key;
+  stage.style.background = custom
+    ? `center/cover no-repeat url("${custom}")`
+    : bgOptions[key][1];
+  for (const btn of $("backgrounds").children)
+    btn.setAttribute("aria-pressed", String(btn.dataset.bg === key));
+}
+for (const [key, [label]] of Object.entries(bgOptions)) {
+  const b = document.createElement("button");
+  b.textContent = label;
+  b.dataset.bg = key;
+  b.onclick = () => background(key);
+  $("backgrounds").append(b);
+}
+$("resetBg").onclick = () =>
+  background(
+    rig.background,
+    rig.scenery ? "data:image/jpeg;base64," + rig.scenery : null,
+  );
+$("resetBg").click();
+$("replaceBg").onchange = async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  e.target.value = "";
+  if (
+    file.size > 8 * 1024 * 1024 ||
+    !["image/jpeg", "image/png", "image/webp"].includes(file.type)
+  )
+    return status("8MB 이하 JPG, PNG, WebP 이미지를 선택하세요.");
+  const r = new FileReader();
+  r.onload = async () => {
+    const im = new Image();
+    im.src = r.result;
+    try {
+      await im.decode();
+      background("custom", r.result);
+      status("");
+    } catch {
+      status("배경 이미지를 읽을 수 없습니다.");
+    }
+  };
+  r.readAsDataURL(file);
+};
+if (rig.volume) document.querySelector("header span").textContent = "IRU · 3D";
 let paused = false,
   demo = false,
   render,

@@ -18,6 +18,13 @@ async function renderer(canvas, rig) {
     ctx = flat.getContext("2d"),
     project = sceneSurface(canvas, rig);
   const cells = {};
+  if (rig.volume) {
+    flat.width = 2 * W;
+    const back = new Image();
+    back.src = "data:image/png;base64," + rig.volume.rear;
+    await back.decode();
+    ctx.drawImage(back, W, 0, W, H);
+  }
   await Promise.all(
     Object.entries(rig.items).map(async ([id, [x, y, png]]) => {
       const img = new Image();
@@ -154,6 +161,12 @@ async function renderer(canvas, rig) {
       }
       if (id === 18) cell(id, p.turn * unit * 4, p.pitch * unit * 2);
       else cell(id);
+    }
+    if (rig.volume) {
+      ctx.save();
+      ctx.globalCompositeOperation = "destination-over";
+      ctx.drawImage(flat, W, 0, W, H, 0, 0, W, H);
+      ctx.restore();
     }
     project(flat, p, camera);
   };

@@ -58,15 +58,54 @@ export interface PuppetResult {
   width?: number;
   height?: number;
   review?: boolean;
+  prepared?: boolean;
   job?: string;
   stage?: string;
   history?: PuppetResultHistoryItem[];
   advice?: string;
 }
 
+export type PuppetInputScope = typeof PuppetInputScope[keyof typeof PuppetInputScope];
+
+
+export const PuppetInputScope = {
+  original: 'original',
+  face: 'face',
+  upper: 'upper',
+  full: 'full',
+} as const;
+
+export type PuppetInputStyle = typeof PuppetInputStyle[keyof typeof PuppetInputStyle];
+
+
+export const PuppetInputStyle = {
+  original: 'original',
+  cartoon: 'cartoon',
+  illustration: 'illustration',
+} as const;
+
+export type PuppetInputBackdrop = typeof PuppetInputBackdrop[keyof typeof PuppetInputBackdrop];
+
+
+export const PuppetInputBackdrop = {
+  studio: 'studio',
+  sky: 'sky',
+  mint: 'mint',
+  green: 'green',
+  transparent: 'transparent',
+  custom: 'custom',
+} as const;
+
 export interface PuppetInput {
   image: string;
   repair?: boolean;
+  scope?: PuppetInputScope;
+  style?: PuppetInputStyle;
+  complete?: boolean;
+  volume?: boolean;
+  backdrop?: PuppetInputBackdrop;
+  /** @maxLength 6500000 */
+  scenery?: string;
   masterId?: string;
   name: string;
   description: string;

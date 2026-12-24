@@ -181,6 +181,7 @@ components:
         width: {type: integer}
         height: {type: integer}
         review: {type: boolean}
+        prepared: {type: boolean}
         job: {type: string}
         stage: {type: string}
         history:
@@ -200,6 +201,12 @@ components:
       properties:
         image: {type: string}
         repair: {type: boolean}
+        scope: {type: string, enum: [original,face,upper,full]}
+        style: {type: string, enum: [original,cartoon,illustration]}
+        complete: {type: boolean}
+        volume: {type: boolean}
+        backdrop: {type: string, enum: [studio,sky,mint,green,transparent,custom]}
+        scenery: {type: string, maxLength: 6500000}
         masterId: {type: string}
         name: {type: string}
         description: {type: string}

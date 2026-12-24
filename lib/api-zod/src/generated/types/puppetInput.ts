@@ -5,10 +5,20 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { PuppetInputBackdrop } from './puppetInputBackdrop';
+import type { PuppetInputScope } from './puppetInputScope';
+import type { PuppetInputStyle } from './puppetInputStyle';
 
 export interface PuppetInput {
   image: string;
   repair?: boolean;
+  scope?: PuppetInputScope;
+  style?: PuppetInputStyle;
+  complete?: boolean;
+  volume?: boolean;
+  backdrop?: PuppetInputBackdrop;
+  /** @maxLength 6500000 */
+  scenery?: string;
   masterId?: string;
   name: string;
   description: string;

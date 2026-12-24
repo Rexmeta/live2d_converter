@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import cv2 as cv
 from PIL import Image,ImageOps,UnidentifiedImageError
-from portrait import normalize,detect
+from portrait import normalize,detect,photo_face
 from independent import NAMES,ORDER
 from library import encode
 from master import thumbnail
@@ -31,6 +31,12 @@ def canvas(raw):
 
 
 def locate(im):
+    human=photo_face(im,ROOT)
+    if human:
+        x,y,w,h,lx,ly,rx,ry,nx,ny,x1,y1,x2,y2,confidence=human
+        g=rx-lx;mx=(x1+x2)/2;my=(y1+y2)/2
+        if g>24 and my>max(ly,ry):
+            return [lx,ly,rx,ry,mx,my,x+w*.5,min(im.height-2,max(my+.18*g,y+.975*h)),g*.245,min(.33*g,max(g*.14,abs(x2-x1)*.47)),max(.62*g,min(w*.5,g*1.7))],[]
     reasons=[];p,_=detect(im,ROOT,reasons);w,h=im.size;rgb=np.array(im.convert('RGB'));gray=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
     if '얼굴을 감지하지 못함' in reasons:raise ValueError('한 명의 정면 얼굴을 찾지 못했습니다. 얼굴 중심으로 여백을 줄여 다시 선택하세요.')
     lx,ly,rx,ry,mx,my,cx,cy,r,mr,fw=[v*(h if i in (1,3,5,7) else w) for i,v in enumerate(p)]
@@ -148,10 +154,14 @@ def reconstruct(raw,manual=None):
     # Overlap the neck, side locks and head margins. The neutral composition stays registered.
     print("PIX_HAIR",file=sys.stderr,flush=True)
     cut=cy+.045*g;body=(Y>cut)&visible&(abs(X-cx)<fw*(.56+np.clip((Y-cut)/g,0,1)*1.12))
+    # In full-length shots, sleeves, lower garments and legs extend beyond
+    # the head's horizontal span. They must never follow a hair spring.
+    if h-cy>4*g:
+        body|=visible&((Y>cy+.45*g)|((Y>cy-.2*g)&(abs(X-cx)>1.65*fw)))
     if body.sum()<20:raise ValueError('턱 아래 여백이 부족합니다. 목 일부가 보이는 원본을 사용하세요.')
     clothes=body&(Y>cy+.33*g)
     if h-cy<.60*g or clothes.sum()<.15*g*g:clothes[:]=False;reasons.append('의상이 거의 보이지 않아 의상 파츠 생략')
-    headZone=(Y<=cut)&visible
+    headZone=(Y<=cut)&visible&~body
     side=visible&~body&(abs(X-cx)>fw*(.84+.05*np.sin((Y-ey)/g*3)))&(Y>ey-.62*g)
     side&=~grow(holes,g*.025)
     # Keep an overlapping top band above the eye animation area.
@@ -159,7 +169,7 @@ def reconstruct(raw,manual=None):
     bangs=forehead&(Y<ey-r*(1.22+.28*np.cos((X-cx)/r*2)))
     if bangs.sum()>.08*g*g:put(5,clean,bangs)
     else:bangs[:]=False
-    head=(headZone|(body&(Y<=cut+max(3,.02*g))))&~side&~bangs
+    head=(headZone|(body&(Y<=cut+max(3,.02*g))&(abs(X-cx)<fw)))&~side&~bangs
     # Fill hidden overlap bands so head turns cannot expose transparent seams.
     band=max(3,int(.095*g));headExtra=grow(head,band)&visible&~head&(side|bangs)
     base=heal(clean,headExtra);put(0,base,np.where(head|headExtra,alpha,0))

@@ -364,3 +364,31 @@ mtime_ms = 1798088254223
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/afbfe414-4c16-4302-92d1-1aadbd5b09e8/359ca115-b21c-4c2f-a929-d186d783f23e"
 storage_version_token = "1798088285432020"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "v4PrrIUX8C9LiaORMPV9I"
+uri = "file://generated-artifacts/Iru-Avatar-3D.html"
+type = "html"
+title = "첨부 일러스트 · 3D 라이브 아바타"
+description = "원본 얼굴 범위로 만든 실행판입니다. 카메라 탭에서 회전하고 배경 탭에서 색상과 사진을 변경할 수 있습니다."
+logical_id = "6573f27e-a67a-42dd-aaac-5423cadc0e5c"
+content_hash = "sha256:22cecd03cd507e2246780201fe2c8a6cf6df4b56991ba60b27d2dfa930fde847"
+size = 2285539
+mtime_ms = 1798097488658
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/6573f27e-a67a-42dd-aaac-5423cadc0e5c/d6e87740-3062-4c5c-8015-2536db493bf8"
+storage_version_token = "1798097530193337"
+content_type = "text/html"
+
+[[outputs]]
+id = "f6rDco0kt-yhsNYjIXW1x"
+uri = "file://generated-artifacts/Iru-Avatar-3D.zip"
+type = "unspecified"
+title = "3D 모델과 라이브 실행 파일"
+description = "정적 OBJ·MTL·텍스처 PNG와 실시간 실행용 index.html, 제어 코드 및 설명서입니다."
+logical_id = "ac57d84a-8b51-44dd-838b-65eb06a38af5"
+content_hash = "sha256:14d73c4e7455b3ca3b100439cca6c36ace07036e07f6c016c86847201bc678d1"
+size = 4334876
+mtime_ms = 1798097488662
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/ac57d84a-8b51-44dd-838b-65eb06a38af5/826c5b99-9a0c-4dee-a32a-eeede82a2103"
+storage_version_token = "1798097531589381"
+content_type = "application/octet-stream"

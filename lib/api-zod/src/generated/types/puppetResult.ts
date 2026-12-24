@@ -19,6 +19,7 @@ export interface PuppetResult {
   width?: number;
   height?: number;
   review?: boolean;
+  prepared?: boolean;
   job?: string;
   stage?: string;
   history?: PuppetResultHistoryItem[];

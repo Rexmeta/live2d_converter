@@ -88,6 +88,7 @@ export const MixPartsResponse = zod.object({
   "width": zod.int().optional(),
   "height": zod.int().optional(),
   "review": zod.boolean().optional(),
+  "prepared": zod.boolean().optional(),
   "job": zod.string().optional(),
   "stage": zod.string().optional(),
   "history": zod.array(zod.object({
@@ -100,9 +101,19 @@ export const MixPartsResponse = zod.object({
 })
 
 
+export const makePuppetBodySceneryMax = 6500000;
+
+
+
 export const MakePuppetBody = zod.object({
   "image": zod.string(),
   "repair": zod.boolean().optional(),
+  "scope": zod.enum(['original', 'face', 'upper', 'full']).optional(),
+  "style": zod.enum(['original', 'cartoon', 'illustration']).optional(),
+  "complete": zod.boolean().optional(),
+  "volume": zod.boolean().optional(),
+  "backdrop": zod.enum(['studio', 'sky', 'mint', 'green', 'transparent', 'custom']).optional(),
+  "scenery": zod.string().max(makePuppetBodySceneryMax).optional(),
   "masterId": zod.string().optional(),
   "name": zod.string(),
   "description": zod.string(),
@@ -121,6 +132,7 @@ export const MakePuppetResponse = zod.object({
   "width": zod.int().optional(),
   "height": zod.int().optional(),
   "review": zod.boolean().optional(),
+  "prepared": zod.boolean().optional(),
   "job": zod.string().optional(),
   "stage": zod.string().optional(),
   "history": zod.array(zod.object({
@@ -149,6 +161,7 @@ export const GetPuppetJobResponse = zod.object({
   "width": zod.int().optional(),
   "height": zod.int().optional(),
   "review": zod.boolean().optional(),
+  "prepared": zod.boolean().optional(),
   "job": zod.string().optional(),
   "stage": zod.string().optional(),
   "history": zod.array(zod.object({

@@ -65,7 +65,7 @@ def studio(data,proof):
     proof['장면 합성']=thumbnail(preview(stack))
     bundle=pack(stack,points)
     bundle['tags']='코드 복원 '+bundle['tags']
-    return dict(pack=bundle,message='',points=points,sourcesZip=source_files(stack,points),**package(stack,bundle,data['name']))
+    return dict(pack=bundle,message='',points=points,sourcesZip=source_files(stack,points),**package(stack,bundle,data['name'],data))
 
 if __name__=='__main__':
     proof={}

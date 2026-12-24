@@ -76,16 +76,16 @@ function makeMesh(rig) {
   }
   return { project, indices: new Uint16Array(indices) };
 }
-function gpuSurface(gl, indices) {
+function gpuSurface(gl, indices, solid) {
   const prog = gl.createProgram();
   for (const [type, src] of [
     [
       gl.VERTEX_SHADER,
-      `attribute vec4 point; varying vec2 uv; void main(){uv=point.zw;gl_Position=vec4(point.x*2.-1.,1.-point.y*2.,0.,1.);}`,
+      `attribute vec4 point; attribute vec2 depthLight; varying vec2 uv; varying float light; void main(){light=depthLight.y;uv=point.zw;gl_Position=vec4(point.x*2.-1.,1.-point.y*2.,-depthLight.x,1.);}`,
     ],
     [
       gl.FRAGMENT_SHADER,
-      `precision mediump float;uniform sampler2D image;varying vec2 uv;void main(){gl_FragColor=texture2D(image,uv);}`,
+      `precision mediump float;uniform sampler2D image;varying vec2 uv;varying float light;void main(){gl_FragColor=texture2D(image,uv)*vec4(light,light,light,1.);if(gl_FragColor.a<.01)discard;}`,
     ],
   ]) {
     const sh = gl.createShader(type);
@@ -104,7 +104,13 @@ function gpuSurface(gl, indices) {
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   const pos = gl.getAttribLocation(prog, "point");
   gl.enableVertexAttribArray(pos);
-  gl.vertexAttribPointer(pos, 4, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribPointer(pos, 4, gl.FLOAT, false, solid ? 24 : 0, 0);
+  const dz = gl.getAttribLocation(prog, "depthLight");
+  if (solid) {
+    gl.enableVertexAttribArray(dz);
+    gl.vertexAttribPointer(dz, 2, gl.FLOAT, false, 24, 16);
+    gl.enable(gl.DEPTH_TEST);
+  } else gl.vertexAttrib2f(dz, 0, 1);
   const T = gl.TEXTURE_2D;
   gl.bindTexture(T, gl.createTexture());
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -113,7 +119,7 @@ function gpuSurface(gl, indices) {
   gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   return (image, xy) => {
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.bufferData(gl.ARRAY_BUFFER, xy, gl.DYNAMIC_DRAW);
     gl.texImage2D(T, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
     gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
@@ -121,24 +127,30 @@ function gpuSurface(gl, indices) {
 }
 // Same projected triangles on devices without WebGL. Rasterize into one buffer
 // instead of clipping each triangle separately (which leaves antialias seams).
-function softwareSurface(canvas, indices) {
+function softwareSurface(canvas, indices, solid) {
   const ctx = canvas.getContext("2d");
-  let frame;
+  let frame, zbuffer;
+  const stride = solid ? 6 : 4;
   return (image, xy) => {
     const { width: w, height: h } = canvas;
     if (!frame || frame.width !== w || frame.height !== h)
       frame = ctx.createImageData(w, h);
     const dst = new Uint32Array(frame.data.buffer);
     dst.fill(0);
+    if (solid) {
+      if (zbuffer?.length !== dst.length)
+        zbuffer = new Float32Array(dst.length);
+      zbuffer.fill(-Infinity);
+    }
     const W = image.width,
       H = image.height,
       src = new Uint32Array(
         image.getContext("2d").getImageData(0, 0, W, H).data.buffer,
       );
     for (let i = 0; i < indices.length; i += 3) {
-      const a = indices[i] * 4,
-        b = indices[i + 1] * 4,
-        c = indices[i + 2] * 4;
+      const a = indices[i] * stride,
+        b = indices[i + 1] * stride,
+        c = indices[i + 2] * stride;
       const x = xy[a] * w,
         y = xy[a + 1] * h,
         dx = xy[b] * w - x,
@@ -146,7 +158,7 @@ function softwareSurface(canvas, indices) {
         ex = xy[c] * w - x,
         ey = xy[c + 1] * h - y;
       const det = dx * ey - dy * ex;
-      if (det < 0.00001) continue;
+      if ((solid ? Math.abs(det) : det) < 0.00001) continue;
       const left = Math.max(0, Math.floor(x + Math.min(0, dx, ex))),
         right = Math.min(w, Math.ceil(x + Math.max(0, dx, ex))),
         bottom = Math.min(h, Math.ceil(y + Math.max(0, dy, ey)));
@@ -163,6 +175,18 @@ function softwareSurface(canvas, indices) {
           if (f < -0.00001 || l < -0.00001 || f + l > 1.00001) continue;
           const u = xy[a + 2] * (1 - f - l) + xy[b + 2] * f + xy[c + 2] * l,
             v = xy[a + 3] * (1 - f - l) + xy[b + 3] * f + xy[c + 3] * l;
+          if (solid) {
+            const d = xy[a + 4] * (1 - f - l) + xy[b + 4] * f + xy[c + 4] * l;
+            if (d <= zbuffer[j * w + k]) continue;
+            const pixel =
+              src[
+                Math.min(H - 1, (v * H) | 0) * W + Math.min(W - 1, (u * W) | 0)
+              ];
+            if (!(pixel >>> 24)) continue;
+            zbuffer[j * w + k] = d;
+            dst[j * w + k] = pixel;
+            continue;
+          }
           dst[j * w + k] =
             src[
               Math.min(H - 1, (v * H) | 0) * W + Math.min(W - 1, (u * W) | 0)
@@ -173,18 +197,18 @@ function softwareSurface(canvas, indices) {
   };
 }
 function sceneSurface(canvas, rig) {
-  const mesh = makeMesh(rig),
+  const mesh = rig.volume ? volumeMesh(rig) : makeMesh(rig),
     gl = canvas.getContext("webgl", {
       alpha: true,
       antialias: true,
       preserveDrawingBuffer: true,
     });
   let paint = gl
-    ? gpuSurface(gl, mesh.indices)
-    : softwareSurface(canvas, mesh.indices);
+    ? gpuSurface(gl, mesh.indices, !!rig.volume)
+    : softwareSurface(canvas, mesh.indices, !!rig.volume);
   canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
   canvas.addEventListener("webglcontextrestored", () => {
-    paint = gpuSurface(gl, mesh.indices);
+    paint = gpuSurface(gl, mesh.indices, !!rig.volume);
   });
   return (image, p, cam) => {
     const width = canvas.clientWidth || 360,
