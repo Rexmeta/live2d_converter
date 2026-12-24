@@ -1,3 +1,4 @@
+import { Floating } from "@/components/floating/Floating";
 import { useAuth } from "@clerk/expo";
 import { Tabs } from "expo-router";
 import { Feather } from "@expo/vector-icons";
@@ -6,7 +7,11 @@ const c = colors.light;
 
 export default function Layout() {
   const { userId } = useAuth();
-  return <StudioTabs key={userId || "visitor"} />;
+  return (
+    <Floating key={userId || "visitor"} user={userId}>
+      <StudioTabs />
+    </Floating>
+  );
 }
 function StudioTabs() {
   return (

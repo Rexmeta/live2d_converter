@@ -1,3 +1,4 @@
+import { AvatarSettings } from "@/components/floating/Floating";
 import { VoiceSettings } from "@/components/VoiceSettings";
 import React, { useState } from "react";
 import { ScrollView, Text, View, Platform } from "react-native";
@@ -83,6 +84,7 @@ export default function Settings() {
         )}
       </Card>
 
+      {userId && <AvatarSettings />}
       {userId ? (
         <VoiceSettings key={userId} id={userId} />
       ) : (

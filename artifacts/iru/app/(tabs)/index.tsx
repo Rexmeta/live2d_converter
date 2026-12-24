@@ -1,3 +1,4 @@
+import { WidgetLink, AvatarSelection } from "@/components/floating/Floating";
 import { AvatarSetup, defaults, bgColors } from "@/components/AvatarSetup";
 import { MotionPlayer } from "@/components/MotionPlayer";
 import React, { useState } from "react";
@@ -254,6 +255,7 @@ export default function Studio() {
   ) => <Feather name={name} size={size} color={color} />;
   return (
     <View style={{ flex: 1, backgroundColor: c.night }}>
+      <WidgetLink />
       <StatusBar style="light" />
       <KeyboardAwareScrollViewCompat
         key={done ? "live" : "setup"}
@@ -481,6 +483,7 @@ export default function Studio() {
           ) : (
             <>
               <Text style={s.brand}>{name}</Text>
+              <AvatarSelection model={result.model} name={name} />
               <Text style={s.meta}>
                 경청·생각·응답 버튼으로 반응을 확인하세요. ZIP에는 실행 파일과
                 AI 에이전트 연결 방법이 들어 있습니다.
