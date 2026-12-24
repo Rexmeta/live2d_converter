@@ -110,6 +110,9 @@ paths:
   /voice/speech:
     post:
       operationId: synthesize
+      description: >
+        Gemini requests require the user's API key in the X-Gemini-API-Key
+        header. The server must not persist or log that key.
       requestBody:
         required: true
         content:
@@ -187,16 +190,24 @@ components:
         selection: {$ref: '#/components/schemas/VoiceChoice'}
     VoiceChoice:
       type: object
-      required: [model, voice, speed]
+      required: [provider, model, voice, speed]
       properties:
-        model: {type: string, enum: [gpt-audio-mini, gpt-audio]}
-        voice: {type: string, enum: [alloy, ash, coral, echo, sage, shimmer]}
+        provider: {type: string, enum: [openai, gemini]}
+        model:
+          type: string
+          enum: [gpt-audio-mini, gpt-audio, gemini-3.8-flash-tts, gemini-3.8-flash-lite-tts]
+        voice:
+          type: string
+          enum: [alloy, ash, coral, echo, sage, shimmer, Zephyr, Puck, Charon, Kore, Fenrir, Leda, Orus, Aoede, Callirrhoe, Autonoe, Enceladus, Iapetus, Umbriel, Algieba, Despina, Erinome, Algenib, Rasalgethi, Laomedeia, Achernar, Alnilam, Schedar, Gacrux, Pulcherrima, Achird, Zubenelgenubi, Vindemiatrix, Sadachbia, Sadaltager, Sulafat]
         speed: {type: number, enum: [0.8, 1, 1.2]}
     VoiceStatus:
       type: object
-      required: [available]
+      required: [available, availableProviders]
       properties:
         available: {type: boolean}
+        availableProviders:
+          type: array
+          items: {type: string, enum: [openai, gemini]}
         selection: {$ref: '#/components/schemas/VoiceChoice'}
     HealthStatus:
       type: object

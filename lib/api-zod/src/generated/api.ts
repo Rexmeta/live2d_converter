@@ -108,9 +108,11 @@ export const GetPuppetJobResponse = zod.object({
 
 export const GetVoiceResponse = zod.object({
   "available": zod.boolean(),
+  "availableProviders": zod.array(zod.enum(['openai', 'gemini'])),
   "selection": zod.object({
-  "model": zod.enum(['gpt-audio-mini', 'gpt-audio']),
-  "voice": zod.enum(['alloy', 'ash', 'coral', 'echo', 'sage', 'shimmer']),
+  "provider": zod.enum(['openai', 'gemini']),
+  "model": zod.enum(['gpt-audio-mini', 'gpt-audio', 'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts']),
+  "voice": zod.enum(['alloy', 'ash', 'coral', 'echo', 'sage', 'shimmer', 'Zephyr', 'Puck', 'Charon', 'Kore', 'Fenrir', 'Leda', 'Orus', 'Aoede', 'Callirrhoe', 'Autonoe', 'Enceladus', 'Iapetus', 'Umbriel', 'Algieba', 'Despina', 'Erinome', 'Algenib', 'Rasalgethi', 'Laomedeia', 'Achernar', 'Alnilam', 'Schedar', 'Gacrux', 'Pulcherrima', 'Achird', 'Zubenelgenubi', 'Vindemiatrix', 'Sadachbia', 'Sadaltager', 'Sulafat']),
   "speed": zod.union([zod.literal(0.8),zod.literal(1),zod.literal(1.2)])
 }).optional()
 })
@@ -118,22 +120,28 @@ export const GetVoiceResponse = zod.object({
 
 export const SaveVoiceBody = zod.object({
   "selection": zod.object({
-  "model": zod.enum(['gpt-audio-mini', 'gpt-audio']),
-  "voice": zod.enum(['alloy', 'ash', 'coral', 'echo', 'sage', 'shimmer']),
+  "provider": zod.enum(['openai', 'gemini']),
+  "model": zod.enum(['gpt-audio-mini', 'gpt-audio', 'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts']),
+  "voice": zod.enum(['alloy', 'ash', 'coral', 'echo', 'sage', 'shimmer', 'Zephyr', 'Puck', 'Charon', 'Kore', 'Fenrir', 'Leda', 'Orus', 'Aoede', 'Callirrhoe', 'Autonoe', 'Enceladus', 'Iapetus', 'Umbriel', 'Algieba', 'Despina', 'Erinome', 'Algenib', 'Rasalgethi', 'Laomedeia', 'Achernar', 'Alnilam', 'Schedar', 'Gacrux', 'Pulcherrima', 'Achird', 'Zubenelgenubi', 'Vindemiatrix', 'Sadachbia', 'Sadaltager', 'Sulafat']),
   "speed": zod.union([zod.literal(0.8),zod.literal(1),zod.literal(1.2)])
 }).optional()
 }).describe('Empty object disconnects the voice')
 
 export const SaveVoiceResponse = zod.object({
   "available": zod.boolean(),
+  "availableProviders": zod.array(zod.enum(['openai', 'gemini'])),
   "selection": zod.object({
-  "model": zod.enum(['gpt-audio-mini', 'gpt-audio']),
-  "voice": zod.enum(['alloy', 'ash', 'coral', 'echo', 'sage', 'shimmer']),
+  "provider": zod.enum(['openai', 'gemini']),
+  "model": zod.enum(['gpt-audio-mini', 'gpt-audio', 'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts']),
+  "voice": zod.enum(['alloy', 'ash', 'coral', 'echo', 'sage', 'shimmer', 'Zephyr', 'Puck', 'Charon', 'Kore', 'Fenrir', 'Leda', 'Orus', 'Aoede', 'Callirrhoe', 'Autonoe', 'Enceladus', 'Iapetus', 'Umbriel', 'Algieba', 'Despina', 'Erinome', 'Algenib', 'Rasalgethi', 'Laomedeia', 'Achernar', 'Alnilam', 'Schedar', 'Gacrux', 'Pulcherrima', 'Achird', 'Zubenelgenubi', 'Vindemiatrix', 'Sadachbia', 'Sadaltager', 'Sulafat']),
   "speed": zod.union([zod.literal(0.8),zod.literal(1),zod.literal(1.2)])
 }).optional()
 })
 
 
+/**
+ * Gemini requests require the user's API key in the X-Gemini-API-Key header. The server must not persist or log that key.
+ */
 export const synthesizeBodyTextMin = 1;
 export const synthesizeBodyTextMax = 300;
 
@@ -142,8 +150,9 @@ export const synthesizeBodyTextMax = 300;
 export const SynthesizeBody = zod.object({
   "text": zod.string().min(synthesizeBodyTextMin).max(synthesizeBodyTextMax),
   "selection": zod.object({
-  "model": zod.enum(['gpt-audio-mini', 'gpt-audio']),
-  "voice": zod.enum(['alloy', 'ash', 'coral', 'echo', 'sage', 'shimmer']),
+  "provider": zod.enum(['openai', 'gemini']),
+  "model": zod.enum(['gpt-audio-mini', 'gpt-audio', 'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts']),
+  "voice": zod.enum(['alloy', 'ash', 'coral', 'echo', 'sage', 'shimmer', 'Zephyr', 'Puck', 'Charon', 'Kore', 'Fenrir', 'Leda', 'Orus', 'Aoede', 'Callirrhoe', 'Autonoe', 'Enceladus', 'Iapetus', 'Umbriel', 'Algieba', 'Despina', 'Erinome', 'Algenib', 'Rasalgethi', 'Laomedeia', 'Achernar', 'Alnilam', 'Schedar', 'Gacrux', 'Pulcherrima', 'Achird', 'Zubenelgenubi', 'Vindemiatrix', 'Sadachbia', 'Sadaltager', 'Sulafat']),
   "speed": zod.union([zod.literal(0.8),zod.literal(1),zod.literal(1.2)])
 }),
   "mode": zod.enum(['preview', 'avatar']),

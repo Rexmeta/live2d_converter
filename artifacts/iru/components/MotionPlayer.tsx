@@ -1,6 +1,7 @@
 import React from "react";
 import { useFocusEffect } from "expo-router";
 import { Platform } from "react-native";
+import * as SecureStore from "expo-secure-store";
 import { WebView } from "react-native-webview";
 import { useAuth } from "@clerk/expo";
 import {
@@ -11,6 +12,7 @@ import {
 } from "@workspace/api-client-react";
 import { shareMovie } from "./studioFiles";
 import { speechPanel } from "./speechPanel";
+import { geminiVoiceKeyStorageName } from "@/lib/geminiVoiceKey";
 import colors from "@/constants/colors";
 
 export const voiceKey = (id: string) => [...getGetVoiceQueryKey(), id];
@@ -23,13 +25,13 @@ export const MotionPlayer = React.memo(function MotionPlayer({
   const voice = useGetVoice({
     query: { queryKey: voiceKey(userId ?? ""), enabled: !!userId },
   });
-  const selection =
-    userId && voice.data?.available ? voice.data.selection : undefined;
+  const selection = userId ? voice.data?.selection : undefined;
   return (
     <SpeechFrame
       key={userId + JSON.stringify(selection)}
       html={html}
       selection={selection}
+      userId={userId ?? undefined}
     />
   );
 });
@@ -38,9 +40,11 @@ type Message = { type: string; id?: number; cancel?: number; text?: string };
 export function SpeechFrame({
   html = "",
   selection,
+  userId,
 }: {
   html?: string;
   selection?: VoiceChoice;
+  userId?: string;
 }) {
   const web = React.useRef<HTMLIFrameElement>(null);
   const native = React.useRef<{
@@ -112,6 +116,23 @@ export function SpeechFrame({
           );
       };
       try {
+        let headers: Record<string, string> | undefined;
+        if (selection.provider === "gemini") {
+          if (Platform.OS === "web" || !userId) {
+            throw new Error(
+              "이루 모바일 앱에서 Gemini 키를 저장하거나 OpenAI 음성을 선택하세요.",
+            );
+          }
+          const apiKey = await SecureStore.getItemAsync(
+            geminiVoiceKeyStorageName(userId),
+          );
+          if (!apiKey) {
+            throw new Error(
+              "이 기기에 Gemini API 키가 없습니다. 음성 설정에서 키를 저장하거나 OpenAI 음성을 선택하세요.",
+            );
+          }
+          headers = { "x-gemini-api-key": apiKey };
+        }
         respond(
           await synthesize(
             {
@@ -120,20 +141,22 @@ export function SpeechFrame({
               mode: html ? "avatar" : "preview",
               confirmed: true,
             },
-            { signal: controller.signal },
+            { signal: controller.signal, headers },
           ),
         );
       } catch (e) {
         respond({
           error:
             (e as { data?: { message?: string } })?.data?.message ??
-            "연결을 확인하고 다시 시도하세요.",
+            (e instanceof Error
+              ? e.message
+              : "연결을 확인하고 다시 시도하세요."),
         });
       } finally {
         if (pending.current?.controller === controller) pending.current = null;
       }
     },
-    [html, selection],
+    [html, selection, userId],
   );
   React.useEffect(() => {
     if (Platform.OS !== "web") return;

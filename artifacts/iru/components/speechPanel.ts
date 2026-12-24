@@ -39,11 +39,11 @@ export function speechPanel(html: string, selection?: VoiceChoice) {
   ${
     preview
       ? ""
-      : `<b>OpenAI · ${selection.model} · ${selection.voice} · ${selection.speed}×</b>
-  <p>AI 합성 음성 · 입력 문장을 OpenAI로 전송합니다. 합성마다 Replit 크레딧이 차감됩니다.</p>
+      : `<b>${selection.provider === "gemini" ? "Gemini" : "OpenAI"} · ${selection.model} · ${selection.voice} · ${selection.speed}×</b>
+  <p>AI 합성 음성 · 입력 문장은 ${selection.provider === "gemini" ? "Gemini로 전송되며 Google 계정에 사용량이 반영됩니다." : "OpenAI로 전송되며 Replit 크레딧이 차감됩니다."}</p>
   <textarea aria-label="테스트 문장 또는 에이전트 답변" id="speechText" rows="2" maxlength="300" style="margin-top:8px;width:100%;resize:vertical;border-radius:10px;background:${c.night};color:${c.ink};font:16px system-ui;padding:9px;border:1px solid ${c.glow}" placeholder="문장 또는 에이전트 답변 (300자 이내)">${sample}</textarea>`
   }
-  <div class="row"><button class="primary" id="readText">${preview ? "미리듣기" : "말하기"} · 유료</button><button hidden id="endSpeech">중지</button>${preview ? "" : '<button id="example">한국어 예문</button>'}</div>
+  <div class="row"><button class="primary" id="readText">${preview ? "미리듣기" : "말하기"} · ${selection.provider === "gemini" ? "Google 사용량 발생" : "유료"}</button><button hidden id="endSpeech">중지</button>${preview ? "" : '<button id="example">한국어 예문</button>'}</div>
   <div role="status" id="speechNote"></div>`;
   const script = `<script>(()=>{
     const panel=document.createElement('div');

@@ -6,8 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { VoiceChoice } from './voiceChoice';
+import type { VoiceStatusAvailableProvidersItem } from './voiceStatusAvailableProvidersItem';
 
 export interface VoiceStatus {
   available: boolean;
+  availableProviders: VoiceStatusAvailableProvidersItem[];
   selection?: VoiceChoice;
 }

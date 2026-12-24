@@ -599,6 +599,9 @@ export const getSynthesizeUrl = () => {
   return `/api/voice/speech`
 }
 
+/**
+ * Gemini requests require the user's API key in the X-Gemini-API-Key header. The server must not persist or log that key.
+ */
 export const synthesize = async (speechInput: SpeechInput, options?: Parameters<typeof customFetch>[1]): Promise<Synthesize200> => {
 
   return customFetch<Synthesize200>(getSynthesizeUrl(),
@@ -648,7 +651,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SynthesizeMutationError = ErrorType<unknown>
     export type SynthesizeMutationVariables = {data: BodyType<SpeechInput>}
 
-    export const useSynthesize = <TError = ErrorType<unknown>,
+    /** Gemini requests require the user's API key in the X-Gemini-API-Key header. The server must not persist or log that key. */
+export const useSynthesize = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof synthesize>>, TError,SynthesizeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof synthesize>>,

@@ -33,18 +33,21 @@ export function Btn({
   onPress,
   busy,
   disabled,
+  testID,
   kind = "primary",
 }: {
   title: string;
   onPress: () => void;
   busy?: boolean;
   disabled?: boolean;
+  testID?: string;
   kind?: "primary" | "quiet" | "danger";
 }) {
   const off = disabled || busy;
   return (
     <Pressable
       accessibilityRole="button"
+      testID={testID}
       onPress={onPress}
       disabled={off}
       style={({ pressed }) => [

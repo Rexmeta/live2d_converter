@@ -26,12 +26,22 @@ export const SpeechInputMode = {
   avatar: 'avatar',
 } as const;
 
+export type VoiceChoiceProvider = typeof VoiceChoiceProvider[keyof typeof VoiceChoiceProvider];
+
+
+export const VoiceChoiceProvider = {
+  openai: 'openai',
+  gemini: 'gemini',
+} as const;
+
 export type VoiceChoiceModel = typeof VoiceChoiceModel[keyof typeof VoiceChoiceModel];
 
 
 export const VoiceChoiceModel = {
   'gpt-audio-mini': 'gpt-audio-mini',
   'gpt-audio': 'gpt-audio',
+  'gemini-38-flash-tts': 'gemini-3.8-flash-tts',
+  'gemini-38-flash-lite-tts': 'gemini-3.8-flash-lite-tts',
 } as const;
 
 export type VoiceChoiceVoice = typeof VoiceChoiceVoice[keyof typeof VoiceChoiceVoice];
@@ -44,6 +54,36 @@ export const VoiceChoiceVoice = {
   echo: 'echo',
   sage: 'sage',
   shimmer: 'shimmer',
+  Zephyr: 'Zephyr',
+  Puck: 'Puck',
+  Charon: 'Charon',
+  Kore: 'Kore',
+  Fenrir: 'Fenrir',
+  Leda: 'Leda',
+  Orus: 'Orus',
+  Aoede: 'Aoede',
+  Callirrhoe: 'Callirrhoe',
+  Autonoe: 'Autonoe',
+  Enceladus: 'Enceladus',
+  Iapetus: 'Iapetus',
+  Umbriel: 'Umbriel',
+  Algieba: 'Algieba',
+  Despina: 'Despina',
+  Erinome: 'Erinome',
+  Algenib: 'Algenib',
+  Rasalgethi: 'Rasalgethi',
+  Laomedeia: 'Laomedeia',
+  Achernar: 'Achernar',
+  Alnilam: 'Alnilam',
+  Schedar: 'Schedar',
+  Gacrux: 'Gacrux',
+  Pulcherrima: 'Pulcherrima',
+  Achird: 'Achird',
+  Zubenelgenubi: 'Zubenelgenubi',
+  Vindemiatrix: 'Vindemiatrix',
+  Sadachbia: 'Sadachbia',
+  Sadaltager: 'Sadaltager',
+  Sulafat: 'Sulafat',
 } as const;
 
 export type VoiceChoiceSpeed = typeof VoiceChoiceSpeed[keyof typeof VoiceChoiceSpeed];
@@ -56,6 +96,7 @@ export const VoiceChoiceSpeed = {
 } as const;
 
 export interface VoiceChoice {
+  provider: VoiceChoiceProvider;
   model: VoiceChoiceModel;
   voice: VoiceChoiceVoice;
   speed: VoiceChoiceSpeed;
@@ -79,8 +120,17 @@ export interface VoiceUpdate {
   selection?: VoiceChoice;
 }
 
+export type VoiceStatusAvailableProvidersItem = typeof VoiceStatusAvailableProvidersItem[keyof typeof VoiceStatusAvailableProvidersItem];
+
+
+export const VoiceStatusAvailableProvidersItem = {
+  openai: 'openai',
+  gemini: 'gemini',
+} as const;
+
 export interface VoiceStatus {
   available: boolean;
+  availableProviders: VoiceStatusAvailableProvidersItem[];
   selection?: VoiceChoice;
 }
 

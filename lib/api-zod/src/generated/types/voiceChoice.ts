@@ -6,10 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { VoiceChoiceModel } from './voiceChoiceModel';
+import type { VoiceChoiceProvider } from './voiceChoiceProvider';
 import type { VoiceChoiceSpeed } from './voiceChoiceSpeed';
 import type { VoiceChoiceVoice } from './voiceChoiceVoice';
 
 export interface VoiceChoice {
+  provider: VoiceChoiceProvider;
   model: VoiceChoiceModel;
   voice: VoiceChoiceVoice;
   speed: VoiceChoiceSpeed;

@@ -7,18 +7,161 @@ import {
   SynthesizeBody,
   SynthesizeResponse,
   type SpeechInput,
+  type VoiceChoice,
 } from "@workspace/api-zod";
 import { requireAuth, type AuthedRequest } from "../middlewares/requireAuth";
 
-const available = () =>
+const openAIAvailable = () =>
   Boolean(
     process.env.AI_INTEGRATIONS_OPENAI_BASE_URL &&
     process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
   );
-async function readAloud(
+const availableProviders = () =>
+  openAIAvailable() ? (["openai", "gemini"] as const) : (["gemini"] as const);
+
+const openAIVoices = new Set([
+  "alloy",
+  "ash",
+  "coral",
+  "echo",
+  "sage",
+  "shimmer",
+]);
+const geminiVoices = new Set([
+  "Zephyr",
+  "Puck",
+  "Charon",
+  "Kore",
+  "Fenrir",
+  "Leda",
+  "Orus",
+  "Aoede",
+  "Callirrhoe",
+  "Autonoe",
+  "Enceladus",
+  "Iapetus",
+  "Umbriel",
+  "Algieba",
+  "Despina",
+  "Erinome",
+  "Algenib",
+  "Rasalgethi",
+  "Laomedeia",
+  "Achernar",
+  "Alnilam",
+  "Schedar",
+  "Gacrux",
+  "Pulcherrima",
+  "Achird",
+  "Zubenelgenubi",
+  "Vindemiatrix",
+  "Sadachbia",
+  "Sadaltager",
+  "Sulafat",
+]);
+const geminiModels = new Set([
+  "gemini-3.8-flash-tts",
+  "gemini-3.8-flash-lite-tts",
+]);
+
+function isSupportedSelection(choice: VoiceChoice) {
+  if (choice.provider === "openai")
+    return (
+      (choice.model === "gpt-audio-mini" || choice.model === "gpt-audio") &&
+      openAIVoices.has(choice.voice)
+    );
+  return geminiModels.has(choice.model) && geminiVoices.has(choice.voice);
+}
+
+function normalizeSavedSelection(value: unknown): VoiceChoice | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const legacy = value as Record<string, unknown>;
+  const candidate =
+    legacy.provider === undefined ? { ...legacy, provider: "openai" } : legacy;
+  const parsed = SaveVoiceBody.shape.selection?.safeParse(candidate);
+  return parsed?.success && parsed.data && isSupportedSelection(parsed.data)
+    ? parsed.data
+    : undefined;
+}
+
+class GeminiSpeechError extends Error {}
+
+export async function readGeminiAloud(
   { text, selection }: SpeechInput,
   signal: AbortSignal,
+  apiKey: string,
 ) {
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/" +
+      `${selection.model}:generateContent`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        contents: [
+          {
+            role: "user",
+            parts: [
+              {
+                text: text.trim(),
+                speech_metadata: {
+                  style:
+                    "Read the text verbatim once in its original language. Use natural Korean pronunciation for Korean.",
+                },
+              },
+            ],
+          },
+        ],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            voiceConfig: { voice: selection.voice },
+          },
+        },
+      }),
+      signal,
+    },
+  );
+  if (response.status === 401 || response.status === 403)
+    throw new GeminiSpeechError(
+      "Gemini API 키가 유효하지 않거나 TTS 접근 권한이 없습니다. 키를 확인하거나 OpenAI 음성을 선택하세요.",
+    );
+  if (response.status === 429)
+    throw new GeminiSpeechError(
+      "Gemini 사용 한도에 도달했습니다. Google 계정의 사용량을 확인한 뒤 다시 시도하세요.",
+    );
+  if (!response.ok)
+    throw new GeminiSpeechError(
+      "Gemini 음성 합성에 실패했습니다. Google 계정의 사용 가능 여부를 확인하거나 OpenAI 음성을 선택하세요.",
+    );
+  const result = (await response.json()) as {
+    candidates?: {
+      content?: {
+        parts?: { inlineData?: { data?: string; mimeType?: string } }[];
+      };
+    }[];
+  };
+  const audio = result.candidates?.[0]?.content?.parts?.find((part) =>
+    part.inlineData?.mimeType?.startsWith("audio/"),
+  )?.inlineData;
+  if (!audio?.data?.startsWith("UklGR"))
+    throw new GeminiSpeechError("Gemini에서 WAV 음성을 받지 못했습니다.");
+  return audio.data;
+}
+
+async function readAloud(
+  input: SpeechInput,
+  signal: AbortSignal,
+  geminiApiKey?: string,
+) {
+  const { text, selection } = input;
+  if (selection.provider === "gemini") {
+    if (!geminiApiKey) throw new GeminiSpeechError("Gemini API 키가 없습니다.");
+    return readGeminiAloud(input, signal, geminiApiKey);
+  }
   const { openai } = await import("@workspace/integrations-openai-ai-server");
   const result = await openai.chat.completions.create(
     {
@@ -52,10 +195,16 @@ export function voiceRoutes(speak = readAloud) {
       .select({ voice: users.voice })
       .from(users)
       .where(eq(users.userId, (req as AuthedRequest).userId));
+    const savedSelection = normalizeSavedSelection(row?.voice);
+    const selection =
+      savedSelection?.provider === "gemini" || openAIAvailable()
+        ? savedSelection
+        : undefined;
     res.json(
       GetVoiceResponse.parse({
-        available: available(),
-        selection: row?.voice ?? undefined,
+        available: openAIAvailable(),
+        availableProviders: availableProviders(),
+        selection,
       }),
     );
   });
@@ -66,7 +215,11 @@ export function voiceRoutes(speak = readAloud) {
       return;
     }
     const { selection } = parsed.data;
-    if (selection && !available()) {
+    if (selection && !isSupportedSelection(selection)) {
+      res.status(400).json({ message: "공급자와 목소리 설정을 확인하세요." });
+      return;
+    }
+    if (selection?.provider === "openai" && !openAIAvailable()) {
       res.status(503).json({ message: "서버의 OpenAI 연결이 필요합니다." });
       return;
     }
@@ -76,7 +229,13 @@ export function voiceRoutes(speak = readAloud) {
       .insert(users)
       .values({ userId, ...values })
       .onConflictDoUpdate({ target: users.userId, set: values });
-    res.json(GetVoiceResponse.parse({ available: available(), selection }));
+    res.json(
+      GetVoiceResponse.parse({
+        available: openAIAvailable(),
+        availableProviders: availableProviders(),
+        selection,
+      }),
+    );
   });
   router.post("/speech", async (req, res) => {
     const parsed = SynthesizeBody.safeParse(req.body);
@@ -93,7 +252,28 @@ export function voiceRoutes(speak = readAloud) {
         });
       return;
     }
-    if (!available()) {
+    if (!isSupportedSelection(parsed.data.selection)) {
+      res.status(400).json({ message: "공급자와 목소리 설정을 확인하세요." });
+      return;
+    }
+    const geminiApiKey =
+      parsed.data.selection.provider === "gemini"
+        ? req.get("x-gemini-api-key")
+        : undefined;
+    if (parsed.data.selection.provider === "gemini" && !geminiApiKey) {
+      res
+        .status(400)
+        .json({
+          message:
+            "이 기기에 Gemini API 키가 없습니다. 음성 설정에서 키를 저장하거나 OpenAI 음성을 선택하세요.",
+        });
+      return;
+    }
+    if (geminiApiKey && geminiApiKey.length > 256) {
+      res.status(400).json({ message: "Gemini API 키 형식이 올바르지 않습니다." });
+      return;
+    }
+    if (parsed.data.selection.provider === "openai" && !openAIAvailable()) {
       res.status(503).json({ message: "서버의 OpenAI 연결이 필요합니다." });
       return;
     }
@@ -136,15 +316,19 @@ export function voiceRoutes(speak = readAloud) {
     const controller = new AbortController();
     res.once("close", () => controller.abort());
     try {
-      const wav = await speak(parsed.data, controller.signal);
+      const wav = await speak(parsed.data, controller.signal, geminiApiKey);
       if (!res.destroyed) res.json(SynthesizeResponse.parse({ wav }));
-    } catch {
+    } catch (error) {
       if (!res.destroyed)
         res
           .status(502)
           .json({
             message:
-              "음성 합성에 실패했습니다. 연결과 크레딧을 확인한 뒤 다시 시도하세요.",
+              error instanceof GeminiSpeechError
+                ? error.message
+                : parsed.data.selection.provider === "gemini"
+                  ? "Gemini 음성 합성에 실패했습니다. Google 계정의 사용량과 연결을 확인한 뒤 다시 시도하세요."
+                  : "음성 합성에 실패했습니다. OpenAI 연결과 크레딧을 확인한 뒤 다시 시도하세요.",
           });
     }
   });
