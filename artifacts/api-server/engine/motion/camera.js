@@ -6,6 +6,10 @@ const cameraLimits = {
   roll: [-25, 25, 0, "회전"],
 };
 function cameraControls(canvas, rig) {
+  if (rig.head) {
+    cameraLimits.yaw = [-45, 45, 0, "회전각"];
+    cameraLimits.light = [-1, 1, -0.53, "조명 방향"];
+  }
   if (rig.volume) cameraLimits.yaw = [-180, 180, 0, "회전각"];
   const config = {},
     inputs = {},

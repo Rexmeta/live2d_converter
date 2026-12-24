@@ -117,7 +117,7 @@ function makeMesh(rig) {
   }
   return { project, indices: new Uint16Array(indices) };
 }
-function gpuSurface(gl, indices, solid) {
+function gpuSurface(gl, indices, solid, head) {
   const prog = gl.createProgram();
   for (const [type, src] of [
     [
@@ -126,7 +126,9 @@ function gpuSurface(gl, indices, solid) {
     ],
     [
       gl.FRAGMENT_SHADER,
-      `precision mediump float;uniform sampler2D image;varying vec2 uv;varying float light;void main(){gl_FragColor=texture2D(image,uv)*vec4(light,light,light,1.);if(gl_FragColor.a<.01)discard;}`,
+      head
+        ? `precision mediump float; varying vec2 uv; varying float light; void main(){gl_FragColor=vec4(uv,light,1.);}`
+        : `precision mediump float;uniform sampler2D image;varying vec2 uv;varying float light;void main(){gl_FragColor=texture2D(image,uv)*vec4(light,light,light,1.);if(gl_FragColor.a<.01)discard;}`,
     ],
   ]) {
     const sh = gl.createShader(type);
@@ -162,13 +164,13 @@ function gpuSurface(gl, indices, solid) {
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.bufferData(gl.ARRAY_BUFFER, xy, gl.DYNAMIC_DRAW);
-    gl.texImage2D(T, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    if (!head) gl.texImage2D(T, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
     gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
   };
 }
 // Same projected triangles on devices without WebGL. Rasterize into one buffer
 // instead of clipping each triangle separately (which leaves antialias seams).
-function softwareSurface(canvas, indices, solid) {
+function softwareSurface(canvas, indices, solid, head) {
   const ctx = canvas.getContext("2d");
   let frame, zbuffer;
   const stride = solid ? 6 : 4;
@@ -183,11 +185,13 @@ function softwareSurface(canvas, indices, solid) {
         zbuffer = new Float32Array(dst.length);
       zbuffer.fill(-Infinity);
     }
-    const W = image.width,
-      H = image.height,
-      src = new Uint32Array(
-        image.getContext("2d").getImageData(0, 0, W, H).data.buffer,
-      );
+    const W = image?.width,
+      H = image?.height,
+      src = head
+        ? null
+        : new Uint32Array(
+            image.getContext("2d").getImageData(0, 0, W, H).data.buffer,
+          );
     for (let i = 0; i < indices.length; i += 3) {
       const a = indices[i] * stride,
         b = indices[i + 1] * stride,
@@ -219,6 +223,17 @@ function softwareSurface(canvas, indices, solid) {
           if (solid) {
             const d = xy[a + 4] * (1 - f - l) + xy[b + 4] * f + xy[c + 4] * l;
             if (d <= zbuffer[j * w + k]) continue;
+            if (head) {
+              const blue =
+                xy[a + 5] * (1 - f - l) + xy[b + 5] * f + xy[c + 5] * l;
+              zbuffer[j * w + k] = d;
+              dst[j * w + k] =
+                0xff000000 |
+                ((blue * 255) << 16) |
+                ((v * 255) << 8) |
+                ((u * 255) | 0);
+              continue;
+            }
             const pixel =
               src[
                 Math.min(H - 1, (v * H) | 0) * W + Math.min(W - 1, (u * W) | 0)
@@ -238,18 +253,23 @@ function softwareSurface(canvas, indices, solid) {
   };
 }
 function sceneSurface(canvas, rig) {
-  const mesh = rig.volume ? volumeMesh(rig) : makeMesh(rig),
+  const solid = !!(rig.head || rig.volume);
+  const mesh = rig.head
+      ? headMesh(rig, canvas.clientWidth < 650)
+      : rig.volume
+        ? volumeMesh(rig)
+        : makeMesh(rig),
     gl = canvas.getContext("webgl", {
       alpha: true,
       antialias: true,
       preserveDrawingBuffer: true,
     });
   let paint = gl
-    ? gpuSurface(gl, mesh.indices, !!rig.volume)
-    : softwareSurface(canvas, mesh.indices, !!rig.volume);
+    ? gpuSurface(gl, mesh.indices, solid, rig.head)
+    : softwareSurface(canvas, mesh.indices, solid, rig.head);
   canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
   canvas.addEventListener("webglcontextrestored", () => {
-    paint = gpuSurface(gl, mesh.indices, !!rig.volume);
+    paint = gpuSurface(gl, mesh.indices, solid, rig.head);
   });
   return (image, p, cam) => {
     const width = canvas.clientWidth || 360,

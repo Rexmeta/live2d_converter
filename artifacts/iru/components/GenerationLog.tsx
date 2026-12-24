@@ -24,11 +24,16 @@ export function GenerationLog({
   const [selected, setSelected] = useState<Entry>();
   const [all, setAll] = useState(false);
   const pictures = entries.filter((e) => e.image);
-  const original = pictures.find((e) => e.text.startsWith("외형 참고"));
+  const aligned = pictures.find((e) => e.text.startsWith("정렬 원본"));
+  const original =
+    aligned ?? pictures.find((e) => e.text.startsWith("외형 참고"));
   const neutral = pictures.find((e) => e.text.startsWith("코드 기본 포즈"));
+  const baseline = pictures.find((e) => e.text.startsWith("기존 결과"));
   const extras =
     original && neutral
-      ? pictures.filter((e) => e !== original && e !== neutral)
+      ? pictures.filter(
+          (e) => e !== original && e !== neutral && e !== baseline,
+        )
       : pictures;
   return (
     <View style={s.panel}>
@@ -39,24 +44,31 @@ export function GenerationLog({
       {advice ? <Text style={s.guide}>대처 방법 · {advice}</Text> : null}
       {original && neutral && (
         <View style={s.row}>
-          {[original, neutral].map((entry, index) => (
-            <Pressable
-              key={index}
-              testID={`compare-${index}`}
-              accessibilityRole="button"
-              style={{ flex: 1 }}
-              onPress={() => setSelected(entry)}
-            >
-              <Image
-                source={source(entry)}
-                resizeMode="contain"
-                style={s.compare}
-              />
-              <Text style={s.caption}>
-                {index ? "기본 자세" : "원본"} · 확대
-              </Text>
-            </Pressable>
-          ))}
+          {(baseline ? [original, baseline, neutral] : [original, neutral]).map(
+            (entry, index) => (
+              <Pressable
+                key={index}
+                testID={`compare-${index}`}
+                accessibilityRole="button"
+                style={{ flex: 1 }}
+                onPress={() => setSelected(entry)}
+              >
+                <Image
+                  source={source(entry)}
+                  resizeMode="contain"
+                  style={s.compare}
+                />
+                <Text style={s.caption}>
+                  {baseline
+                    ? [aligned ? "정렬 원본" : "원본", "기존", "실험"][index]
+                    : index
+                      ? "기본 자세"
+                      : "원본"}{" "}
+                  · 확대
+                </Text>
+              </Pressable>
+            ),
+          )}
         </View>
       )}
       {entries.some((e) => e.text.includes("하체 전체")) && (

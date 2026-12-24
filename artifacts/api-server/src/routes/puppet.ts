@@ -103,9 +103,23 @@ async function generate(data: PuppetInput, job: Job) {
   job.advice =
     "한 사람의 얼굴과 헤어스타일이 선명하게 보이는 참고 이미지를 선택하세요.";
   record(job, "배경 제외 · 캐릭터 외형 분석");
-  const source = await engine({ image: data.image }, 45000, "prepare");
+  const depth = data.restoration === "depth";
+  const fit = depth || data.restoration === "fit";
+  if (
+    depth &&
+    (data.scope !== "face" || data.volume || data.style !== "portrait")
+  )
+    throw new Failure("실사 3D는 얼굴 · 인물화 전용입니다.");
+  if (fit && data.complete)
+    throw new Failure("실험 모드에서는 AI 디자인 보완을 꺼 주세요.");
+  const source = await engine(
+    { image: data.image, fit, depth },
+    45000,
+    "prepare",
+  );
   proofs(job, source);
   if (source.error) throw new Failure(source.message, source.error);
+  if (source.warning) record(job, String(source.warning), true);
   const scope = data.scope ?? "upper",
     style = data.style ?? "illustration";
   let design: unknown;
@@ -161,13 +175,20 @@ async function generate(data: PuppetInput, job: Job) {
   }
   record(
     job,
-    data.volume ? "3D 입체 메시와 텍스처 생성" : "2D 라이브 표면 생성",
+    depth
+      ? "얼굴 곡면 · 재질 피팅"
+      : data.volume
+        ? "3D 입체 메시와 텍스처 생성"
+        : "2D 라이브 표면 생성",
   );
   const built = await engine(
     {
       scope,
       style,
       profile: source.profile,
+      observation: source.observation,
+      reference: fit ? source.image : undefined,
+      depth,
       design,
       description: data.description,
       volume: !!data.volume,

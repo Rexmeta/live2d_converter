@@ -1,6 +1,7 @@
 // One parametric drawing program, shared by the offline pose compiler and live canvas.
 function design(rig, p, back = false) {
   const a = rig.profile,
+    f = a.fit,
     commands = [],
     cartoon = a.style === "cartoon",
     real = a.style === "portrait";
@@ -166,7 +167,18 @@ function design(rig, p, back = false) {
     });
   if (a.skirt && a.scope === "full") {
     path(
-      "M-110 410Q-117 534 -134 635 Q0 665 134 635 Q117 534 110 410Z",
+      f?.lower.length === 16
+        ? curve([
+            [-110, 410],
+            [110, 410],
+            ...f.lower.slice(0, 9).map((w, i) => [w, 450 + i * 23]),
+            [0, 657],
+            ...f.lower
+              .slice(0, 9)
+              .map((w, i) => [-w, 450 + i * 23])
+              .reverse(),
+          ])
+        : "M-110 410Q-117 534 -134 635 Q0 665 134 635 Q117 534 110 410Z",
       gradient(410, 654, cloth, a.pants, dark(a.pants, 0.29)),
       ink,
       2,
@@ -233,7 +245,32 @@ function design(rig, p, back = false) {
   }
   body = true;
   const torso = `M-73 164Q0 239 73 164L138 191Q157 226 ${waist} 360L132 476Q0 501 -132 476L${-waist} 360Q-157 226 -138 191Z`;
-  path(torso, suit, dark(cloth, 0.55), 2);
+  function curve(points) {
+    let d = `M${points[0].join(" ")}`;
+    for (let i = 1; i < points.length - 1; i++) {
+      const [x, y] = points[i],
+        [u, v] = points[i + 1];
+      d += `Q${x} ${y} ${(x + u) / 2} ${(y + v) / 2}`;
+    }
+    return d + `L${points.at(-1).join(" ")}Z`;
+  }
+  if (f?.garment.length === 17) {
+    const seam = (side) =>
+      f.garment.map((r, i) => [side * r[+(side > 0)], 190 + 18 * i]);
+    path(
+      curve([
+        [0, 210],
+        [78, 163],
+        ...seam(1),
+        [0, 495],
+        ...seam(-1).reverse(),
+        [-78, 163],
+      ]),
+      gradient(190, 478, ...f.trim),
+      suitEdge,
+      2,
+    );
+  } else path(torso, suit, dark(cloth, 0.55), 2);
   if (!back) {
     if (a.openCoat && a.jacket && !a.hood) {
       path("M-52 185Q0 220 52 185L62 481Q0 490 -62 481Z", a.bib, suitEdge, 2);
@@ -317,41 +354,71 @@ function design(rig, p, back = false) {
     point = 5 + 32 * (a.jawWidth - 0.34);
   const chin = 132 + 5 * p.jaw;
   path(
-    `M0 -145 C${faceWidth} -155 ${faceWidth + 24} -67 ${faceWidth - 5} 45 Q${cheek} 81 ${point} ${chin - 4} Q0 ${chin + 3} ${-point} ${chin - 4} Q${-cheek} 81 ${5 - faceWidth} 45 C${-faceWidth - 24} -67 ${-faceWidth} -155 0 -145Z`,
+    f
+      ? curve([
+          [0, -101],
+          [faceWidth, -104],
+          ...f.jaw[1].map((x, i) => [
+            x,
+            (i * 0.96 * (f.chin + 6 * p.jaw)) / 18,
+          ]),
+          [0, f.chin + 7 * p.jaw],
+          ...f.jaw[0]
+            .map((x, i) => [-x, (i * 0.96 * (f.chin + 6 * p.jaw)) / 18])
+            .reverse(),
+          [-faceWidth, -104],
+        ])
+      : `M0 -145 C${faceWidth} -155 ${faceWidth + 24} -67 ${faceWidth - 5} 45 Q${cheek} 81 ${point} ${chin - 4} Q0 ${chin + 3} ${-point} ${chin - 4} Q${-cheek} 81 ${5 - faceWidth} 45 C${-faceWidth - 24} -67 ${-faceWidth} -155 0 -145Z`,
     flesh,
     dark(rose, 0.38),
     1.8,
   );
   sides((side) => {
-    const x = rig.span * 0.5,
+    const eye = f?.eyes[+(side > 0)],
+      x = eye ? eye[0] : rig.span * 0.5,
       open =
         Math.max(0, 1 - p.lid - (side < 0 ? p.wink : 0)) * (1 + 0.17 * p.wide),
-      s = a.eyeSize * (real ? 0.69 : cartoon ? 1.09 : 1);
+      s = eye ? eye[2] / 32 : a.eyeSize * (real ? 0.69 : cartoon ? 1.09 : 1);
     const dx = side * p.lookX * 8,
       dy = p.lookY * 5,
-      h = 24 * s * open * a.eyeAspect,
-      y = 3 + p.lid * 3,
+      h = eye ? eye[3] * open : 24 * s * open * a.eyeAspect,
+      y = (eye ? eye[1] : 3) + p.lid * 3,
       shade = dark(a.iris, 0.62);
     for (let k = 4; k > 0; k--)
       oval(x + 15, 36, 12 + k * 4, 4 + k * 2, "#ef777a", 0.055);
     for (let i = 0; i < 3; i++)
       line(`M${x + 13 + 6 * i} 31l-3 6`, rose, 1.4, 0.58);
     const brow = -42 - 10 * p.brow;
-    path(
-      `M${x - 32} ${brow + 4 + 6 * p.brow} Q${x} ${brow - 12} ${x + 35} ${brow + 1}Q${x} ${brow - 6} ${x - 32} ${brow + 8 + 6 * p.brow}`,
-      rim,
-      ink,
-      0.8,
-    );
+    if (f) {
+      const linePoints = f.brow[+(side > 0)].map((v, i) => [
+        x - 28 + i * 7,
+        v - (real ? 2 : 12) - p.brow * 10,
+      ]);
+      path(
+        curve([
+          ...linePoints,
+          ...linePoints.map(([x, y], i) => [x, y + 5 - i * 0.4]).reverse(),
+        ]),
+        rim,
+        ink,
+        0.8,
+      );
+    } else
+      path(
+        `M${x - 32} ${brow + 4 + 6 * p.brow} Q${x} ${brow - 12} ${x + 35} ${brow + 1}Q${x} ${brow - 6} ${x - 32} ${brow + 8 + 6 * p.brow}`,
+        rim,
+        ink,
+        0.8,
+      );
     const left = x - 32 * s,
       right = x + 33 * s;
-    const top = `M${left} ${y + 4} C${x - 18 * s} ${y - h * 1.43 + 1} ${x + 19 * s} ${y - h * 1.35} ${right} ${y - 3 - a.tilt}`;
+    const top = `M${left} ${y + 4} C${x - 18 * s} ${y - h * 1.43 + 1} ${x + 19 * s} ${y - h * 1.35} ${right} ${y - 3 - (eye ? eye[4] : a.tilt)}`;
     const lid = top + `Q${x + 4} ${y + h * 1.93} ${left} ${y + 4}Z`;
     if (open > 0.095) {
       path(lid, gradient(-20, 14, "#baaac2", "#fffbf7", "#ffffff"));
       const px = x + dx,
         py = y + dy - 1,
-        r = 21 * s;
+        r = eye && real ? Math.min(12, eye[2] * 0.52) : 21 * s;
       oval(
         px,
         py,
@@ -408,27 +475,45 @@ function design(rig, p, back = false) {
       );
       line(`M${right - 8} ${y - h * 0.55}l8 -9`, ink, 2);
     } else
-      line(`M${left} 5Q${x} ${13 - 16 * p.smile} ${right} -1l5 -4`, ink, 4);
+      line(
+        `M${left} ${eye ? y : 5}Q${x} ${(eye ? y + 8 : 13) - 16 * p.smile} ${right} ${eye ? y - eye[4] : -1}l5 -4`,
+        ink,
+        4,
+      );
     if (a.glasses) {
       line(`M0 1L${x - 40} 1`, ink, 3);
       line(`M${x - 40} -15q40 -8 82 0q0 47 -41 45q-41 1 -41 -45Z`, ink, 3);
     }
   });
-  oval(p.turn * 6, 43, 5, 3.4, rose, 0.58);
-  line(`M${p.turn * 6} 40l1 3`, dark(rose, 0.23), 1.5);
+  if (f) {
+    const n = f.nose,
+      r = f.nr;
+    line(
+      `M${-r * 0.28} ${n * 0.35}Q${-r * 0.36} ${n * 0.75} ${-r} ${n}Q0 ${n + r * 0.38} ${r} ${n - 1}`,
+      dark(rose, 0.3),
+      1.7,
+      0.71,
+    );
+    sides(() => oval(0.56 * r, n, r * 0.22, 1.7, dark(rose, 0.51), 0.65));
+  } else {
+    oval(p.turn * 6, 43, 5, 3.4, rose, 0.58);
+    line(`M${p.turn * 6} 40l1 3`, dark(rose, 0.23), 1.5);
+  }
+  const base = f ? f.mouth : 78;
   const mw =
-      (a.mouth + 6 * p.jaw) *
+      ((f ? f.lip : a.mouth) + 6 * p.jaw) *
       (1 + 0.33 * p.smile - 0.39 * p.round + 0.12 * p.jaw),
-    cy = 78 - 7 * p.smile,
+    cy = base - 7 * p.smile,
     ap = Math.max(0, p.jaw) * 24;
-  const mouth = `M${-mw} ${cy}Q0 ${78 + 4 * p.smile - ap * 0.7} ${mw} ${cy}Q0 ${78 + 4 * p.smile + ap * 1.52} ${-mw} ${cy}Z`;
-  if (real) oval(0, 79, mw, 4, rose, 0.62);
+  const mouth = `M${-mw} ${cy}Q0 ${base + 4 * p.smile - ap * 0.7} ${mw} ${cy}Q0 ${base + 4 * p.smile + ap * 1.52} ${-mw} ${cy}Z`;
+  if (f && !real) oval(0, base, mw, 2, f.lipColor, 0.65);
+  if (real) oval(0, base + 1, mw, 4, f ? f.lipColor : rose, 0.62);
   path(mouth, "#622d41", "#663338", 1.8);
   if (ap > 1) {
-    oval(0, 78 + ap * 0.63, mw * 0.84, ap * 0.36, "#e7818c", 1, mouth);
-    oval(0, 73 - ap * 0.21, mw * 0.97, 5, "#fff5e7", 1, mouth);
+    oval(0, base + ap * 0.63, mw * 0.84, ap * 0.36, "#e7818c", 1, mouth);
+    oval(0, base - 5 - ap * 0.21, mw * 0.97, 5, "#fff5e7", 1, mouth);
   }
-  line("M-5 88q5 2 10 0", light(skin, 0.8), 2, 0.7);
+  line(`M-5 ${base + 10}q5 2 10 0`, light(skin, 0.8), 2, 0.7);
   const cut = a.long ? len * 0.9 : 65 + 24 * a.width;
   sides((side) => {
     if (cropped) {
@@ -484,6 +569,38 @@ function design(rig, p, back = false) {
   });
   const sweep = 36 * a.sweep + swing * 0.28;
   const crown = `M-144 10 C-166 -215 154 -238 145 0 Q94 -82 ${-sweep} -101 Q-100 -63 -144 10Z`;
+  if (f) {
+    const top = f.crown.map((y, i) => [
+        6 * i - 120,
+        y + 25 * Math.pow((i - 20) / 20, 4),
+      ]),
+      bottom = f.fringe.map((y, i) => [6 * i - 120 + swing * 0.26, y]);
+    path(
+      curve([
+        [-139, -6],
+        [-143, -102],
+        ...top,
+        [143, -102],
+        [139, -6],
+        ...bottom.reverse(),
+      ]),
+      silk,
+      rim,
+      1.5,
+    );
+    for (let i = 1; i < 40; i += 2)
+      line(
+        `M${6 * i - 120} ${top[i][1] + 8}q${sweep * 0.45} 26 ${swing * 0.26} ${f.fringe[i] - top[i][1] - 12}`,
+        i % 4 === 1 ? rim : light(hair, 0.53),
+        1.5,
+        0.48,
+      );
+    for (const [x, y, w, h, c] of f.gems) {
+      oval(x, y, w, h, c);
+      oval(x - w * 0.28, y - h * 0.29, w * 0.32, h * 0.23, light(c, 0.74));
+    }
+    return commands;
+  }
   path(crown, silk, rim, 1.5);
   if (!a.fringe) {
     path(

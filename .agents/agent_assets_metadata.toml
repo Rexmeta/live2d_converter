@@ -462,3 +462,17 @@ mtime_ms = 1798102477223
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/e05a22b4-b1a0-4f58-8125-16c693abdeef/42bfcdf3-a9a4-425f-9c32-200f978131b2"
 storage_version_token = "1798102555191008"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "vwK41PHTC2isKYtfjtX3q"
+uri = "file://reports/Iru-restoration.zip"
+type = "unspecified"
+title = "이루 복원 실험 · 실행 샘플과 비교 보고서"
+description = "압축 해제 후 face/index.html에서 좌우 45°와 대화 시연을 확인하세요. 일러스트·인물화 실행본, 개발 실측과 한계를 함께 담았습니다."
+logical_id = "e5ae361d-3f16-4231-a204-23dbe7dc4ec4"
+content_hash = "sha256:9fcb089f3ed79f1bd99f20b0ba5c301621ad18e335d16fa79a0d0c80c83ebc5c"
+size = 636870
+mtime_ms = 1798110496787
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/e5ae361d-3f16-4231-a204-23dbe7dc4ec4/b0222cbf-958d-4591-972c-417a87ae0f93"
+storage_version_token = "1798110543238651"
+content_type = "application/octet-stream"

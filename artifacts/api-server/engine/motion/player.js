@@ -82,6 +82,22 @@ let paused = false,
   clock = 0,
   index = 0;
 const lens = cameraControls(canvas, rig);
+if (rig.head) {
+  document.querySelector("header span").textContent = "IRU · 실사 실험";
+  const tools = document.createElement("div");
+  tools.className = "row";
+  for (const yaw of [-45, 0, 45]) {
+    const b = document.createElement("button");
+    b.textContent = yaw ? yaw + "°" : "정면";
+    b.onclick = () => lens.set({ yaw });
+    tools.append(b);
+  }
+  $("motion").prepend(tools);
+  const hint = document.createElement("p");
+  hint.textContent =
+    "얼굴 깊이·가려진 부분은 추정입니다. 카메라 탭에서 조명을 조절하세요.";
+  tools.after(hint);
+}
 let lastPose;
 const names = {
   nod: "끄덕임",
@@ -556,6 +572,8 @@ $("load").onchange = async (e) => {
     e.target.value = "";
   }
 };
+let sampleStart = 0,
+  drawCount = 0;
 let last = 0,
   lastBeat = -2,
   high = false;
@@ -604,6 +622,18 @@ function advance(ms) {
     }
     lastPose = p;
     render(p, view);
+    if (demo && !document.hidden) {
+      if (!sampleStart) sampleStart = ms;
+      else if (++drawCount && ms - sampleStart >= 2000) {
+        $("hint").textContent =
+          `무음 시연 · ${((drawCount * 1000) / (ms - sampleStart)).toFixed(1)} fps`;
+        sampleStart = ms;
+        drawCount = 0;
+      }
+    } else {
+      sampleStart = 0;
+      drawCount = 0;
+    }
   } else if (lastPose) render(lastPose, lens.read());
   movie?.paint();
 }

@@ -12,6 +12,7 @@ export * from './askAgent200Kind';
 export * from './healthStatus';
 export * from './puppetInput';
 export * from './puppetInputBackdrop';
+export * from './puppetInputRestoration';
 export * from './puppetInputScope';
 export * from './puppetInputStyle';
 export * from './puppetResult';

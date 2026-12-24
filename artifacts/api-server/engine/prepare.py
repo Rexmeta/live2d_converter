@@ -144,7 +144,12 @@ def profile(im):
 def prepare(data):
     original=decode(data['image'])
     im=isolate(original.copy())
-    return dict(image=encode(im),profile=profile(im),proof={'외형 참고':thumbnail(original)})
+    out=dict(image=encode(im),profile=profile(im),proof={'외형 참고':thumbnail(original)})
+    if data.get('fit'):
+        from fitting import observe
+        out['observation'],out['warning']=observe(im,ROOT,out['profile'],data.get('depth'))
+        out['proof']['배경 분리']=thumbnail(im)
+    return out
 
 if __name__=='__main__':
     try:

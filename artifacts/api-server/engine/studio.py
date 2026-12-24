@@ -1,7 +1,5 @@
 """Compile a parameter-only live avatar after rendering its neutral pose."""
-import json,sys,subprocess,base64,io,re
-from pathlib import Path
-from PIL import Image
+import json,sys,re
 from master import thumbnail
 from interactive import package
 
@@ -38,13 +36,20 @@ def studio(data):
     unit={'face':2.42,'upper':min(1.7,1170/(376+273*a['stature'])),'full':1140/(376+836*a['stature'])}[scope]
     size=[1024,1200];eye=round(212*unit);span=round(235*a['eyeSpan']*a['width'],2)
     rig=dict(version=3,name=data['name'][:80],size=size,profile=a,eye=eye,span=span,scale=unit,solid=bool(data.get('volume')))
-    pose=subprocess.run(['node',str(Path(__file__).with_name('pose.cjs'))],input=json.dumps(rig),text=True,capture_output=True,timeout=15)
-    if pose.returncode:raise ValueError('기본 포즈를 그리지 못했습니다. 서버의 벡터 렌더러를 확인하세요.')
-    front,rear=json.loads(pose.stdout)
-    def decode(raw):return Image.open(io.BytesIO(base64.b64decode(raw))).convert('RGBA')
-    image=decode(front)
+    from fitting import draw,optimize
+    proof={};metrics={}
+    if data.get('depth') and (not data.get('observation',{}).get('photo') or scope!='face' or rig['solid']):
+        raise ValueError('정면 사진과 얼굴 범위만 지원합니다.')
+    if data.get('observation'):proof,metrics=optimize(rig,data)
+    if rig.get('head'):
+        profile=rig['profile']
+        rig['profile']={key:profile[key] for key in ('scope','style','skin','hair','iris','fit')}
+        for key in ('gems','lower','trim','garment'):
+            rig['profile']['fit'].pop(key,None)
+    image,rear=draw(rig)
     if not image.getbbox():raise ValueError('기본 포즈가 비어 있습니다.')
-    return dict(message='',proof={'코드 기본 포즈':thumbnail(image)},**package(image,decode(rear) if rear else None,rig,data))
+    proof['코드 기본 포즈']=thumbnail(image)
+    return dict(message='',proof=proof,metrics=metrics,**package(image,rear,rig,data))
 
 if __name__=='__main__':
     try:result=studio(json.load(sys.stdin))

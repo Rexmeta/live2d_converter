@@ -127,6 +127,15 @@ export const PuppetInputStyle = {
   illustration: 'illustration',
 } as const;
 
+export type PuppetInputRestoration = typeof PuppetInputRestoration[keyof typeof PuppetInputRestoration];
+
+
+export const PuppetInputRestoration = {
+  classic: 'classic',
+  fit: 'fit',
+  depth: 'depth',
+} as const;
+
 export type PuppetInputBackdrop = typeof PuppetInputBackdrop[keyof typeof PuppetInputBackdrop];
 
 
@@ -145,6 +154,7 @@ export interface PuppetInput {
   style?: PuppetInputStyle;
   complete?: boolean;
   volume?: boolean;
+  restoration?: PuppetInputRestoration;
   backdrop?: PuppetInputBackdrop;
   /** @maxLength 6500000 */
   scenery?: string;

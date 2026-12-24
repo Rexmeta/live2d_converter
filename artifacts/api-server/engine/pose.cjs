@@ -22,4 +22,37 @@ function render(back) {
   }
   return new Resvg(svg + "</g></svg>").render().asPng().toString("base64");
 }
-console.log(JSON.stringify([render(false), rig.solid ? render(true) : null]));
+Object.assign(neutral, rig.sample);
+if (rig.head) {
+  const { headMesh, softwareSurface } = require("node:vm").runInNewContext(
+    ["head", "surface"]
+      .map((n) => fs.readFileSync(__dirname + "/motion/" + n + ".js", "utf8"))
+      .join("\n") + ";({headMesh,softwareSurface})",
+  );
+  const mesh = headMesh(rig, true),
+    width = 420,
+    height = 488;
+  const ctx = {
+    createImageData: () => ({
+      width,
+      height,
+      data: Buffer.alloc(width * height * 4),
+    }),
+    putImageData: (frame) => process.stdout.write(frame.data),
+  };
+  const cam = { yaw: 0, zoom: 1, roll: 0, x: 0, y: 0, ...rig.camera };
+  softwareSurface(
+    { width, height, getContext: () => ctx },
+    mesh.indices,
+    true,
+    true,
+  )(
+    null,
+    mesh.project(
+      { ...neutral, tilt: 0, lean: 0, ...rig.sample },
+      cam,
+      width / height,
+    ),
+  );
+} else
+  console.log(JSON.stringify([render(false), rig.solid ? render(true) : null]));

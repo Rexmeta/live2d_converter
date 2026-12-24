@@ -16,7 +16,13 @@ export const bgColors = {
 export type Options = Required<
   Pick<
     PuppetInput,
-    "scope" | "style" | "complete" | "volume" | "backdrop" | "scenery"
+    | "scope"
+    | "style"
+    | "restoration"
+    | "complete"
+    | "volume"
+    | "backdrop"
+    | "scenery"
   >
 > & { preview: string; outfit: string };
 export const defaults: Options = {
@@ -24,6 +30,7 @@ export const defaults: Options = {
   style: "illustration",
   complete: false,
   volume: false,
+  restoration: "classic",
   backdrop: "studio",
   scenery: "",
   preview: "",
@@ -43,7 +50,7 @@ export function AvatarSetup({
   report: (text: string) => void;
 }) {
   function row(
-    key: "scope" | "style" | "backdrop" | "outfit",
+    key: "scope" | "style" | "backdrop" | "outfit" | "restoration",
     label: string,
     choices: string[][],
   ) {
@@ -84,7 +91,21 @@ export function AvatarSetup({
                     }
                     return;
                   }
-                  update({ ...o, [key]: id });
+                  if (key === "restoration") {
+                    const restoration = id as Options["restoration"];
+                    update({
+                      ...o,
+                      restoration,
+                      complete: false,
+                      ...(restoration === "depth"
+                        ? {
+                            scope: "face" as const,
+                            style: "portrait" as const,
+                            volume: false,
+                          }
+                        : {}),
+                    });
+                  } else update({ ...o, [key]: id });
                   report("");
                 }}
                 style={[s.option, active && s.selected]}
@@ -113,71 +134,91 @@ export function AvatarSetup({
         참고 이미지의 자세는 사용하지 않아요. 대화에 맞춰 눈을 뜨고 입을 다문
         정면 자세로 새로 그립니다.
       </Text>
-      {row("scope", "구현 범위", [
-        ["face", "얼굴"],
-        ["upper", "상반신"],
-        ["full", "전신"],
+      {row("restoration", "복원 방식", [
+        ["classic", "기본"],
+        ["fit", "정밀 복원 · 실험"],
+        ["depth", "실사 3D · 실험"],
       ])}
-      {o.scope === "full" && (
-        <View style={s.card}>
-          {row("outfit", "하의와 신발", [
-            ["", "자동"],
-            ["청바지", "청바지 · 운동화"],
-            ["정장 바지", "정장 바지 · 구두"],
-            ["플리츠 스커트", "스커트 · 구두"],
-          ])}
-          <Text style={s.description}>
-            원본에 보이지 않는 다리와 신발은 추정해요. 자동 대신 의상을 고르면
-            선택한 조합으로 그립니다.
-          </Text>
-        </View>
-      )}
-      {row("style", "캐릭터 스타일", [
-        ["portrait", "인물화"],
-        ["cartoon", "카툰"],
-        ["illustration", "일러스트"],
-      ])}
-      <View style={s.card}>
-        <View style={s.between}>
-          <Text style={s.label}>AI 디자인 보완</Text>
-          <Switch
-            testID="complete"
-            value={o.complete}
-            disabled={disabled}
-            onValueChange={(complete) => update({ ...o, complete })}
-            trackColor={{ true: c.lavender }}
-          />
-        </View>
+      {o.restoration !== "classic" && (
         <Text style={s.description}>
-          {o.complete
-            ? "인물과 설명을 OpenAI에 보내 기본 포즈를 먼저 디자인합니다. 편집 1회에 크레딧이 차감되며 결과는 코드로 다시 그립니다."
-            : "끄면 사진의 색과 비율을 바탕으로 코드가 직접 그립니다. 세부 의상과 장식은 단순화됩니다."}
+          {o.restoration === "depth"
+            ? "정면 사진 한 장 · 얼굴 전용 인물화입니다. 코·턱·눈꺼풀 깊이와 가려진 부위는 추정하며 실제 모습과 다를 수 있어요. 생성 후 동작에서 ±45°와 대화 시연을 확인하세요."
+            : "사진과 일러스트의 좌우 윤곽을 따로 맞춥니다. 얼굴이 작거나 가려지면 오차가 커질 수 있어요."}{" "}
+          생성 기록에서 원본·기존·실험 결과를 비교하세요. AI 디자인 보완은
+          사용하지 않습니다.
         </Text>
-      </View>
-      <View style={s.section}>
-        <Text style={s.label}>라이브 아바타 형식</Text>
-        <View style={s.buttons}>
-          {["2D 라이브", "3D 입체 메시"].map((text, i) => (
-            <Pressable
-              testID={`volume-${i}`}
-              key={text}
-              disabled={disabled}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: o.volume === !!i }}
-              onPress={() => update({ ...o, volume: !!i })}
-              style={[s.option, o.volume === !!i && s.selected]}
-            >
-              <Text style={[s.text, o.volume === !!i && s.on]}>{text}</Text>
-            </Pressable>
-          ))}
-        </View>
-        {o.volume && (
-          <Text style={s.description}>
-            앞면에서 두께와 뒷면 색을 추정해 회전 가능한 메시를 만듭니다. 실제
-            뒷모습과 다를 수 있어요.
-          </Text>
-        )}
-      </View>
+      )}
+      {o.restoration !== "depth" && (
+        <>
+          {row("scope", "구현 범위", [
+            ["face", "얼굴"],
+            ["upper", "상반신"],
+            ["full", "전신"],
+          ])}
+          {o.scope === "full" && (
+            <View style={s.card}>
+              {row("outfit", "하의와 신발", [
+                ["", "자동"],
+                ["청바지", "청바지 · 운동화"],
+                ["정장 바지", "정장 바지 · 구두"],
+                ["플리츠 스커트", "스커트 · 구두"],
+              ])}
+              <Text style={s.description}>
+                원본에 보이지 않는 다리와 신발은 추정해요. 자동 대신 의상을
+                고르면 선택한 조합으로 그립니다.
+              </Text>
+            </View>
+          )}
+          {row("style", "캐릭터 스타일", [
+            ["portrait", "인물화"],
+            ["cartoon", "카툰"],
+            ["illustration", "일러스트"],
+          ])}
+          {o.restoration === "classic" && (
+            <View style={s.card}>
+              <View style={s.between}>
+                <Text style={s.label}>AI 디자인 보완</Text>
+                <Switch
+                  testID="complete"
+                  value={o.complete}
+                  disabled={disabled}
+                  onValueChange={(complete) => update({ ...o, complete })}
+                  trackColor={{ true: c.lavender }}
+                />
+              </View>
+              <Text style={s.description}>
+                {o.complete
+                  ? "인물과 설명을 OpenAI에 보내 기본 포즈를 먼저 디자인합니다. 편집 1회에 크레딧이 차감되며 결과는 코드로 다시 그립니다."
+                  : "끄면 사진의 색과 비율을 바탕으로 코드가 직접 그립니다. 세부 의상과 장식은 단순화됩니다."}
+              </Text>
+            </View>
+          )}
+          <View style={s.section}>
+            <Text style={s.label}>라이브 아바타 형식</Text>
+            <View style={s.buttons}>
+              {["2D 라이브", "3D 입체 메시"].map((text, i) => (
+                <Pressable
+                  testID={`volume-${i}`}
+                  key={text}
+                  disabled={disabled}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: o.volume === !!i }}
+                  onPress={() => update({ ...o, volume: !!i })}
+                  style={[s.option, o.volume === !!i && s.selected]}
+                >
+                  <Text style={[s.text, o.volume === !!i && s.on]}>{text}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {o.volume && (
+              <Text style={s.description}>
+                앞면에서 두께와 뒷면 색을 추정해 회전 가능한 메시를 만듭니다.
+                실제 뒷모습과 다를 수 있어요.
+              </Text>
+            )}
+          </View>
+        </>
+      )}
       {row("backdrop", "장면 배경", [
         ["studio", "스튜디오"],
         ["sky", "하늘"],

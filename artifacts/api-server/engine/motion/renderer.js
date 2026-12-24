@@ -46,8 +46,10 @@ async function renderer(canvas, rig) {
     project = sceneSurface(canvas, rig);
   if (rig.volume) drawDesign(ctx, rig, blank(), true);
   return (pose, camera) => {
-    ctx.clearRect(0, 0, w, h);
-    drawDesign(ctx, rig, pose);
+    if (!rig.head) {
+      ctx.clearRect(0, 0, w, h);
+      drawDesign(ctx, rig, pose);
+    }
     project(flat, pose, camera);
     callOutput?.draw(flat, pose, camera);
   };
