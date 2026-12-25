@@ -9,6 +9,8 @@ const design = require("node:vm").runInNewContext(
   rig.neutral
     ? data +
         "\n" +
+        fs.readFileSync(__dirname + "/motion/anime.js", "utf8") +
+        "\n" +
         fs.readFileSync(__dirname + "/motion/neutral.js", "utf8") +
         ";neutralDesign"
     : data + (rig.identity ? ";identityDesign" : ";design"),

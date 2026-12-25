@@ -11,6 +11,7 @@ export type PuppetInputArtStyle = typeof PuppetInputArtStyle[keyof typeof Puppet
 
 export const PuppetInputArtStyle = {
   atelier: 'atelier',
+  anime: 'anime',
   cel: 'cel',
   romance: 'romance',
   caricature: 'caricature',

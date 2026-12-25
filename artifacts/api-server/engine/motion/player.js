@@ -228,6 +228,7 @@ let setArtStyle;
 if (rig.neutral) {
   const paints = new Map([
     ["atelier", "일러스트"],
+    ["anime", "일본 애니"],
     ["cel", "수채 애니"],
     ["romance", "순정만화"],
     ["caricature", "캐리커처"],
