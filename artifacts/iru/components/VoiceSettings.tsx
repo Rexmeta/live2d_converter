@@ -4,12 +4,12 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  useGetSettings,
   useGetVoice,
   useSaveVoice,
   VoiceChoiceProvider,
@@ -119,26 +119,21 @@ export function VoiceSettings({ id }: { id: string }) {
   const save = useSaveVoice();
   const [draft, setDraft] = useState<VoiceChoice>();
   const [note, setNote] = useState("");
-  const [geminiKey, setGeminiKey] = useState("");
-  const [keyStored, setKeyStored] = useState<boolean | null>(null);
-  const [keyConsent, setKeyConsent] = useState(false);
+  const [deviceKey, setDeviceKey] = useState(false);
+  const keyReady = !!useGetSettings().data?.keyReady;
   const [keyBusy, setKeyBusy] = useState(false);
   const choice = draft ?? data?.selection ?? initial;
   React.useEffect(() => {
     if (Platform.OS === "web") {
-      setKeyStored(false);
       return;
     }
     let active = true;
     void SecureStore.getItemAsync(geminiVoiceKeyStorageName(id))
       .then((key) => {
-        if (active) setKeyStored(!!key);
+        if (active) setDeviceKey(!!key);
       })
       .catch(() => {
-        if (active) {
-          setKeyStored(false);
-          setNote("보안 저장소를 사용할 수 없습니다. OpenAI 음성을 선택하세요.");
-        }
+        if (active) setDeviceKey(false);
       });
     return () => {
       active = false;
@@ -160,35 +155,13 @@ export function VoiceSettings({ id }: { id: string }) {
     setNote("");
   }
 
-  async function storeGeminiKey() {
-    if (Platform.OS === "web") {
-      setNote("웹 미리보기에서는 안전한 키 저장을 지원하지 않습니다. 이루 모바일 앱이나 OpenAI 음성을 이용하세요.");
-      return;
-    }
-    const value = geminiKey.trim();
-    if (!value || !keyConsent) return;
-    setKeyBusy(true);
-    setNote("");
-    try {
-      await SecureStore.setItemAsync(geminiVoiceKeyStorageName(id), value);
-      setGeminiKey("");
-      setKeyConsent(false);
-      setKeyStored(true);
-      setNote("Gemini 키를 이 기기의 보안 저장소에 저장했습니다.");
-    } catch {
-      setNote("키를 안전하게 저장하지 못했습니다. 기기 저장소를 확인하세요.");
-    } finally {
-      setKeyBusy(false);
-    }
-  }
-
   async function removeGeminiKey() {
     if (Platform.OS === "web") return;
     setKeyBusy(true);
     setNote("");
     try {
       await SecureStore.deleteItemAsync(geminiVoiceKeyStorageName(id));
-      setKeyStored(false);
+      setDeviceKey(false);
       setNote("이 기기에 저장한 Gemini 키를 삭제했습니다.");
     } catch {
       setNote("Gemini 키를 삭제하지 못했습니다.");
@@ -224,7 +197,7 @@ export function VoiceSettings({ id }: { id: string }) {
     choice.model === "gemini-3.8-flash-lite-tts" ? "$0.003" : "$0.0045";
   const canSaveChoice =
     choice.provider === "gemini"
-      ? keyStored === true
+      ? keyReady || deviceKey
       : availableProviders.includes("openai");
 
   return (
@@ -292,75 +265,19 @@ export function VoiceSettings({ id }: { id: string }) {
                   있지만 입력이 Google 제품 개선에 사용될 수 있습니다. 계정당
                   분당 5회, 한 번에 300자까지 가능합니다.
                 </Text>
-                {Platform.OS === "web" ? (
-                  <Text style={ui.meta}>
-                    웹 미리보기는 키를 안전하게 보관할 수 없어 Gemini 합성을
-                    지원하지 않습니다. 이루 모바일 앱에서 키를 저장하거나 OpenAI
-                    음성을 선택하세요.
-                  </Text>
-                ) : (
-                  <>
-                    <Text style={ui.label}>
-                      {keyStored ? "Gemini 키가 이 기기에 저장됨" : "Gemini API 키"}
-                    </Text>
-                    <TextInput
-                      testID="gemini-tts-api-key"
-                      value={geminiKey}
-                      onChangeText={setGeminiKey}
-                      secureTextEntry
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      placeholder={keyStored ? "새 키로 바꾸려면 입력" : "Google AI Studio에서 만든 키"}
-                      placeholderTextColor={c.soft}
-                      style={styles.keyInput}
-                      accessibilityLabel="Gemini TTS API key"
-                    />
-                    <Pressable
-                      testID="gemini-tts-key-consent"
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: keyConsent }}
-                      onPress={() => setKeyConsent((value) => !value)}
-                      style={styles.consent}
-                    >
-                      <View
-                        style={[
-                          styles.check,
-                          keyConsent && styles.checkSelected,
-                        ]}
-                      >
-                        {keyConsent && <Text style={styles.checkMark}>✓</Text>}
-                      </View>
-                      <Text style={[ui.meta, styles.consentText]}>
-                        키를 이 기기에 저장하고, 요청 때 서버를 거쳐 Google로
-                        전달하며 Google 계정 사용량에 따라 요금이 청구될 수
-                        있음에 동의합니다.
-                      </Text>
-                    </Pressable>
-                    <Text style={ui.meta}>
-                      키는 기기 보안 저장소에만 보관하고 서버에는 저장하지
-                      않습니다. 합성할 때마다 Google에 문장을 전송합니다.
-                      {keyStored !== true &&
-                        (availableProviders.includes("openai")
-                          ? " Gemini 키를 저장하기 전에는 OpenAI 음성을 선택해 사용할 수 있습니다."
-                          : " 키가 없으면 Gemini 음성을 사용할 수 없습니다.")}
-                    </Text>
-                    <Btn
-                      testID="gemini-tts-save-key"
-                      title={keyStored ? "키 바꾸기" : "동의하고 키 저장"}
-                      onPress={() => void storeGeminiKey()}
-                      disabled={!geminiKey.trim() || !keyConsent || keyBusy}
-                      busy={keyBusy}
-                    />
-                    {!!keyStored && (
-                      <Btn
-                        testID="gemini-tts-delete-key"
-                        title="이 기기의 Gemini 키 삭제"
-                        kind="danger"
-                        onPress={() => void removeGeminiKey()}
-                        disabled={keyBusy}
-                      />
-                    )}
-                  </>
+                <Text style={ui.meta}>
+                  {keyReady
+                    ? "저장한 Gemini 키를 사용합니다."
+                    : "위의 ‘Gemini API 키’에서 키를 저장하면 이 음성을 쓸 수 있습니다."}
+                </Text>
+                {deviceKey && (
+                  <Btn
+                    testID="gemini-tts-delete-key"
+                    title="이 기기에 남은 예전 키 삭제"
+                    kind="danger"
+                    onPress={() => void removeGeminiKey()}
+                    disabled={keyBusy}
+                  />
                 )}
               </>
             ) : (
@@ -419,27 +336,4 @@ const styles = StyleSheet.create({
     backgroundColor: c.surface,
   },
   selected: { backgroundColor: c.lavender },
-  keyInput: {
-    minHeight: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: c.line,
-    backgroundColor: c.surface,
-    color: c.ink,
-    paddingHorizontal: 14,
-    fontSize: 15,
-  },
-  consent: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  consentText: { flex: 1 },
-  check: {
-    width: 22,
-    height: 22,
-    borderWidth: 1,
-    borderColor: c.soft,
-    borderRadius: 6,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  checkSelected: { backgroundColor: c.lavender, borderColor: c.lavender },
-  checkMark: { color: c.night, fontSize: 15, fontWeight: "700" },
 });

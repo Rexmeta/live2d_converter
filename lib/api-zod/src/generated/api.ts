@@ -178,6 +178,25 @@ export const SynthesizeResponse = zod.object({
 
 export const GetSettingsResponse = zod.object({
   "configured": zod.boolean(),
+  "keyReady": zod.boolean(),
+  "agentProvider": zod.enum(['gemini', 'openai', 'anthropic']),
+  "agentModel": zod.string(),
+  "availableProviders": zod.array(zod.enum(['gemini', 'openai', 'anthropic']))
+})
+
+
+export const saveGeminiKeyBodyApiKeyMin = 20;
+export const saveGeminiKeyBodyApiKeyMax = 256;
+
+
+
+export const SaveGeminiKeyBody = zod.object({
+  "apiKey": zod.string().min(saveGeminiKeyBodyApiKeyMin).max(saveGeminiKeyBodyApiKeyMax)
+})
+
+export const SaveGeminiKeyResponse = zod.object({
+  "configured": zod.boolean(),
+  "keyReady": zod.boolean(),
   "agentProvider": zod.enum(['gemini', 'openai', 'anthropic']),
   "agentModel": zod.string(),
   "availableProviders": zod.array(zod.enum(['gemini', 'openai', 'anthropic']))
@@ -186,6 +205,7 @@ export const GetSettingsResponse = zod.object({
 
 export const DeleteGeminiKeyResponse = zod.object({
   "configured": zod.boolean(),
+  "keyReady": zod.boolean(),
   "agentProvider": zod.enum(['gemini', 'openai', 'anthropic']),
   "agentModel": zod.string(),
   "availableProviders": zod.array(zod.enum(['gemini', 'openai', 'anthropic']))
@@ -199,6 +219,7 @@ export const SaveAgentModelBody = zod.object({
 
 export const SaveAgentModelResponse = zod.object({
   "configured": zod.boolean(),
+  "keyReady": zod.boolean(),
   "agentProvider": zod.enum(['gemini', 'openai', 'anthropic']),
   "agentModel": zod.string(),
   "availableProviders": zod.array(zod.enum(['gemini', 'openai', 'anthropic']))

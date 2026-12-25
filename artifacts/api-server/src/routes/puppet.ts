@@ -7,6 +7,7 @@ import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
 import { requireAuth, type AuthedRequest } from "../middlewares/requireAuth";
 import { accountModel } from "../lib/aiModels";
+import { userGeminiKey } from "../lib/geminiKey";
 const router = Router();
 const root = resolve(import.meta.dirname, "..");
 const base = resolve(root, "../../.cache/puppet");
@@ -192,6 +193,7 @@ async function generate(data: PuppetInput, job: Job) {
         neutral
           ? "Retain the same anime character, eye shape, distinct left and right iris colors, hair silhouette, accessories, clothing, embroidery and linework. Only normalize pose and uncover hidden features."
           : data.description,
+        await userGeminiKey(job.userId),
       );
     } catch {
       throw new Failure(
@@ -292,17 +294,27 @@ async function generateLive2d(
   job.stage = "pose";
   job.advice =
     "두 눈과 눈썹, 입이 잘 보이는 캐릭터 한 명의 이미지를 사용하세요.";
-  record(job, "Gemini 정자세 그림 생성 · 눈과 눈썹 가림 제거 · 유료 이미지 편집");
+  const apiKey = await userGeminiKey(job.userId);
+  record(
+    job,
+    `Gemini 정자세 그림 생성 · 눈과 눈썹 가림 제거 · 유료 이미지 편집 · ${apiKey ? "내 Gemini 키" : "Replit 크레딧"}`,
+  );
   let portrait: { image: string; failed: string[] };
   try {
     const { neutralPortrait } = await import("../lib/character");
-    portrait = await neutralPortrait(image, scope, () =>
-      record(job, "눈·눈썹·자세 검사 미통과 · 한 번 더 생성 (추가 유료 편집)", true),
+    portrait = await neutralPortrait(
+      image,
+      scope,
+      () =>
+        record(job, "눈·눈썹·자세 검사 미통과 · 한 번 더 생성 (추가 유료 편집)", true),
+      apiKey,
     );
   } catch (error) {
     console.error("neutral portrait failed", String(error).slice(0, 300));
     throw new Failure(
-      "Gemini 정자세 생성에 실패했습니다. 잠시 후 다시 시도하세요.",
+      apiKey
+        ? "내 Gemini 키로 정자세를 만들지 못했습니다. 키의 이미지 생성 권한과 사용 한도를 확인하세요."
+        : "Gemini 정자세 생성에 실패했습니다. 잠시 후 다시 시도하세요.",
       502,
     );
   }

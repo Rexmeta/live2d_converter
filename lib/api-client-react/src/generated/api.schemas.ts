@@ -158,9 +158,18 @@ export const SettingsAvailableProvidersItem = {
 
 export interface Settings {
   configured: boolean;
+  keyReady: boolean;
   agentProvider: SettingsAgentProvider;
   agentModel: string;
   availableProviders: SettingsAvailableProvidersItem[];
+}
+
+export interface GeminiKeyInput {
+  /**
+     * @minLength 20
+     * @maxLength 256
+     */
+  apiKey: string;
 }
 
 export type AgentModelSelectionProvider = typeof AgentModelSelectionProvider[keyof typeof AgentModelSelectionProvider];

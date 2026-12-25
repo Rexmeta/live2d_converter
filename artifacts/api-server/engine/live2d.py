@@ -123,8 +123,11 @@ def split(im, scope):
         ew, eh = np.ptp(ring[:, 0]), np.ptp(ring[:, 1])
         hull = cv.convexHull(np.int32(np.round(ring)))
         inside = cv.fillConvexPoly(np.zeros((H, W), np.uint8), hull, 1) > 0
-        zone = (((xx - cx) / max(1, 0.72 * ew)) ** 2 + ((yy - cy) / max(1, 0.85 * eh)) ** 2 < 1) & visible
-        art = zone & ((labels == 2) | ((tone > 42) & (~hair | inside)))
+        # Stay close to the eye: side locks beside it must not join the layer.
+        reach = grow(inside, 0.09 * D) & visible
+        art = reach & ((labels == 2) | ((tone > 42) & (~hair | inside)))
+        _, pieces = cv.connectedComponents(np.uint8(art))
+        art &= np.isin(pieces, np.unique(pieces[inside & art]))
         if (art & inside).sum() < 0.18 * max(1, inside.sum()) or eh < 0.06 * D:
             raise ValueError(HIDDEN)
         art = fill(cv.morphologyEx(np.uint8(art | inside), cv.MORPH_CLOSE, np.ones((5, 5), np.uint8)))
@@ -136,9 +139,10 @@ def split(im, scope):
         dark = core & (gray <= np.percentile(gray[core], 40))
         ix = float(np.median(xx[dark]))
         iy = float(cy + 0.06 * eh)
-        radius = float(np.clip((np.percentile(xx[core], 88) - np.percentile(xx[core], 12)) * 0.55, 0.22 * ew, 0.34 * ew))
-        iris = ((xx - ix) ** 2 + (yy - iy) ** 2 < radius**2) & grow(inside, 0.015 * D)
-        lash = art & (gray < min(95, skin.mean() * 0.48)) & (yy < iy - 0.45 * radius)
+        # Take the whole iris: a ring left behind would show as a white arc.
+        radius = float(np.clip((np.percentile(xx[core], 94) - np.percentile(xx[core], 6)) * 0.58, 0.3 * ew, 0.46 * ew))
+        iris = ((xx - ix) ** 2 + (yy - iy) ** 2 < radius**2) & grow(inside, 0.015 * D) & art
+        lash = art & (gray < min(95, skin.mean() * 0.48)) & (yy < iy - 0.7 * radius)
         white = art & ~iris & (gray > skin.mean() * 0.82) & (np.ptp(rgb, axis=2) < 70)
         sclera = np.median(rgb[white], axis=0) if white.sum() > 12 else np.array([244, 240, 244])
         back = frame.copy()
@@ -153,7 +157,7 @@ def split(im, scope):
                 ink=hexcolor(np.percentile(rgb[art], 6, axis=0)),
             )
         )
-        removed |= grow(art, 0.035 * D)
+        removed |= grow(art, 0.035 * D) & (~hair | grow(art, 2))
         layers_mask.append(art)
 
     eyeMask = grow(layers_mask[0] | layers_mask[1], 0.02 * D)
@@ -163,6 +167,15 @@ def split(im, scope):
         band = cv.polylines(np.zeros((H, W), np.uint8), [line], False, 1, max(3, int(0.15 * D))) > 0
         art = band & visible & ~eyeMask & (tone > 34)
         art = cv.morphologyEx(np.uint8(art), cv.MORPH_OPEN, np.ones((2, 2), np.uint8)) > 0
+        # Keep only strokes that follow the brow line, not locks passing by.
+        core = cv.polylines(np.zeros((H, W), np.uint8), [line], False, 1, max(2, int(0.04 * D))) > 0
+        _, pieces = cv.connectedComponents(np.uint8(art))
+        art &= np.isin(pieces, np.unique(pieces[core & art]))
+        # A brow is a thin stroke: drop broad patches where a lock crosses it.
+        thick = np.ones((max(5, int(0.07 * D)),) * 2, np.uint8)
+        broad = cv.morphologyEx(np.uint8(visible & (tone > 34)), cv.MORPH_OPEN, thick) > 0
+        art &= ~grow(broad, 2)
+        art &= (xx >= line[:, 0].min() - 0.04 * D) & (xx <= line[:, 0].max() + 0.04 * D)
         # A band filled edge to edge is hair, not a separate brow: keep it still.
         if art.sum() < 12 or art.sum() > 0.6 * band.sum():
             brows.append(None)
@@ -189,7 +202,11 @@ def split(im, scope):
     )
     removed |= grow(lips, 0.03 * D)
 
-    clean = cv.inpaint(frame[:, :, :3].copy(), np.uint8(removed) * 255, 5, cv.INPAINT_TELEA)
+    # Repair from bare skin only, so nearby hair colour cannot bleed under a lid.
+    foreign = grow(removed, 0.12 * D) & ~removed & (tone > 40)
+    filled = cv.inpaint(frame[:, :, :3].copy(), np.uint8(removed | foreign) * 255, 5, cv.INPAINT_TELEA)
+    clean = frame[:, :, :3].copy()
+    clean[removed] = filled[removed]
 
     # Bangs: a feathered forehead layer, sheared from its root by the player.
     top = eyeY - 0.95 * D
@@ -203,7 +220,8 @@ def split(im, scope):
         soft[:, :, 3] = np.uint8(frame[:, :, 3] * ramp)
         front = layer(soft, bangs)
         # Only the hanging edge can uncover skin, so only that edge is repaired.
-        strip = bangs & grow((labels == 4) & visible, 0.06 * D) & (yy > eyeY - 0.6 * D)
+        # Only where the layer is opaque, so no flat patch shows at its sides.
+        strip = bangs & (ramp >= 1) & grow((labels == 4) & visible, 0.06 * D) & (yy > eyeY - 0.6 * D)
         repaired = clean.copy()
         repaired[strip] = skin
         clean[strip] = repaired[strip]

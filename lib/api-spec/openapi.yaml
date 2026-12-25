@@ -153,6 +153,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/Settings'
   /settings/key:
+    put:
+      operationId: saveGeminiKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeminiKeyInput'
+      responses:
+        '200':
+          description: settings after storing the encrypted key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
     delete:
       operationId: deleteGeminiKey
       responses:
@@ -232,14 +247,21 @@ components:
 
     Settings:
       type: object
-      required: [configured, agentProvider, agentModel, availableProviders]
+      required: [configured, keyReady, agentProvider, agentModel, availableProviders]
       properties:
         configured: {type: boolean}
+        keyReady: {type: boolean}
         agentProvider: {type: string, enum: [gemini, openai, anthropic]}
         agentModel: {type: string}
         availableProviders:
           type: array
           items: {type: string, enum: [gemini, openai, anthropic]}
+    GeminiKeyInput:
+      type: object
+      additionalProperties: false
+      required: [apiKey]
+      properties:
+        apiKey: {type: string, minLength: 20, maxLength: 256}
     AgentModelSelection:
       type: object
       additionalProperties: false

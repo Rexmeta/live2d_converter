@@ -165,7 +165,8 @@ export function AvatarSetup({
             ["full", "전신"],
           ])}
           <Text style={s.description}>
-            이미지를 Gemini에 보내며 생성할 때마다 AI 크레딧이 차감돼요(검사에
+            이미지를 Gemini에 보내며 생성할 때마다 비용이 들어요. 설정에 저장한
+            Gemini 키가 있으면 Google 계정에, 없으면 Replit 크레딧에 청구돼요(검사에
             걸리면 최대 2회 편집). 정자세로 바꾸면서 앞머리나 세부 모양이 원본과
             조금 달라질 수 있어요.
           </Text>

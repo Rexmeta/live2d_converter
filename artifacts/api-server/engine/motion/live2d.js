@@ -56,7 +56,7 @@ async function live2dPainter(rig) {
         eye.clip.forEach(([x, y], j) => ctx[j ? "lineTo" : "moveTo"](x, y));
         ctx.closePath();
         ctx.clip();
-        draw(eye.iris, limit(p.lookX) * eye.w * 0.09, limit(p.lookY) * eye.h * 0.09);
+        draw(eye.iris, limit(p.lookX) * eye.w * 0.055, limit(p.lookY) * eye.h * 0.055);
         ctx.restore();
         draw(eye.lash);
       } else {

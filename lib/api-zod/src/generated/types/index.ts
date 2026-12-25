@@ -12,6 +12,7 @@ export * from './agentModelSelectionProvider';
 export * from './agentRequest';
 export * from './askAgent200';
 export * from './askAgent200Kind';
+export * from './geminiKeyInput';
 export * from './healthStatus';
 export * from './puppetInput';
 export * from './puppetInputArtStyle';

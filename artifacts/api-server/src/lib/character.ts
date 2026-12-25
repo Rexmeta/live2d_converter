@@ -3,12 +3,19 @@ import {
   completeCharacter,
 } from "@workspace/integrations-openai-ai-server";
 
+// With the account's own key, Google bills it directly; otherwise Replit credits.
+async function geminiClient(apiKey?: string) {
+  if (!apiKey) return (await import("@workspace/integrations-gemini-ai")).ai;
+  const { GoogleGenAI } = await import("@google/genai");
+  return new GoogleGenAI({ apiKey });
+}
+
 const neutralPrompt = (scope: string) =>
   [
     "Redraw this exact character as a neutral reference portrait for a Live2D rig.",
     "Keep the identity, art style, linework, colours, eye shape and iris colours, hairstyle, accessories and outfit.",
     "Pose: facing the viewer straight on, head upright with no tilt or turn, shoulders level, arms relaxed down, neutral expression, mouth fully closed, both eyes open looking forward.",
-    "Both eyes and both eyebrows must be completely visible. Move, part or shorten bangs and side hair so that no hair, hand, hat, glasses glare or accessory covers or touches any eye or eyebrow. Draw each eyebrow clearly, separated from the hair and from the eye by bare skin.",
+    "IMPORTANT, this overrides keeping the hairstyle: change the bangs so they are short or swept aside and END CLEARLY ABOVE both eyebrows. There must be a visible band of bare forehead skin between the lowest hair tips and each eyebrow, along its whole length. Never draw eyebrows on top of hair or showing through hair. No strand, hand, hat, glasses glare or accessory may cross or touch any eyebrow or eye. Keep the same hair colour and overall style.",
     "If an eye or eyebrow is hidden in the source, draw it to match the visible one.",
     scope === "face"
       ? "Framing: head and top of shoulders, face large."
@@ -32,9 +39,12 @@ export async function neutralPortrait(
   png: string,
   scope: string,
   onRetry: () => void,
+  apiKey?: string,
 ) {
-  const { ai } = await import("@workspace/integrations-gemini-ai");
+  const ai = await geminiClient(apiKey);
   let failed: string[] = [];
+  // A retry edits the first drawing, which is already upright and keyed.
+  let previous: { mimeType: string; data: string } | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt) onRetry();
     const fix = failed.length
@@ -46,7 +56,7 @@ export async function neutralPortrait(
         {
           role: "user",
           parts: [
-            { inlineData: { mimeType: "image/png", data: png } },
+            { inlineData: previous ?? { mimeType: "image/png", data: png } },
             { text: neutralPrompt(scope) + fix },
           ],
         },
@@ -62,6 +72,7 @@ export async function neutralPortrait(
       (p) => p.inlineData,
     )?.inlineData;
     if (!part?.data) throw Error("empty character");
+    previous = { mimeType: part.mimeType ?? "image/png", data: part.data };
     const review = await ai.models.generateContent({
       model: "gemini-3.8-flash",
       contents: [
@@ -106,10 +117,11 @@ export async function designCharacter(
   scope: string,
   style: string,
   description: string,
+  apiKey?: string,
 ) {
   if (provider === "openai")
     return completeCharacter(png, scope, style, description);
-  const { ai } = await import("@workspace/integrations-gemini-ai");
+  const ai = await geminiClient(apiKey);
   const response = await ai.models.generateContent({
     model: "gemini-nano-banana-3",
     contents: [

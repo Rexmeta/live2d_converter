@@ -129,20 +129,14 @@ export function SpeechFrame({
           "Idempotency-Key": message.requestId,
         };
         if (selection.provider === "gemini") {
-          if (Platform.OS === "web" || !userId) {
-            throw new Error(
-              "이루 모바일 앱에서 Gemini 키를 저장하거나 OpenAI 음성을 선택하세요.",
-            );
+          // The server uses the account's saved key; an older on-device key
+          // still works for accounts that have not saved one.
+          if (Platform.OS !== "web" && userId) {
+            const apiKey = await SecureStore.getItemAsync(
+              geminiVoiceKeyStorageName(userId),
+            ).catch(() => null);
+            if (apiKey) headers["x-gemini-api-key"] = apiKey;
           }
-          const apiKey = await SecureStore.getItemAsync(
-            geminiVoiceKeyStorageName(userId),
-          );
-          if (!apiKey) {
-            throw new Error(
-              "이 기기에 Gemini API 키가 없습니다. 음성 설정에서 키를 저장하거나 OpenAI 음성을 선택하세요.",
-            );
-          }
-          headers["x-gemini-api-key"] = apiKey;
         }
         respond(
           await synthesize(

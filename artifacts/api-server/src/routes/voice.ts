@@ -14,6 +14,7 @@ import {
   type SpeechInput,
   type VoiceChoice,
 } from "@workspace/api-zod";
+import { userGeminiKey } from "../lib/geminiKey";
 import { requireAuth, type AuthedRequest } from "../middlewares/requireAuth";
 
 const openAIAvailable = () =>
@@ -263,14 +264,15 @@ export function voiceRoutes(speak = readAloud) {
     }
     const geminiApiKey =
       parsed.data.selection.provider === "gemini"
-        ? req.get("x-gemini-api-key")
+        ? ((await userGeminiKey((req as AuthedRequest).userId)) ??
+          req.get("x-gemini-api-key"))
         : undefined;
     if (parsed.data.selection.provider === "gemini" && !geminiApiKey) {
       res
         .status(400)
         .json({
           message:
-            "이 기기에 Gemini API 키가 없습니다. 음성 설정에서 키를 저장하거나 OpenAI 음성을 선택하세요.",
+            "저장된 Gemini API 키가 없습니다. 설정에서 키를 저장하거나 OpenAI 음성을 선택하세요.",
         });
       return;
     }

@@ -1,23 +1,16 @@
 import { AvatarSettings } from "@/components/floating/Floating";
 import { VoiceSettings } from "@/components/VoiceSettings";
 import { AgentModelSettings } from "@/components/AgentModelSettings";
-import React, { useState } from "react";
+import { GeminiKeySettings } from "@/components/GeminiKeySettings";
+import React from "react";
 import { ScrollView, Text, View, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth, useClerk, useUser } from "@clerk/expo";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  getGetSettingsQueryKey,
-  useDeleteGeminiKey,
-  useGetSettings,
-} from "@workspace/api-client-react";
 import { Btn, Card, ui } from "@/components/ui";
 import colors from "@/constants/colors";
 const c = colors.light;
-
-const messageOf = (error: unknown, fallback: string) =>
-  (error as { data?: { message?: string } })?.data?.message ?? fallback;
 
 export default function Settings() {
   const inset = useSafeAreaInsets();
@@ -26,22 +19,6 @@ export default function Settings() {
   const { user } = useUser();
   const { signOut } = useClerk();
   const queryClient = useQueryClient();
-  const settings = useGetSettings({ query: { enabled: Boolean(isSignedIn) } });
-  const remove = useDeleteGeminiKey();
-  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
-  const data = settings.data;
-  function publish(next: typeof data) {
-    queryClient.setQueryData(getGetSettingsQueryKey(), next);
-  }
-  async function onDelete() {
-    setNote(null);
-    try {
-      publish(await remove.mutateAsync());
-      setNote({ ok: true, text: "저장된 키를 삭제했습니다." });
-    } catch (error) {
-      setNote({ ok: false, text: messageOf(error, "삭제하지 못했습니다.") });
-    }
-  }
   async function onSignOut() {
     queryClient.clear();
     await signOut();
@@ -87,6 +64,7 @@ export default function Settings() {
 
       {userId && <AvatarSettings />}
       {userId && <AgentModelSettings />}
+      {userId && <GeminiKeySettings key={`gemini-${userId}`} />}
       {userId ? (
         <VoiceSettings key={userId} id={userId} />
       ) : (
@@ -105,15 +83,6 @@ export default function Settings() {
           브라우저 또는 기기 설정에서 허용하세요.
         </Text>
       </Card>
-      {data?.configured && (
-        <Card>
-          <Text style={ui.meta}>
-            이전에 저장된 API 키는 장면 생성에 사용하지 않습니다.
-          </Text>
-          <Btn title="저장된 키 삭제" kind="quiet" onPress={onDelete} />
-        </Card>
-      )}
-      {note && <Text style={ui.meta}>{note.text}</Text>}
     </ScrollView>
   );
 }

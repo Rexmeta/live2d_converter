@@ -10,6 +10,7 @@ import type { SettingsAvailableProvidersItem } from './settingsAvailableProvider
 
 export interface Settings {
   configured: boolean;
+  keyReady: boolean;
   agentProvider: SettingsAgentProvider;
   agentModel: string;
   availableProviders: SettingsAvailableProvidersItem[];

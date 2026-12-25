@@ -476,3 +476,17 @@ mtime_ms = 1798110496787
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/e5ae361d-3f16-4231-a204-23dbe7dc4ec4/b0222cbf-958d-4591-972c-417a87ae0f93"
 storage_version_token = "1798110543238651"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "ZinmwWEZIWsUKxAzaIf_r"
+uri = "file://screenshots/live2d-original-keep.png"
+type = "image"
+title = "원본 유지 Live2D 동작 확인"
+description = "샘플 캐릭터의 기본, 눈 감기, 반쯤 뜨기, 시선 이동, 윙크 화면"
+logical_id = "3af0b4f4-50e0-48bc-a75e-71d79ef2ed57"
+content_hash = "sha256:8e00bad6c9603b0b56052f6332b1ef261b74254757cf1795e03817e261ade529"
+size = 742138
+mtime_ms = 1798196169376
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/3af0b4f4-50e0-48bc-a75e-71d79ef2ed57/772b0f9d-ec58-4007-849c-3ffbd169a613"
+storage_version_token = "1798196171657453"
+content_type = "image/png"
