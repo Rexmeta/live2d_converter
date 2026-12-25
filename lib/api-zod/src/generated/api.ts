@@ -52,12 +52,42 @@ export const HealthCheckResponse = zod.object({
 })
 
 
+export const makePuppetBodyPartsLeftEyeItemMin = 2;
+export const makePuppetBodyPartsLeftEyeItemMax = 2;
+
+export const makePuppetBodyPartsLeftEyeMin = 12;
+export const makePuppetBodyPartsLeftEyeMax = 12;
+
+export const makePuppetBodyPartsRightEyeItemMin = 2;
+export const makePuppetBodyPartsRightEyeItemMax = 2;
+
+export const makePuppetBodyPartsRightEyeMin = 12;
+export const makePuppetBodyPartsRightEyeMax = 12;
+
+export const makePuppetBodyPartsMouthItemMin = 2;
+export const makePuppetBodyPartsMouthItemMax = 2;
+
+export const makePuppetBodyPartsMouthMin = 12;
+export const makePuppetBodyPartsMouthMax = 12;
+
+export const makePuppetBodyPartsSeamItemMin = 2;
+export const makePuppetBodyPartsSeamItemMax = 2;
+
+export const makePuppetBodyPartsSeamMin = 3;
+export const makePuppetBodyPartsSeamMax = 3;
+
 export const makePuppetBodySceneryMax = 6500000;
 
 
 
 export const MakePuppetBody = zod.object({
   "image": zod.string(),
+  "parts": zod.object({
+  "leftEye": zod.array(zod.array(zod.number()).min(makePuppetBodyPartsLeftEyeItemMin).max(makePuppetBodyPartsLeftEyeItemMax)).min(makePuppetBodyPartsLeftEyeMin).max(makePuppetBodyPartsLeftEyeMax),
+  "rightEye": zod.array(zod.array(zod.number()).min(makePuppetBodyPartsRightEyeItemMin).max(makePuppetBodyPartsRightEyeItemMax)).min(makePuppetBodyPartsRightEyeMin).max(makePuppetBodyPartsRightEyeMax),
+  "mouth": zod.array(zod.array(zod.number()).min(makePuppetBodyPartsMouthItemMin).max(makePuppetBodyPartsMouthItemMax)).min(makePuppetBodyPartsMouthMin).max(makePuppetBodyPartsMouthMax),
+  "seam": zod.array(zod.array(zod.number()).min(makePuppetBodyPartsSeamItemMin).max(makePuppetBodyPartsSeamItemMax)).min(makePuppetBodyPartsSeamMin).max(makePuppetBodyPartsSeamMax)
+}).optional(),
   "scope": zod.enum(['face', 'upper', 'full']).optional(),
   "style": zod.enum(['portrait', 'cartoon', 'illustration']).optional(),
   "complete": zod.boolean().optional(),
@@ -71,6 +101,32 @@ export const MakePuppetBody = zod.object({
   "description": zod.string()
 })
 
+export const makePuppetResponseReviewPartsLeftEyeItemMin = 2;
+export const makePuppetResponseReviewPartsLeftEyeItemMax = 2;
+
+export const makePuppetResponseReviewPartsLeftEyeMin = 12;
+export const makePuppetResponseReviewPartsLeftEyeMax = 12;
+
+export const makePuppetResponseReviewPartsRightEyeItemMin = 2;
+export const makePuppetResponseReviewPartsRightEyeItemMax = 2;
+
+export const makePuppetResponseReviewPartsRightEyeMin = 12;
+export const makePuppetResponseReviewPartsRightEyeMax = 12;
+
+export const makePuppetResponseReviewPartsMouthItemMin = 2;
+export const makePuppetResponseReviewPartsMouthItemMax = 2;
+
+export const makePuppetResponseReviewPartsMouthMin = 12;
+export const makePuppetResponseReviewPartsMouthMax = 12;
+
+export const makePuppetResponseReviewPartsSeamItemMin = 2;
+export const makePuppetResponseReviewPartsSeamItemMax = 2;
+
+export const makePuppetResponseReviewPartsSeamMin = 3;
+export const makePuppetResponseReviewPartsSeamMax = 3;
+
+
+
 export const MakePuppetResponse = zod.object({
   "message": zod.string(),
   "zip": zod.string(),
@@ -83,13 +139,48 @@ export const MakePuppetResponse = zod.object({
   "image": zod.string().optional(),
   "warning": zod.boolean().optional()
 })).optional(),
-  "advice": zod.string().optional()
+  "advice": zod.string().optional(),
+  "review": zod.object({
+  "image": zod.string(),
+  "parts": zod.object({
+  "leftEye": zod.array(zod.array(zod.number()).min(makePuppetResponseReviewPartsLeftEyeItemMin).max(makePuppetResponseReviewPartsLeftEyeItemMax)).min(makePuppetResponseReviewPartsLeftEyeMin).max(makePuppetResponseReviewPartsLeftEyeMax),
+  "rightEye": zod.array(zod.array(zod.number()).min(makePuppetResponseReviewPartsRightEyeItemMin).max(makePuppetResponseReviewPartsRightEyeItemMax)).min(makePuppetResponseReviewPartsRightEyeMin).max(makePuppetResponseReviewPartsRightEyeMax),
+  "mouth": zod.array(zod.array(zod.number()).min(makePuppetResponseReviewPartsMouthItemMin).max(makePuppetResponseReviewPartsMouthItemMax)).min(makePuppetResponseReviewPartsMouthMin).max(makePuppetResponseReviewPartsMouthMax),
+  "seam": zod.array(zod.array(zod.number()).min(makePuppetResponseReviewPartsSeamItemMin).max(makePuppetResponseReviewPartsSeamItemMax)).min(makePuppetResponseReviewPartsSeamMin).max(makePuppetResponseReviewPartsSeamMax)
+})
+}).optional()
 })
 
 
 export const GetPuppetJobParams = zod.object({
   "id": zod.coerce.string()
 })
+
+export const getPuppetJobResponseReviewPartsLeftEyeItemMin = 2;
+export const getPuppetJobResponseReviewPartsLeftEyeItemMax = 2;
+
+export const getPuppetJobResponseReviewPartsLeftEyeMin = 12;
+export const getPuppetJobResponseReviewPartsLeftEyeMax = 12;
+
+export const getPuppetJobResponseReviewPartsRightEyeItemMin = 2;
+export const getPuppetJobResponseReviewPartsRightEyeItemMax = 2;
+
+export const getPuppetJobResponseReviewPartsRightEyeMin = 12;
+export const getPuppetJobResponseReviewPartsRightEyeMax = 12;
+
+export const getPuppetJobResponseReviewPartsMouthItemMin = 2;
+export const getPuppetJobResponseReviewPartsMouthItemMax = 2;
+
+export const getPuppetJobResponseReviewPartsMouthMin = 12;
+export const getPuppetJobResponseReviewPartsMouthMax = 12;
+
+export const getPuppetJobResponseReviewPartsSeamItemMin = 2;
+export const getPuppetJobResponseReviewPartsSeamItemMax = 2;
+
+export const getPuppetJobResponseReviewPartsSeamMin = 3;
+export const getPuppetJobResponseReviewPartsSeamMax = 3;
+
+
 
 export const GetPuppetJobResponse = zod.object({
   "message": zod.string(),
@@ -103,7 +194,16 @@ export const GetPuppetJobResponse = zod.object({
   "image": zod.string().optional(),
   "warning": zod.boolean().optional()
 })).optional(),
-  "advice": zod.string().optional()
+  "advice": zod.string().optional(),
+  "review": zod.object({
+  "image": zod.string(),
+  "parts": zod.object({
+  "leftEye": zod.array(zod.array(zod.number()).min(getPuppetJobResponseReviewPartsLeftEyeItemMin).max(getPuppetJobResponseReviewPartsLeftEyeItemMax)).min(getPuppetJobResponseReviewPartsLeftEyeMin).max(getPuppetJobResponseReviewPartsLeftEyeMax),
+  "rightEye": zod.array(zod.array(zod.number()).min(getPuppetJobResponseReviewPartsRightEyeItemMin).max(getPuppetJobResponseReviewPartsRightEyeItemMax)).min(getPuppetJobResponseReviewPartsRightEyeMin).max(getPuppetJobResponseReviewPartsRightEyeMax),
+  "mouth": zod.array(zod.array(zod.number()).min(getPuppetJobResponseReviewPartsMouthItemMin).max(getPuppetJobResponseReviewPartsMouthItemMax)).min(getPuppetJobResponseReviewPartsMouthMin).max(getPuppetJobResponseReviewPartsMouthMax),
+  "seam": zod.array(zod.array(zod.number()).min(getPuppetJobResponseReviewPartsSeamItemMin).max(getPuppetJobResponseReviewPartsSeamItemMax)).min(getPuppetJobResponseReviewPartsSeamMin).max(getPuppetJobResponseReviewPartsSeamMax)
+})
+}).optional()
 })
 
 

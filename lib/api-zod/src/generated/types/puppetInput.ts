@@ -10,9 +10,11 @@ import type { PuppetInputBackdrop } from './puppetInputBackdrop';
 import type { PuppetInputRestoration } from './puppetInputRestoration';
 import type { PuppetInputScope } from './puppetInputScope';
 import type { PuppetInputStyle } from './puppetInputStyle';
+import type { PuppetParts } from './puppetParts';
 
 export interface PuppetInput {
   image: string;
+  parts?: PuppetParts;
   scope?: PuppetInputScope;
   style?: PuppetInputStyle;
   complete?: boolean;

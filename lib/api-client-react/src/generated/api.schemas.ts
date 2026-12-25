@@ -208,6 +208,40 @@ export type PuppetResultHistoryItem = {
   warning?: boolean;
 };
 
+/**
+ * @minItems 2
+ * @maxItems 2
+ */
+export type PuppetPoint = number[];
+
+export interface PuppetParts {
+  /**
+     * @minItems 12
+     * @maxItems 12
+     */
+  leftEye: PuppetPoint[];
+  /**
+     * @minItems 12
+     * @maxItems 12
+     */
+  rightEye: PuppetPoint[];
+  /**
+     * @minItems 12
+     * @maxItems 12
+     */
+  mouth: PuppetPoint[];
+  /**
+     * @minItems 3
+     * @maxItems 3
+     */
+  seam: PuppetPoint[];
+}
+
+export interface PuppetReview {
+  image: string;
+  parts: PuppetParts;
+}
+
 export interface PuppetResult {
   message: string;
   zip: string;
@@ -216,6 +250,7 @@ export interface PuppetResult {
   stage?: string;
   history?: PuppetResultHistoryItem[];
   advice?: string;
+  review?: PuppetReview;
 }
 
 export type PuppetInputScope = typeof PuppetInputScope[keyof typeof PuppetInputScope];
@@ -273,6 +308,7 @@ export const PuppetInputBackdrop = {
 
 export interface PuppetInput {
   image: string;
+  parts?: PuppetParts;
   scope?: PuppetInputScope;
   style?: PuppetInputStyle;
   complete?: boolean;

@@ -22,10 +22,13 @@ import { StatusBar } from "expo-status-bar";
 import * as Picker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
 import { GenerationLog } from "@/components/GenerationLog";
+import { PartsEditor } from "@/components/PartsEditor";
 import {
   getPuppetJob,
   useMakePuppet,
   type PuppetResult,
+  type PuppetParts,
+  type PuppetReview,
   type PuppetResultHistoryItem as Entry,
 } from "@workspace/api-client-react";
 import { useAuth } from "@clerk/expo";
@@ -33,6 +36,7 @@ import { useRouter } from "expo-router";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { readArt, sample, saveCard } from "@/components/studioFiles";
 import colors from "@/constants/colors";
+import { Btn } from "@/components/ui";
 const c = colors.light;
 const tips = [
   "두 눈과 입이 잘 보이는 캐릭터 한 명을 선택하세요. 배경은 분리합니다.",
@@ -76,6 +80,15 @@ export default function Studio() {
   );
   const request = useMakePuppet();
   const done = !!result.zip;
+  // 원본 유지: the drawn portrait and its outlines, kept so that adjusting
+  // them again never pays for a new drawing.
+  const [review, setReview] = useState<PuppetReview & { auto: PuppetParts }>();
+  const [editing, setEditing] = useState(false);
+  const identity = options.restoration === "identity";
+  React.useEffect(() => {
+    setReview(undefined);
+    setEditing(false);
+  }, [art.uri, options.scope, options.restoration]);
   const width = Math.min(screen.width, 490) - 40;
   const height = done
     ? 680
@@ -132,7 +145,7 @@ export default function Studio() {
       setNote("갤러리에서 이미지를 다시 선택하세요.");
     }
   }
-  async function run() {
+  async function run(confirmed?: PuppetReview, redraw = false) {
     if (!name.trim()) {
       setNote("캐릭터 이름을 입력하세요.");
       return;
@@ -142,6 +155,11 @@ export default function Studio() {
       router.push("/settings");
       return;
     }
+    if (!done && identity && review && !confirmed && !redraw) {
+      setEditing(true);
+      return;
+    }
+    setEditing(false);
     setNote("");
     setBusy(true);
     let reading = !done;
@@ -166,7 +184,7 @@ export default function Studio() {
         setSaved(true);
         return;
       }
-      const image = await readArt(art.uri, art.file);
+      const image = confirmed?.image ?? (await readArt(art.uri, art.file));
       reading = false;
       if (!image || image.length > 11500000) {
         setNote("8MB 이하 이미지를 선택하세요.");
@@ -195,6 +213,7 @@ export default function Studio() {
             artStyle: neutral ? settings.artStyle : undefined,
             scenery: settings.backdrop === "custom" ? scenery : undefined,
             image,
+            parts: confirmed?.parts,
             name: name.trim(),
             description: locked
               ? ""
@@ -204,6 +223,11 @@ export default function Studio() {
           },
         }),
       );
+      if (data.review) {
+        setReview({ ...data.review, auto: data.review.parts });
+        setEditing(true);
+        return;
+      }
       if (!data.zip || !data.model) {
         setNote(data.message || "아바타 응답이 비어 있습니다.");
         return;
@@ -514,12 +538,16 @@ export default function Studio() {
           {!!note && <Text style={[s.meta, { color: c.alert }]}>{note}</Text>}
           {button(
             "다음 단계",
-            () => run(),
+            () => void run(),
             busy ? (
               <>
                 <ActivityIndicator color={c.night} />
                 <Text style={s.action}>
-                  {done ? "저장 중…" : "코드 아바타 생성 중…"}
+                  {done
+                    ? "저장 중…"
+                    : identity && !review
+                      ? "정자세 그리는 중…"
+                      : "코드 아바타 생성 중…"}
                 </Text>
               </>
             ) : (
@@ -536,14 +564,28 @@ export default function Studio() {
                 <Text style={s.action}>
                   {done
                     ? "실행 파일 ZIP 저장"
-                    : options.complete
-                      ? "AI 디자인으로 생성 · 유료 1회"
-                      : "코드 아바타 생성"}
+                    : identity
+                      ? review
+                        ? "눈·입 윤곽 확인하기"
+                        : "정자세 만들기 · 유료"
+                      : options.complete
+                        ? "AI 디자인으로 생성 · 유료 1회"
+                        : "코드 아바타 생성"}
                 </Text>
                 {!done && icon("arrow-right", 19, c.night)}
               </>
             ),
             s.main,
+          )}
+          {done && identity && review && (
+            <Btn
+              title="눈·입 윤곽 다시 조정"
+              kind="quiet"
+              onPress={() => {
+                clear();
+                setEditing(true);
+              }}
+            />
           )}
           {done ? (
             <View style={s.row}>
@@ -568,9 +610,13 @@ export default function Studio() {
             </View>
           ) : (
             <Text style={[s.meta, { textAlign: "center" }]}>
-              {options.complete
-                ? "이미지 편집 1회 · Replit 크레딧 사용"
-                : "로그인 필요 · 외부 이미지 생성 비용 없음"}
+              {identity
+                ? review
+                  ? "확정 단계는 추가 비용이 없습니다"
+                  : "Gemini 이미지 편집 비용 발생 · 이후 눈·입을 직접 확정"
+                : options.complete
+                  ? "이미지 편집 1회 · Replit 크레딧 사용"
+                  : "로그인 필요 · 외부 이미지 생성 비용 없음"}
             </Text>
           )}
           {!busy && !!history.length && (
@@ -578,6 +624,16 @@ export default function Studio() {
           )}
         </View>
       </KeyboardAwareScrollViewCompat>
+      {editing && review && !busy && (
+        <PartsEditor
+          review={review}
+          cost="유료"
+          onChange={(parts) => setReview({ ...review, parts })}
+          onConfirm={() => void run(review)}
+          onRedraw={() => void run(undefined, true)}
+          onClose={() => setEditing(false)}
+        />
+      )}
       <Modal
         visible={help}
         transparent

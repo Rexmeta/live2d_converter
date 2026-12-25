@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PuppetResultHistoryItem } from './puppetResultHistoryItem';
+import type { PuppetReview } from './puppetReview';
 
 export interface PuppetResult {
   message: string;
@@ -15,4 +16,5 @@ export interface PuppetResult {
   stage?: string;
   history?: PuppetResultHistoryItem[];
   advice?: string;
+  review?: PuppetReview;
 }

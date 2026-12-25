@@ -291,11 +291,33 @@ components:
               image: {type: string}
               warning: {type: boolean}
         advice: {type: string}
+        review: {$ref: '#/components/schemas/PuppetReview'}
+    PuppetPoint:
+      type: array
+      minItems: 2
+      maxItems: 2
+      items: {type: number}
+    PuppetParts:
+      type: object
+      additionalProperties: false
+      required: [leftEye, rightEye, mouth, seam]
+      properties:
+        leftEye: {type: array, minItems: 12, maxItems: 12, items: {$ref: '#/components/schemas/PuppetPoint'}}
+        rightEye: {type: array, minItems: 12, maxItems: 12, items: {$ref: '#/components/schemas/PuppetPoint'}}
+        mouth: {type: array, minItems: 12, maxItems: 12, items: {$ref: '#/components/schemas/PuppetPoint'}}
+        seam: {type: array, minItems: 3, maxItems: 3, items: {$ref: '#/components/schemas/PuppetPoint'}}
+    PuppetReview:
+      type: object
+      required: [image, parts]
+      properties:
+        image: {type: string}
+        parts: {$ref: '#/components/schemas/PuppetParts'}
     PuppetInput:
       type: object
       required: [image, name, description]
       properties:
         image: {type: string}
+        parts: {$ref: '#/components/schemas/PuppetParts'}
         scope: {type: string, enum: [face,upper,full]}
         style: {type: string, enum: [portrait,cartoon,illustration]}
         complete: {type: boolean}

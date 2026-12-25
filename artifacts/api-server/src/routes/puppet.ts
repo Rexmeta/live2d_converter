@@ -120,6 +120,9 @@ async function generate(data: PuppetInput, job: Job) {
   job.advice =
     "한 사람의 얼굴과 헤어스타일이 선명하게 보이는 참고 이미지를 선택하세요.";
   record(job, "배경 제외 · 캐릭터 외형 분석");
+  // Confirmed outlines on an already drawn portrait: no AI call, only layering.
+  if (data.restoration === "identity" && data.parts)
+    return buildLive2d(data, job);
   const neutral = data.restoration === "neutral";
   if (data.useThree && !neutral)
     throw new Failure("Three.js 2.5D는 정자세 모드에서 사용할 수 있습니다.");
@@ -305,7 +308,6 @@ async function generateLive2d(
   image: string,
   scope: string,
 ) {
-  const scenery = await backgroundImage(data);
   job.stage = "pose";
   job.advice =
     "두 눈과 눈썹, 입이 잘 보이는 캐릭터 한 명의 이미지를 사용하세요.";
@@ -337,11 +339,33 @@ async function generateLive2d(
     throw new Failure(
       "눈과 눈썹이 가려지지 않은 정면 그림을 만들지 못했습니다. 얼굴이 더 잘 보이는 이미지를 사용하세요.",
     );
-  record(job, "배경 제거 · Live2D 파츠 레이어 분리");
+  record(job, "배경 제거 · 눈과 입술 자동 점 배치");
+  const drawn = await engine(
+    { reference: portrait.image, scope },
+    110000,
+    "live2d",
+  );
+  proofs(job, drawn);
+  if (drawn.error) throw new Failure(drawn.message, drawn.error);
+  job.result = {
+    message: "",
+    zip: "",
+    model: "",
+    review: drawn.review,
+  };
+  job.stage = "done";
+  record(job, "눈과 입술 점을 확인하고 확정하면 최종 생성합니다");
+}
+async function buildLive2d(data: PuppetInput, job: Job) {
+  const scenery = await backgroundImage(data);
+  job.stage = "pose";
+  job.advice = "눈과 입술 점을 실제 윤곽에 맞춘 뒤 다시 확정하세요.";
+  record(job, "확정한 윤곽으로 Live2D 파츠 레이어 분리");
   const built = await engine(
     {
-      reference: portrait.image,
-      scope,
+      reference: data.image,
+      parts: data.parts,
+      scope: data.scope ?? "upper",
       name: data.name,
       backdrop: data.backdrop,
       scenery,

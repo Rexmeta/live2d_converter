@@ -490,3 +490,17 @@ mtime_ms = 1798196169376
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/3af0b4f4-50e0-48bc-a75e-71d79ef2ed57/772b0f9d-ec58-4007-849c-3ffbd169a613"
 storage_version_token = "1798196171657453"
 content_type = "image/png"
+
+[[outputs]]
+id = "tZLSHlUVap6HVH2q3eMAG"
+uri = "file://screenshots/live2d-attached-image.png"
+type = "image"
+title = "첨부 이미지 동작 확인 (수정 후)"
+description = "기본, 눈 감기, 반쯤 뜨기, 시선 이동, 윙크"
+logical_id = "45cd59f4-e188-4ad8-8b90-bd29baffd388"
+content_hash = "sha256:2438f895e333d92f414b48e156070e457023fa1fde868ee838e64674be59c282"
+size = 712980
+mtime_ms = 1798197850374
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:6757a454-33d7-4208-8903-30ca45aef952/45cd59f4-e188-4ad8-8b90-bd29baffd388/127555c9-f24b-47f4-8ba8-afaa02b7a8ca"
+storage_version_token = "1798197865458723"
+content_type = "image/png"
