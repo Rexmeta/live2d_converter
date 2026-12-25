@@ -1,0 +1,50 @@
+name: Android test APK
+
+# Builds an installable test APK (debug-signed, not for Google Play).
+on:
+  workflow_dispatch:
+    inputs:
+      server_domain:
+        description: "Published app domain, without https:// (example: my-app.replit.app)"
+        required: true
+      clerk_publishable_key:
+        description: "Sign-in publishable key of the published app (pk_...)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_DOMAIN: ${{ inputs.server_domain }}
+      EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ inputs.clerk_publishable_key }}
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile --prod=false
+      - name: Generate the Android project
+        working-directory: artifacts/iru
+        run: |
+          # The package name is only added for this build; app.json stays unchanged in the repository.
+          node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("app.json"));j.expo.android.package??="studio.iru.app";fs.writeFileSync("app.json",JSON.stringify(j,null,2))'
+          pnpm exec expo prebuild --platform android --no-install
+      - name: Build APK
+        working-directory: artifacts/iru/android
+        run: ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iru-test-apk
+          path: artifacts/iru/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
