@@ -30,6 +30,7 @@ type Job = {
   result?: Result | Output;
   failure?: { status: number; message: string };
   updated: number;
+  delivered?: boolean;
 };
 class Failure extends Error {
   constructor(
@@ -42,6 +43,20 @@ class Failure extends Error {
 
 const jobs = new Map<string, Job>();
 const active = () => [...jobs.values()].some((j) => !j.result && !j.failure);
+
+// Development restarts wait for running jobs and for the app to collect their
+// results, because both live only in memory.
+let draining = false;
+export const setDraining = (value: boolean) => {
+  draining = value;
+};
+export const isIdle = () =>
+  [...jobs.values()].every(
+    (j) =>
+      (j.result || j.failure) &&
+      // Give up on a result nobody collects (app closed).
+      (j.delivered || Date.now() - j.updated > 60_000),
+  );
 
 function engine(
   input: unknown,
@@ -355,6 +370,7 @@ router.get("/puppet/jobs/:id", requireAuth, (req, res) => {
       message: "생성 작업을 찾을 수 없습니다. 다시 시작하세요.",
     });
   } else if (job.failure) {
+    res.on("finish", () => (job.delivered = true));
     res.status(job.failure.status).json({
       model: "",
       zip: "",
@@ -363,6 +379,7 @@ router.get("/puppet/jobs/:id", requireAuth, (req, res) => {
       advice: job.advice,
     });
   } else {
+    if (job.result) res.on("finish", () => (job.delivered = true));
     res.json(
       job.result
         ? { ...job.result, history: job.history }
@@ -386,6 +403,11 @@ router.post(
     const parsed = MakePuppetBody.safeParse(req.body);
     const fail = (message: string, status = 422) =>
       res.status(status).json({ model: "", zip: "", message });
+    if (draining)
+      return void fail(
+        "서버를 업데이트하는 중입니다. 잠시 후 다시 시도하세요.",
+        503,
+      );
     if (!parsed.success) {
       const field = parsed.error.issues[0].path[0];
       req.log.warn(
