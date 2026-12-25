@@ -1,6 +1,6 @@
 // Transfer shoulder rotation through elbow and cuff; feet stay planted.
 function armWeights(rig, x, y) {
-  if (rig.neutral)
+  if (rig.neutral || rig.live2d)
     return {
       reach: 0,
       balance: 1 - ease(((y - rig.eye) / rig.scale - 285) / 510),
@@ -23,7 +23,7 @@ function makeMesh(rig) {
     g = rig.span * rig.scale,
     cx = w / 2,
     mid = cx,
-    chin = eye + (rig.neutral?.face.chin ?? 132) * rig.scale;
+    chin = eye + (rig.neutral?.face.chin ?? rig.live2d?.chin ?? 132) * rig.scale;
   const cols = rig.profile?.scope === "full" ? 192 : 92,
     rows = 56,
     verts = [],

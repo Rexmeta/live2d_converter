@@ -81,6 +81,7 @@ def analyze(im, root):
     labels = cv.resize(np.uint8(labels), (600, 600), interpolation=cv.INTER_NEAREST)
     labels[aligned[:600, :, 3] < 80] = 0
     stats = dict(
+        matrix=M.tolist(),
         roll=round(float(angle), 2),
         yawOffset=round(float(yaw), 2),
         eyeDistance=round(float(span), 2),

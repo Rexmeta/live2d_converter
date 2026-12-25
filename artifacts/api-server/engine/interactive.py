@@ -30,6 +30,7 @@ def package(image,rear,rig,options):
     if rig.get('neutral'):
         for file in ('anime.js','neutral.js'):scripts[file]=(ASSETS/file).read_text()
     if rig.get('identity'):scripts['identity.js']=(ASSETS/'identity.js').read_text()
+    if rig.get('live2d'):scripts['live2d.js']=(ASSETS/'live2d.js').read_text()
     if rig.get('head'):scripts['head.js']=(ASSETS/'head.js').read_text()
     if rig.get('useThree'):
         bundle=ASSETS.parents[3]/'.cache/puppet/three.js'

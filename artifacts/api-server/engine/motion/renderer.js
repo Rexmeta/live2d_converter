@@ -73,6 +73,7 @@ async function renderer(canvas, rig) {
   flat.height = h;
   const ctx = flat.getContext("2d"),
     project = sceneSurface(canvas, rig);
+  const puppet = rig.live2d ? await live2dPainter(rig) : null;
   // Trace once per avatar. Only the moving parts are redrawn each frame.
   const base = rig.identity ? document.createElement("canvas") : null;
   const cache = base ? new Map() : null;
@@ -85,8 +86,11 @@ async function renderer(canvas, rig) {
   return (pose, camera) => {
     if (!rig.head) {
       ctx.clearRect(0, 0, w, h);
-      if (base) ctx.drawImage(base, 0, 0);
-      drawDesign(ctx, rig, pose, false, "features", cache);
+      if (puppet) puppet(ctx, pose);
+      else {
+        if (base) ctx.drawImage(base, 0, 0);
+        drawDesign(ctx, rig, pose, false, "features", cache);
+      }
     }
     project(flat, pose, camera);
     callOutput?.draw(flat, pose, camera);

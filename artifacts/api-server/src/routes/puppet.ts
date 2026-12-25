@@ -158,6 +158,8 @@ async function generate(data: PuppetInput, job: Job) {
   if (source.warning) record(job, String(source.warning), true);
   const scope = data.scope ?? "upper",
     style = data.style ?? "illustration";
+  if (data.restoration === "identity")
+    return generateLive2d(data, job, source.image as string, scope);
   let design: unknown;
   let reference = source.image;
   if (
@@ -224,17 +226,7 @@ async function generate(data: PuppetInput, job: Job) {
         ? "원본 윤곽과 색 영역 벡터화 · 눈과 입 분리"
         : "중립 포즈 설계 · 정면 시선, 입 다물기, 어깨와 팔 정렬",
   );
-  let scenery: string | undefined;
-  if (data.backdrop === "custom") {
-    if (!data.scenery) throw new Failure("배경 이미지를 선택하세요.");
-    const bg = await engine(
-      { image: data.scenery, background: true },
-      18000,
-      "prepare",
-    );
-    if (bg.error) throw new Failure(bg.message, bg.error);
-    scenery = bg.image as string;
-  }
+  const scenery = await backgroundImage(data);
   record(
     job,
     depth
@@ -277,6 +269,69 @@ async function generate(data: PuppetInput, job: Job) {
   };
   job.stage = "done";
   record(job, "표정·음성·제스처·AI 에이전트 제어 코드 생성 완료");
+}
+async function backgroundImage(data: PuppetInput) {
+  if (data.backdrop !== "custom") return undefined;
+  if (!data.scenery) throw new Failure("배경 이미지를 선택하세요.");
+  const bg = await engine(
+    { image: data.scenery, background: true },
+    18000,
+    "prepare",
+  );
+  if (bg.error) throw new Failure(bg.message, bg.error);
+  return bg.image as string;
+}
+// 원본 유지: Gemini draws the upright portrait, then its pixels are layered.
+async function generateLive2d(
+  data: PuppetInput,
+  job: Job,
+  image: string,
+  scope: string,
+) {
+  const scenery = await backgroundImage(data);
+  job.stage = "pose";
+  job.advice =
+    "두 눈과 눈썹, 입이 잘 보이는 캐릭터 한 명의 이미지를 사용하세요.";
+  record(job, "Gemini 정자세 그림 생성 · 눈과 눈썹 가림 제거 · 유료 이미지 편집");
+  let portrait: { image: string; failed: string[] };
+  try {
+    const { neutralPortrait } = await import("../lib/character");
+    portrait = await neutralPortrait(image, scope, () =>
+      record(job, "눈·눈썹·자세 검사 미통과 · 한 번 더 생성 (추가 유료 편집)", true),
+    );
+  } catch (error) {
+    console.error("neutral portrait failed", String(error).slice(0, 300));
+    throw new Failure(
+      "Gemini 정자세 생성에 실패했습니다. 잠시 후 다시 시도하세요.",
+      502,
+    );
+  }
+  if (!portrait.image)
+    throw new Failure(
+      "눈과 눈썹이 가려지지 않은 정면 그림을 만들지 못했습니다. 얼굴이 더 잘 보이는 이미지를 사용하세요.",
+    );
+  record(job, "배경 제거 · Live2D 파츠 레이어 분리");
+  const built = await engine(
+    {
+      reference: portrait.image,
+      scope,
+      name: data.name,
+      backdrop: data.backdrop,
+      scenery,
+    },
+    110000,
+    "live2d",
+  );
+  proofs(job, built);
+  if (built.error) throw new Failure(built.message, built.error);
+  if (built.warning) record(job, String(built.warning), true);
+  job.result = {
+    message: "",
+    zip: built.zip as string,
+    model: built.model as string,
+  };
+  job.stage = "done";
+  record(job, "Live2D식 라이브 아바타 생성 완료");
 }
 router.get("/puppet/jobs/:id", requireAuth, (req, res) => {
   res.set("Cache-Control", "no-store");
