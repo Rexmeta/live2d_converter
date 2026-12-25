@@ -36,7 +36,13 @@ export const MotionPlayer = React.memo(function MotionPlayer({
   );
 });
 
-type Message = { type: string; id?: number; cancel?: number; text?: string };
+type Message = {
+  type: string;
+  id?: number;
+  cancel?: number;
+  text?: string;
+  requestId?: string;
+};
 export function SpeechFrame({
   html = "",
   selection,
@@ -100,12 +106,15 @@ export function SpeechFrame({
         !id ||
         !Number.isSafeInteger(id) ||
         typeof text !== "string" ||
+        typeof message.requestId !== "string" ||
         pending.current
       )
         return;
       const controller = new AbortController();
       pending.current = { id, controller };
-      const respond = (result: { wav: string } | { error: string }) => {
+      const respond = (
+        result: { wav: string } | { error: string; retryable?: boolean },
+      ) => {
         if (controller.signal.aborted || !active.current) return;
         const payload = { type: "iru-speech-result", id, ...result };
         if (Platform.OS === "web")
@@ -116,7 +125,9 @@ export function SpeechFrame({
           );
       };
       try {
-        let headers: Record<string, string> | undefined;
+        const headers: Record<string, string> = {
+          "Idempotency-Key": message.requestId,
+        };
         if (selection.provider === "gemini") {
           if (Platform.OS === "web" || !userId) {
             throw new Error(
@@ -131,7 +142,7 @@ export function SpeechFrame({
               "이 기기에 Gemini API 키가 없습니다. 음성 설정에서 키를 저장하거나 OpenAI 음성을 선택하세요.",
             );
           }
-          headers = { "x-gemini-api-key": apiKey };
+          headers["x-gemini-api-key"] = apiKey;
         }
         respond(
           await synthesize(
@@ -145,12 +156,14 @@ export function SpeechFrame({
           ),
         );
       } catch (e) {
+        const status = (e as { status?: number })?.status;
         respond({
           error:
             (e as { data?: { message?: string } })?.data?.message ??
             (e instanceof Error
               ? e.message
               : "연결을 확인하고 다시 시도하세요."),
+          retryable: status === 429 || status === 502,
         });
       } finally {
         if (pending.current?.controller === controller) pending.current = null;

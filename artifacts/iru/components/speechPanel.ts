@@ -26,7 +26,7 @@ export function speechPanel(html: string, selection?: VoiceChoice) {
       const buffer=await context.decodeAudioData(bytes);
       if(!active())return;
       node=context.createBufferSource(); node.buffer=buffer; node.playbackRate.value=speed;
-      node.connect(context.destination); node.onended=stopAudio; node.start();
+      node.connect(context.destination); node.onended=()=>{node=null;window.dispatchEvent(new Event('iru-audio-ended'));stopAudio()}; node.start();
     };
   }
   window.addEventListener('message',e=>{if(e.data==='iru-stop-inputs')stopAudio()});
@@ -57,7 +57,9 @@ export function speechPanel(html: string, selection?: VoiceChoice) {
       if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(message));
       else parent.postMessage(message,window.origin);
     }
-    let serial=0, current=0, playAudio, timer;
+    let serial=0, current=0, playAudio, timer, retryRequestId=null, retryText='';
+    function makeRequestId(){return crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);}
+    window.addEventListener('iru-audio-ended',()=>{retryRequestId=null;retryText='';});
     window.addEventListener('iru-audio-stop',()=>{
       if(current)send({cancel:current});
       clearTimeout(timer);current=0;playAudio=null;
@@ -79,6 +81,8 @@ export function speechPanel(html: string, selection?: VoiceChoice) {
       if(!e.isTrusted || current)return;
       const text=input?input.value.trim():${JSON.stringify(sample)};
       if(!text || text.length>300){note.textContent='1~300자의 문장을 입력하세요.';return;}
+      if(retryText!==text){retryText=text;retryRequestId=null;}
+      retryRequestId??=makeRequestId();
       const ready=prepareSpeech();
       const id=current=++serial;
       start.hidden=true;stop.hidden=false;note.textContent='음성 준비 중…';
@@ -86,12 +90,12 @@ export function speechPanel(html: string, selection?: VoiceChoice) {
       try{
         const play=await ready;
         if(id!==current || !play)return;
-        playAudio=play;send({id,text});
+        playAudio=play;send({id,text,requestId:retryRequestId});
       }catch{if(id===current)fail('오디오 재생 권한을 확인하세요.');}
     };
-    window.receiveSpeech=async ({id,wav,error})=>{
+    window.receiveSpeech=async ({id,wav,error,retryable})=>{
       if(id!==current || !playAudio)return;
-      if(error)return fail(error);
+      if(error){if(retryable)retryRequestId=null;return fail(error);}
       try{
         await playAudio(Uint8Array.from(atob(wav),x=>x.charCodeAt(0)).buffer,${selection?.speed ?? 1},()=>id===current);
         if(id===current){clearTimeout(timer);note.textContent='AI 음성 재생 중';}

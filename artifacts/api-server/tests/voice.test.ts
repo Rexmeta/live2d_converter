@@ -4,8 +4,13 @@ import assert from "node:assert/strict";
 import express from "express";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
-import { inArray } from "drizzle-orm";
-import { db, pool, userSettingsTable } from "@workspace/db";
+import { eq, inArray } from "drizzle-orm";
+import {
+  db,
+  pool,
+  userSettingsTable,
+  voiceSynthesisRequestsTable,
+} from "@workspace/db";
 import { readGeminiAloud, voiceRoutes } from "../src/routes/voice";
 
 test("Gemini TTS uses the selected voice and returns provider WAV audio", async (t) => {
@@ -80,7 +85,6 @@ test("account isolation, explicit confirmation, switch, retry, quota and disconn
     await db
       .delete(userSettingsTable)
       .where(inArray(userSettingsTable.userId, ids));
-    await pool.end();
   });
   const addr = server.address();
   assert(addr && typeof addr !== "string");
@@ -160,6 +164,7 @@ test("account isolation, explicit confirmation, switch, retry, quota and disconn
         account: "0",
         "Content-Type": "application/json",
         "x-gemini-api-key": "temporary-test-key",
+        "Idempotency-Key": randomUUID(),
       },
       body: JSON.stringify(geminiInput),
     },
@@ -176,4 +181,198 @@ test("account isolation, explicit confirmation, switch, retry, quota and disconn
   );
   assert.equal(results.filter((x) => x.status === 429).length, 3);
   assert.equal(calls, 9);
+});
+
+test("Gemini retries share one result and one quota slot across server instances", async (t) => {
+  const userId = randomUUID();
+  let calls = 0;
+  let begin!: () => void;
+  let finish!: (wav: string) => void;
+  const started = new Promise<void>((resolve) => {
+    begin = resolve;
+  });
+  const providerResult = new Promise<string>((resolve) => {
+    finish = resolve;
+  });
+  const makeServer = () => {
+    const app = express();
+    app.use(
+      express.json(),
+      (req, _res, next) => {
+        Object.assign(req, { userId });
+        next();
+      },
+      voiceRoutes(async () => {
+        calls++;
+        begin();
+        return providerResult;
+      }),
+    );
+    return app.listen(0, "127.0.0.1");
+  };
+  const firstServer = makeServer();
+  const secondServer = makeServer();
+  await Promise.all([
+    once(firstServer, "listening"),
+    once(secondServer, "listening"),
+  ]);
+  t.after(async () => {
+    firstServer.close();
+    secondServer.close();
+    await db
+      .delete(voiceSynthesisRequestsTable)
+      .where(eq(voiceSynthesisRequestsTable.userId, userId));
+    await db
+      .delete(userSettingsTable)
+      .where(eq(userSettingsTable.userId, userId));
+  });
+  const firstAddress = firstServer.address();
+  const secondAddress = secondServer.address();
+  assert(firstAddress && typeof firstAddress !== "string");
+  assert(secondAddress && typeof secondAddress !== "string");
+  const selection = {
+    provider: "gemini",
+    model: "gemini-3.8-flash-tts",
+    voice: "Kore",
+    speed: 1,
+  } as const;
+  const body = {
+    text: "안녕하세요",
+    selection,
+    mode: "preview",
+    confirmed: true,
+  };
+  const requestId = randomUUID();
+  const send = (port: number, text = body.text) =>
+    fetch(`http://127.0.0.1:${port}/speech`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-gemini-api-key": "temporary-test-key",
+        "Idempotency-Key": requestId,
+      },
+      body: JSON.stringify({ ...body, text }),
+    });
+
+  const firstResponse = send(firstAddress.port);
+  await started;
+  const duplicate = await send(secondAddress.port);
+  assert.equal(duplicate.status, 409);
+  assert.equal(calls, 1);
+
+  finish("UklGRg==");
+  assert.equal((await firstResponse).status, 200);
+  const replay = await send(secondAddress.port);
+  assert.equal(replay.status, 200);
+  assert.deepEqual(await replay.json(), { wav: "UklGRg==" });
+  assert.equal((await send(secondAddress.port, "다른 문장")).status, 409);
+  assert.equal(calls, 1);
+
+  await db
+    .update(voiceSynthesisRequestsTable)
+    .set({ expiresAt: new Date(0) })
+    .where(
+      eq(voiceSynthesisRequestsTable.requestId, requestId),
+    );
+  assert.equal((await send(secondAddress.port)).status, 200);
+  assert.equal(calls, 2);
+
+  const [usage] = await db
+    .select({
+      minute: userSettingsTable.voiceMinute,
+      count: userSettingsTable.voiceCount,
+    })
+    .from(userSettingsTable)
+    .where(eq(userSettingsTable.userId, userId));
+  assert.equal(usage.count, 2);
+  assert.equal(Number.isInteger(usage.minute), true);
+});
+
+test("a disconnected Gemini request cannot be resent with the same request ID", async (t) => {
+  const userId = randomUUID();
+  let calls = 0;
+  let begin!: () => void;
+  const started = new Promise<void>((resolve) => {
+    begin = resolve;
+  });
+  const app = express();
+  app.use(
+    express.json(),
+    (req, _res, next) => {
+      Object.assign(req, { userId });
+      next();
+    },
+    voiceRoutes(
+      async (_input, signal) =>
+        new Promise<string>((_resolve, reject) => {
+          calls++;
+          begin();
+          signal.addEventListener(
+            "abort",
+            () => reject(new Error("upstream aborted")),
+            { once: true },
+          );
+        }),
+    ),
+  );
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(async () => {
+    server.close();
+    await db
+      .delete(voiceSynthesisRequestsTable)
+      .where(eq(voiceSynthesisRequestsTable.userId, userId));
+    await db
+      .delete(userSettingsTable)
+      .where(eq(userSettingsTable.userId, userId));
+  });
+  const address = server.address();
+  assert(address && typeof address !== "string");
+  const requestId = randomUUID();
+  const body = {
+    text: "연결이 끊겼습니다",
+    selection: {
+      provider: "gemini",
+      model: "gemini-3.8-flash-tts",
+      voice: "Kore",
+      speed: 1,
+    },
+    mode: "preview",
+    confirmed: true,
+  };
+  const send = (signal?: AbortSignal) =>
+    fetch(`http://127.0.0.1:${address.port}/speech`, {
+      method: "POST",
+      signal,
+      headers: {
+        "Content-Type": "application/json",
+        "x-gemini-api-key": "temporary-test-key",
+        "Idempotency-Key": requestId,
+      },
+      body: JSON.stringify(body),
+    });
+
+  const disconnect = new AbortController();
+  const abandonedRequest = send(disconnect.signal);
+  await started;
+  disconnect.abort();
+  await assert.rejects(abandonedRequest);
+
+  let retry: Response | undefined;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    retry = await send();
+    if (retry.status !== 409) break;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.equal(retry?.status, 502);
+  assert.equal(calls, 1);
+  const [usage] = await db
+    .select({ count: userSettingsTable.voiceCount })
+    .from(userSettingsTable)
+    .where(eq(userSettingsTable.userId, userId));
+  assert.equal(usage.count, 1);
+});
+
+test.after(async () => {
+  await pool.end();
 });

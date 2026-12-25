@@ -140,8 +140,19 @@ export const SaveVoiceResponse = zod.object({
 
 
 /**
- * Gemini requests require the user's API key in the X-Gemini-API-Key header. The server must not persist or log that key.
+ * Gemini requests require the user's API key in the X-Gemini-API-Key header. The server must not persist or log that key. The Idempotency-Key is reused when retrying the same synthesis request. Gemini results are retained for one hour to replay retries without sending the same request to Google again.
  */
+export const synthesizeHeaderIdempotencyKeyMin = 8;
+export const synthesizeHeaderIdempotencyKeyMax = 128;
+
+
+export const synthesizeHeaderIdempotencyKeyRegExp = new RegExp('^[A-Za-z0-9._:-]+$');
+
+
+export const SynthesizeHeader = zod.object({
+  "Idempotency-Key": zod.string().min(synthesizeHeaderIdempotencyKeyMin).max(synthesizeHeaderIdempotencyKeyMax).regex(synthesizeHeaderIdempotencyKeyRegExp).describe('Reuse this value only when retrying the same synthesis request.')
+})
+
 export const synthesizeBodyTextMin = 1;
 export const synthesizeBodyTextMax = 300;
 

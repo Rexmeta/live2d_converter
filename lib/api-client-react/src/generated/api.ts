@@ -600,7 +600,7 @@ export const getSynthesizeUrl = () => {
 }
 
 /**
- * Gemini requests require the user's API key in the X-Gemini-API-Key header. The server must not persist or log that key.
+ * Gemini requests require the user's API key in the X-Gemini-API-Key header. The server must not persist or log that key. The Idempotency-Key is reused when retrying the same synthesis request. Gemini results are retained for one hour to replay retries without sending the same request to Google again.
  */
 export const synthesize = async (speechInput: SpeechInput, options?: Parameters<typeof customFetch>[1]): Promise<Synthesize200> => {
 
@@ -651,7 +651,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SynthesizeMutationError = ErrorType<unknown>
     export type SynthesizeMutationVariables = {data: BodyType<SpeechInput>}
 
-    /** Gemini requests require the user's API key in the X-Gemini-API-Key header. The server must not persist or log that key. */
+    /** Gemini requests require the user's API key in the X-Gemini-API-Key header. The server must not persist or log that key. The Idempotency-Key is reused when retrying the same synthesis request. Gemini results are retained for one hour to replay retries without sending the same request to Google again. */
 export const useSynthesize = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof synthesize>>, TError,SynthesizeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<

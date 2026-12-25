@@ -1,6 +1,11 @@
 import { Router } from "express";
-import { eq, sql } from "drizzle-orm";
-import { db, userSettingsTable as users } from "@workspace/db";
+import { createHash } from "node:crypto";
+import { and, eq, sql } from "drizzle-orm";
+import {
+  db,
+  userSettingsTable as users,
+  voiceSynthesisRequestsTable as speechRequests,
+} from "@workspace/db";
 import {
   GetVoiceResponse,
   SaveVoiceBody,
@@ -273,14 +278,34 @@ export function voiceRoutes(speak = readAloud) {
       res.status(400).json({ message: "Gemini API 키 형식이 올바르지 않습니다." });
       return;
     }
+    const requestId = req.get("Idempotency-Key");
+    if (
+      parsed.data.selection.provider === "gemini" &&
+      (!requestId ||
+        requestId.length > 128 ||
+        !/^[A-Za-z0-9._:-]{8,128}$/.test(requestId))
+    ) {
+      res.status(400).json({ message: "Gemini 합성 요청 식별자를 확인하세요." });
+      return;
+    }
     if (parsed.data.selection.provider === "openai" && !openAIAvailable()) {
       res.status(503).json({ message: "서버의 OpenAI 연결이 필요합니다." });
       return;
     }
     const userId = (req as AuthedRequest).userId;
     const { selection, mode } = parsed.data;
-    // Lock the same account row as save/disconnect. Previews share the quota.
-    const issue = await db.transaction(async (tx) => {
+    const fingerprint = createHash("sha256")
+      .update(
+        JSON.stringify({
+          text: parsed.data.text.trim(),
+          selection,
+          mode,
+          confirmed: parsed.data.confirmed,
+        }),
+      )
+      .digest("hex");
+    // This row lock serializes quota updates and idempotency claims across instances.
+    const decision = await db.transaction(async (tx) => {
       await tx.insert(users).values({ userId }).onConflictDoNothing();
       const [row] = await tx
         .select({
@@ -291,45 +316,140 @@ export function voiceRoutes(speak = readAloud) {
         .from(users)
         .where(eq(users.userId, userId))
         .for("update");
-      if (mode === "avatar" && !row.matches) return 409;
-      const minute = Math.floor(Date.now() / 60000);
+      if (selection.provider === "gemini") {
+        await tx
+          .delete(speechRequests)
+          .where(sql`${speechRequests.expiresAt} <= now()`);
+        const [existing] = await tx
+          .select()
+          .from(speechRequests)
+          .where(
+            and(
+              eq(speechRequests.userId, userId),
+              eq(speechRequests.requestId, requestId!),
+            ),
+          )
+          .for("update");
+        if (existing) {
+          if (existing.fingerprint !== fingerprint)
+            return {
+              kind: "issue" as const,
+              status: 409,
+              message: "같은 요청 식별자를 다른 음성 요청에 사용할 수 없습니다.",
+            };
+          if (existing.status === "processing")
+            return {
+              kind: "issue" as const,
+              status: 409,
+              message: "같은 음성 요청이 아직 처리 중입니다. 잠시 후 다시 시도하세요.",
+            };
+          if (existing.status === "completed" && existing.responseWav)
+            return { kind: "replay" as const, wav: existing.responseWav };
+          if (existing.status === "failed")
+            return {
+              kind: "issue" as const,
+              status: existing.responseStatus ?? 502,
+              message:
+                existing.responseMessage ??
+                "음성 합성에 실패했습니다. 같은 요청 식별자로 다시 시도하세요.",
+            };
+        }
+      }
+      if (mode === "avatar" && !row.matches)
+        return {
+          kind: "issue" as const,
+          status: 409,
+          message: "연결이 변경됐습니다. 설정에서 음성을 다시 확인하세요.",
+        };
+      const [{ minute }] = await tx.select({
+        minute: sql<number>`floor(extract(epoch from now()) / 60)::int`,
+      })
+        .from(users)
+        .where(eq(users.userId, userId));
       const count = row.minute === minute ? row.count : 0;
-      if (count >= 5) return 429;
+      if (count >= 5)
+        return {
+          kind: "issue" as const,
+          status: 429,
+          message: "분당 5회까지 가능합니다. 잠시 후 다시 시도하세요.",
+        };
       await tx
         .update(users)
         .set({ voiceMinute: minute, voiceCount: count + 1 })
         .where(eq(users.userId, userId));
-      return 0;
+      if (selection.provider === "gemini") {
+        await tx
+          .insert(speechRequests)
+          .values({
+            userId,
+            requestId: requestId!,
+            fingerprint,
+            status: "processing",
+            expiresAt: sql`now() + interval '1 hour'`,
+          })
+          .onConflictDoNothing();
+      }
+      return { kind: "claimed" as const };
     });
-    if (issue) {
-      res
-        .status(issue)
-        .json({
-          message:
-            issue === 409
-              ? "연결이 변경됐습니다. 설정에서 음성을 다시 확인하세요."
-              : "분당 5회까지 가능합니다. 잠시 후 다시 시도하세요.",
-        });
+    if (decision.kind === "issue") {
+      res.status(decision.status).json({ message: decision.message });
+      return;
+    }
+    if (decision.kind === "replay") {
+      res.json(SynthesizeResponse.parse({ wav: decision.wav }));
       return;
     }
     if (res.destroyed) return;
     const controller = new AbortController();
     res.once("close", () => controller.abort());
+    const cacheFailure = async (message: string) => {
+      if (selection.provider !== "gemini") return;
+      await db
+        .update(speechRequests)
+        .set({
+          status: "failed",
+          responseStatus: 502,
+          responseMessage: message,
+        })
+        .where(
+          and(
+            eq(speechRequests.userId, userId),
+            eq(speechRequests.requestId, requestId!),
+          ),
+        );
+    };
     try {
-      const wav = await speak(parsed.data, controller.signal, geminiApiKey);
+      const signal =
+        selection.provider === "gemini"
+          ? AbortSignal.any([controller.signal, AbortSignal.timeout(45_000)])
+          : controller.signal;
+      const wav = await speak(parsed.data, signal, geminiApiKey);
+      if (selection.provider === "gemini") {
+        await db
+          .update(speechRequests)
+          .set({
+            status: "completed",
+            responseStatus: 200,
+            responseWav: wav,
+            responseMessage: null,
+          })
+          .where(
+            and(
+              eq(speechRequests.userId, userId),
+              eq(speechRequests.requestId, requestId!),
+            ),
+          );
+      }
       if (!res.destroyed) res.json(SynthesizeResponse.parse({ wav }));
     } catch (error) {
-      if (!res.destroyed)
-        res
-          .status(502)
-          .json({
-            message:
-              error instanceof GeminiSpeechError
-                ? error.message
-                : parsed.data.selection.provider === "gemini"
-                  ? "Gemini 음성 합성에 실패했습니다. Google 계정의 사용량과 연결을 확인한 뒤 다시 시도하세요."
-                  : "음성 합성에 실패했습니다. OpenAI 연결과 크레딧을 확인한 뒤 다시 시도하세요.",
-          });
+      const message =
+        error instanceof GeminiSpeechError
+          ? error.message
+          : selection.provider === "gemini"
+            ? "Gemini 음성 합성에 실패했습니다. Google 계정의 사용량과 연결을 확인한 뒤 다시 시도하세요."
+            : "음성 합성에 실패했습니다. OpenAI 연결과 크레딧을 확인한 뒤 다시 시도하세요.";
+      await cacheFailure(message);
+      if (!res.destroyed) res.status(502).json({ message });
     }
   });
   return router;

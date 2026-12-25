@@ -112,7 +112,20 @@ paths:
       operationId: synthesize
       description: >
         Gemini requests require the user's API key in the X-Gemini-API-Key
-        header. The server must not persist or log that key.
+        header. The server must not persist or log that key. The
+        Idempotency-Key is reused when retrying the same synthesis request.
+        Gemini results are retained for one hour to replay retries without
+        sending the same request to Google again.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          description: Reuse this value only when retrying the same synthesis request.
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            pattern: '^[A-Za-z0-9._:-]+$'
       requestBody:
         required: true
         content:
