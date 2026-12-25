@@ -1,5 +1,10 @@
 // Transfer shoulder rotation through elbow and cuff; feet stay planted.
 function armWeights(rig, x, y) {
+  if (rig.neutral)
+    return {
+      reach: 0,
+      balance: 1 - ease(((y - rig.eye) / rig.scale - 285) / 510),
+    };
   const { build = 1, stature = 1 } = rig.profile || {};
   const height = ((y - rig.eye) / rig.scale - 164) / stature;
   const lateral = (x - rig.size[0] / 2) / (rig.scale * build);
@@ -18,7 +23,7 @@ function makeMesh(rig) {
     g = rig.span * rig.scale,
     cx = w / 2,
     mid = cx,
-    chin = eye + 132 * rig.scale;
+    chin = eye + (rig.neutral?.face.chin ?? 132) * rig.scale;
   const cols = rig.profile?.scope === "full" ? 192 : 92,
     rows = 56,
     verts = [],
@@ -88,7 +93,7 @@ function makeMesh(rig) {
       const py = y - chin + depth * p.pitch * 0.15 + jaw * p.jaw * g * 0.023;
       const X =
         reach * Math.max(-0.07, p.shoulder) * rig.scale * 84 +
-        (p.hair || 0) *
+        (rig.neutral ? 0 : p.hair || 0) *
           g *
           0.047 *
           ease((Math.abs(x - cx) / g - 0.48) / 0.6) *

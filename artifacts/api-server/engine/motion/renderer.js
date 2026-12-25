@@ -4,9 +4,11 @@ function drawDesign(ctx, rig, pose, back = false, layer = "all", cache = null) {
   ctx.save();
   ctx.translate(w * (back ? 1.5 : 0.5), rig.eye);
   ctx.scale(rig.scale, rig.scale);
-  const paths = rig.identity
-    ? identityDesign(rig, pose, layer)
-    : design(rig, pose, back);
+  const paths = rig.neutral
+    ? neutralDesign(rig, pose)
+    : rig.identity
+      ? identityDesign(rig, pose, layer)
+      : design(rig, pose, back);
   for (const o of paths) {
     ctx.save();
     if (o.matrix) ctx.transform(...o.matrix);

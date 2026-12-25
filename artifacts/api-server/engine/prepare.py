@@ -144,7 +144,15 @@ def profile(im):
 def prepare(data):
     original=decode(data['image'])
     im=isolate(original.copy())
-    out=dict(image=encode(im),profile=profile(im),proof={'외형 참고':thumbnail(original)})
+    out=dict(image=encode(im),proof={'외형 참고':thumbnail(original)})
+    try:
+        out['profile']=profile(im)
+    except ValueError:
+        if not data.get('poseProposal'):raise
+        # Explicit paid recovery only. Keep the isolated subject, never send
+        # the background or attempt a second edit on a failed proposal.
+        out['warning']='원본에서 얼굴을 찾지 못해 보완한 정면 그림을 기준으로 그립니다.'
+
     if data.get('fit') or data.get('identity'):
         from fitting import observe
         out['observation'],out['warning']=observe(im,ROOT,out['profile'],data.get('depth'))

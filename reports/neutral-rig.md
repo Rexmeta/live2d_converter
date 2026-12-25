@@ -1,0 +1,95 @@
+# 정자세 아바타
+
+앱의 기본 복원 방식은 정자세다. 기존 클라이언트 호환을 위해 서버에서 복원 방식이 생략됐을 때의 선택 규칙은 유지한다. 새 클라이언트는 `POST /puppet`에 `restoration: "neutral"`, `style: "illustration"`, `volume: false`, `complete: false`, `description: ""`을 사용한다. 이름과 원본 이미지의 base64가 필요하다. 범위는 `face`, `upper`, `full` 중 하나다. 기존 작업 조회로 미리보기와 HTML 및 ZIP을 받는다.
+
+## 실행
+
+서버의 기존 빌드가 `engine/setup.sh`를 호출한다. 서버 런타임에도 저장소 루트의 `.cache/puppet`이 있어야 한다. 설치할 때 가중치를 다운로드하고 SHA-256을 검증한 뒤 CPU에서 쓸 ONNX 그래프를 만든다. 앱 사용 중 모델 다운로드는 없다. 원본 파일과 가중치는 캐릭터 HTML에 복사하지 않는다. 별도 사용자 배경을 선택한 경우 배경 이미지는 포함된다.
+
+기본 생성은 서버에서 로컬 추론을 사용한다. 사용자 입력을 외부 이미지 편집기에 전송하지 않는다. 사용자가 AI 보완을 직접 켜면 생성할 때마다 분리된 인물을 계정 설정에 따라 OpenAI 또는 Gemini로 한 번 보낸다. 이미지 편집 결과가 실패해도 자동 재시도하지 않는다. 외부 편집 결과에 원본과 다른 장식이 생길 수 있다. 원본의 얼굴이 검출됐을 때는 머리와 피부색이 크게 달라진 결과를 거부한다. 보완 결과 거부 시에도 외부 편집 요금이 발생할 수 있다.
+
+## 생성과 재생
+
+1. `prepare.py`가 배경을 분리한다. `landmarks.py`가 일러스트의 얼굴에서 28개 기준점을 검출하고 눈 중심 간격을 110으로 정규화한다. 머리 기울기는 분석용으로만 보관한다.
+2. `neutral.py`가 얼굴과 머리, 옷의 영역을 측정한다. 어깨 중심과 몸통 기울기를 얼굴과 따로 추정한다. 눈과 어깨 높이가 각각 수평인 정면 골격에 얼굴, 목, 팔, 옷을 배치한다. 원본에서 보이지 않는 정보는 추정한다.
+3. 눈의 높이와 홍채 크기, 턱 윤곽을 바꿔 렌더링하고 정렬된 참조 그림과 가중 색상 오차를 비교한다. 입 모양과 팔 자세는 평가에서 제외한다. 오차는 같은 입력 안에서 후보를 고르는 값이며 캐릭터 유사도 점수로 해석할 수 없다.
+4. `motion/neutral.js`가 매 프레임 윤곽, 명암, 옷깃, 리본, 눈, 코, 입, 머리카락을 그린다. 홍채는 눈꺼풀 안에서만 보이고 앞머리는 눈을 크게 뜬 범위 밖에서 움직인다. 장식과 머리의 반사광 일부는 입력 윤곽을 단순화한 벡터를 쓴다. 전신 하체는 기존 절차형 렌더러를 공유한다.
+5. 제어 탭의 외형 보정은 자세 제어와 독립적이다. 보정본 HTML 저장은 원래 템플릿과 여섯 개 보정값으로 새 파일을 만든다. 현재 음성, 카메라, 양식 값은 저장하지 않는다.
+
+정면에 가까운 1인 일러스트용이다. 두 눈이 모두 가려졌거나 큰 측면 등으로 기준점이 불확실하면 실패할 수 있다. 한 눈만 확실하면 반대쪽을 참고하고 경고한다. 머리 길이, 장식과 의상은 휴리스틱으로 추정하므로 복잡한 무늬, 안경, 비대칭 머리, 가려진 의상과 손의 정확한 복원은 보장하지 않는다. 원본 자세와 무늬가 더 중요하다면 원본 유지 모드를 사용할 수 있다.
+
+## 로컬 검증
+
+저장소 의존성을 설치한 후 아래 명령을 실행한다.
+
+```bash
+cd artifacts/api-server
+bash engine/setup.sh
+cd engine
+export PYTHONPATH="$PWD/../../../.cache/puppet/testlibs:$PWD"
+export PYTHONDONTWRITEBYTECODE=1
+python3 neutral_test.py
+python3 identity_test.py
+python3 avatar_test.py
+python3 restoration_test.py
+node motion_test.mjs
+node call_test.mjs
+node movie_test.mjs
+```
+
+정자세 테스트는 샘플 상반신, 17도 회전한 샘플 얼굴, 같은 팔레트를 이용해 만든 짧은 머리 캐릭터 전신과 빈 입력을 사용한다. 세 입력 각각에서 세 가지 동작에 대해 머리카락과 눈·입 경로의 래스터 교차를 검사한다. 이 범위에서 통과하더라도 모든 그림과 중간 프레임의 무결성을 의미하지 않는다.
+
+## 모델 출처와 고지
+
+- [hysts HRNetV2](https://huggingface.co/hysts/anime-face-detector-hrnetv2) 및 [anime-face-detector](https://github.com/hysts/anime-face-detector)
+- [siyeong0 Anime-Face-Segmentation](https://github.com/siyeong0/Anime-Face-Segmentation)
+
+정확한 가중치 리비전과 해시는 `artifacts/api-server/engine/setup.sh`에 있다. 다음은 두 프로젝트의 고지문이다.
+
+```text
+MIT License
+
+Copyright (c) 2021 hysts
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+MIT License
+
+Copyright (c) 2025 siyeong
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```

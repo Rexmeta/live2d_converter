@@ -29,6 +29,7 @@ export async function designCharacter(
     config: {
       responseModalities: ["TEXT", "IMAGE"],
       imageConfig: { aspectRatio: scope === "face" ? "1:1" : "2:3" },
+      httpOptions: { retryOptions: { attempts: 1 } },
       abortSignal: AbortSignal.timeout(170000),
     },
   });

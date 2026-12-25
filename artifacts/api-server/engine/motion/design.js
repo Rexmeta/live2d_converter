@@ -1,5 +1,5 @@
 // One parametric drawing program, shared by the offline pose compiler and live canvas.
-function design(rig, p, back = false) {
+function design(rig, p, back = false, subset = "all") {
   const a = rig.profile,
     f = a.fit,
     commands = [],
@@ -84,6 +84,7 @@ function design(rig, p, back = false) {
     : `M0 -172 C112 -182 158 -105 152 5 Q150 ${len * 0.65} 182 ${len} Q105 ${len - 22} 86 ${len - 46} L92 ${len + 4} Q0 ${len - 33} -97 ${len + 2} L-91 ${len - 39} Q-120 ${len - 10} -178 ${len - 7} C-127 ${len * 0.52} -195 -70 -99 -139 Q-58 -173 0 -172Z`;
   path(silhouette, dark(hair, 0.4), ink, 2);
   // The neck seam is invariant. All garment and limb coordinates share it.
+  if (subset === "legs") commands.length = 0;
   const waist = 136 * a.waist,
     cuff = 211 + 10 * (a.legs - 1);
   const suitEdge = dark(cloth, 0.58),
@@ -189,6 +190,7 @@ function design(rig, p, back = false) {
         dark(a.pants, 0.48),
       );
   }
+  if (subset === "legs") return commands;
   sides(() => {
     const x = cuff,
       e = 201 + 9 * (a.legs - 1);

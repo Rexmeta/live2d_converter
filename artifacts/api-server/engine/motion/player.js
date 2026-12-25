@@ -3,6 +3,9 @@ const rig = JSON.parse(document.getElementById("rig").textContent),
 const $ = (id) => document.getElementById(id),
   canvas = document.querySelector("canvas"),
   audio = document.querySelector("audio");
+const originalPage = rig.neutral
+  ? document.documentElement.cloneNode(true)
+  : null;
 document.querySelector("h1").textContent = rig.name;
 document.title = rig.name + " · Iru Scene";
 const status = (text) => {
@@ -221,6 +224,72 @@ function resetAll() {
   $("strength").value = 1;
 }
 $("reset").onclick = resetAll;
+if (rig.neutral) {
+  document.querySelector("header span").textContent = "IRU · 정자세";
+  const adjustments = (rig.neutral.adjustments ??= {});
+  const panel = document.createElement("div");
+  panel.id = "character";
+  const inputs = [];
+  for (const [id, title] of [
+    ["eyes", "눈 크기"],
+    ["iris", "홍채"],
+    ["lips", "입 위치"],
+    ["bangs", "앞머리"],
+    ["shoulder", "어깨 폭"],
+    ["length", "머리 길이"],
+  ]) {
+    const label = document.createElement("label"),
+      text = document.createElement("span"),
+      input = document.createElement("input");
+    text.textContent = title;
+    input.type = "range";
+    input.min = -1;
+    input.max = 1;
+    input.step = 0.02;
+    input.value = adjustments[id] ?? 0;
+    input.oninput = () => (adjustments[id] = +input.value);
+    label.append(text, input);
+    panel.append(label);
+    inputs.push(input);
+  }
+  const reset = document.createElement("button"),
+    save = document.createElement("button"),
+    tools = document.createElement("div"),
+    title = document.createElement("b");
+  title.textContent = "외형 보정";
+  tools.className = "row";
+  reset.textContent = "외형 초기화";
+  reset.onclick = () => {
+    for (const input of inputs) {
+      input.value = 0;
+      input.oninput();
+    }
+  };
+  save.textContent = "보정본 HTML 저장";
+  save.onclick = () => {
+    // Export the pristine template. Never serialize live forms, keys, or media.
+    const copy = originalPage.cloneNode(true);
+    const data = JSON.parse(copy.querySelector("#rig").textContent);
+    data.neutral.adjustments = adjustments;
+    copy.querySelector("#rig").textContent = JSON.stringify(data).replaceAll(
+      "<",
+      "\\u003c",
+    );
+    const url = URL.createObjectURL(
+      new Blob(["<!doctype html>", copy.outerHTML], {
+        type: "text/html;charset=utf-8",
+      }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "Iru-Custom.html";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+  tools.append(reset, save);
+  $("tune").prepend(title, panel, tools);
+}
+
 $("still").onclick = () => {
   stopAudio();
   director.auto = director.follow = false;

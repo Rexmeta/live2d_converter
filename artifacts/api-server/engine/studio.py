@@ -40,7 +40,10 @@ def studio(data):
     proof={};metrics={}
     if data.get('depth') and (not data.get('observation',{}).get('photo') or scope!='face' or rig['solid']):
         raise ValueError('정면 사진과 얼굴 범위만 지원합니다.')
-    if data.get('identity'):
+    if data.get('neutral'):
+        from neutral import build_neutral
+        proof,metrics=build_neutral(rig,data)
+    elif data.get('identity'):
         from identity import compile_identity
         compile_identity(rig,data)
     elif data.get('observation'):proof,metrics=optimize(rig,data)
@@ -52,7 +55,7 @@ def studio(data):
     image,rear=draw(rig)
     if not image.getbbox():raise ValueError('기본 포즈가 비어 있습니다.')
     proof['코드 기본 포즈']=thumbnail(image)
-    return dict(message='',proof=proof,metrics=metrics,**package(image,rear,rig,data))
+    return dict(message='',proof=proof,metrics=metrics,warning=metrics.get('warning'),**package(image,rear,rig,data))
 
 if __name__=='__main__':
     try:result=studio(json.load(sys.stdin))

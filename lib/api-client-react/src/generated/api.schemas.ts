@@ -181,6 +181,7 @@ export type PuppetInputRestoration = typeof PuppetInputRestoration[keyof typeof 
 
 
 export const PuppetInputRestoration = {
+  neutral: 'neutral',
   identity: 'identity',
   classic: 'classic',
   fit: 'fit',

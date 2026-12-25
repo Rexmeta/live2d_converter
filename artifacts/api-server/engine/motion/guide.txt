@@ -13,9 +13,10 @@ IruMotion.gesture('nod')
 IruMotion.gesture([[0,{}],[0.4,{tilt:.5,brow:.8}],[1,{}]])
 IruMotion.reset()
 IruMotion.channels 배열에서 모든 제어 이름 확인. 시간 단위 초, 제어 범위 -1~1 (입 열기·눈 감기·윙크 0~1).
+정자세에서는 제어 탭에서 눈 크기, 홍채, 입 위치, 앞머리, 어깨 폭과 머리 길이를 바꾼 뒤 ‘보정본 HTML 저장’으로 별도 파일을 만듭니다. 원래 ZIP과 rig.json은 그대로 유지됩니다.
 원본 유지(2D)에서는 입력 그림의 색 영역과 윤곽이 벡터 경로로 저장됩니다. 눈과 입은 독립적으로 움직이며 가려진 부분과 뒷모습은 추가되지 않습니다. 원본을 알아볼 수 있으므로 공유 전에 이미지 사용 권한을 확인하세요.
 source/rig.json: 코드로 그리는 외형과 정면 기본 자세의 비율. motion.js: 음성 분석과 동작 곡선. renderer.js: 연속 표면의 표정과 시선 계산. player.js: 상호작용.
-수정 시 source/player.html의 /*__ENGINE__*/을 motion.js, volume.js, surface.js, camera.js, design.js, renderer.js, agent.js, call.js, movie-mix.js, movie.js, player.js, identity.js(원본 유지 전용), head.js(실사 실험만) 순서로 합친 코드로, __RIG__를 rig.json 내용으로 교체하세요. 신뢰할 수 있는 데이터만 사용하세요.
+수정 시 source/player.html의 /*__ENGINE__*/을 motion.js, volume.js, surface.js, camera.js, design.js, renderer.js, agent.js, call.js, movie-mix.js, movie.js, player.js, neutral.js(정자세 전용), identity.js(원본 유지 전용), head.js(실사 실험만) 순서로 합친 코드로, __RIG__를 rig.json 내용으로 교체하세요. 신뢰할 수 있는 데이터만 사용하세요.
 
 카메라 탭: 드래그로 이동하고 휠·핀치로 확대합니다. 좌우 시점은 그림의 깊이를 추정한 제한적 회전입니다. 기기 카메라는 얼굴 감지를 지원하는 환경에서는 얼굴을, 그 외에는 중앙에 맞춘 영역을 추적합니다. 탭을 바꾸어도 켜져 있습니다. 끄기 또는 일시 정지로 종료합니다. 카메라 이동도 동작 JSON에 기록됩니다.
 IruMotion.camera({zoom:1.3,x:0,y:0.08,yaw:10,roll:2})
