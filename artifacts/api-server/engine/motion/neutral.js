@@ -2,11 +2,22 @@
 // All distances are in upright eye-space. No source image paths are painted.
 function neutralDesign(rig, p) {
   const { face: f, hair: h, outfit: o, skeleton: b } = rig.neutral;
+  const kind = rig.neutral.artStyle || "atelier",
+    cel = kind === "cel",
+    comic = kind === "romance",
+    bold = kind === "caricature",
+    cat = kind === "cat";
   const adj = rig.neutral.adjustments || {};
   const eyes = f.eyes.map((e) => ({
     ...e,
-    h: e.h * (1 + 0.18 * (adj.eyes || 0)),
-    radius: e.radius * (1 + 0.22 * (adj.iris || 0)),
+    h:
+      e.h *
+      (comic ? 1.16 : bold ? 1.22 : cel ? 0.84 : 1.04) *
+      (1 + 0.18 * (adj.eyes || 0)),
+    radius:
+      e.radius *
+      (comic ? 1.16 : bold ? 1.2 : cel ? 0.8 : 1) *
+      (1 + 0.22 * (adj.iris || 0)),
   }));
   const length = (i) => Math.max(22, h.lengths[i] + (adj.length || 0) * 85);
   const output = [];
@@ -46,11 +57,15 @@ function neutralDesign(rig, p) {
     }
     return d + "L" + points.at(-1).join(" ");
   }
-  const hair = h.color,
+  const hair = cel
+      ? blend(h.color, "#9a6b46", 0.16)
+      : comic
+        ? blend(h.color, "#cf85a3", 0.22)
+        : h.color,
     ink = shadow(hair, 0.63),
-    skin = f.skin,
+    skin = cel ? blend(f.skin, "#ffb678", 0.25) : f.skin,
     neck = b.neck,
-    chin = f.chin,
+    chin = f.chin * (bold ? 0.9 : 1),
     edge = blend(skin, "#883953", 0.47),
     blush = blend(skin, "#fd6f75", 0.61),
     silk = gradient(
@@ -65,38 +80,249 @@ function neutralDesign(rig, p) {
     ),
     sway = (p.hair || 0) * 14,
     w = f.width;
-  // Reach and garment construction share the same shoulder and elbow anchors.
+
+  // Closed Bézier blades have a root, a curved body and a tapered tip.
+  // Offsets differ from lock to lock but are stable across animation frames.
+  function blade(
+    x,
+    y,
+    a,
+    b,
+    c,
+    d,
+    u,
+    v,
+    wa,
+    wc,
+    fill,
+    alpha = 1,
+    clip = "",
+    rim = "none",
+    width = 0.7,
+  ) {
+    path(
+      `M${x} ${y}C${a - wa} ${b} ${c - wc} ${d} ${u} ${v} C${c + wc} ${d} ${a + wa} ${b} ${x} ${y}Z`,
+      fill,
+      rim,
+      width,
+      alpha,
+      clip,
+    );
+  }
+  function star(x, y, r, fill, clip = "") {
+    path(
+      `M${x} ${y - r}q0 ${r} ${r * 0.78} ${r}q${-r * 0.78} 0 ${-r * 0.78} ${r}q0 ${-r} ${-r * 0.78} ${-r}q${r * 0.78} 0 ${r * 0.78} ${-r}Z`,
+      fill,
+      "none",
+      0,
+      0.95,
+      clip,
+    );
+  }
+  const crownY = Math.min(...h.crown),
+    lineWidth = bold ? 2.35 : cel ? 1.4 : 0.9;
+  const inkHair = shadow(hair, cel ? 0.57 : 0.48),
+    sun = light(hair, 0.8);
+  const hairPaint = cel ? light(hair, 0.07) : silk;
+  if (cat) {
+    group = "ears";
+    sides((s) => {
+      const tip = h.width + 25 + s * (p.tilt || 0) * 5,
+        y = crownY - 16 + Math.max(0, p.lid) * 6;
+      const a = h.width;
+      path(
+        `M${a * 0.23} ${crownY + 52}Q${a * 0.58} ${y + 11} ${tip - 4} ${y}Q${tip + 9} ${y - 7} ${a + 29} ${crownY + 90}Z`,
+        gradient(y, crownY + 74, inkHair, hair, light(hair, 0.33)),
+        ink,
+        1.8,
+      );
+      path(
+        `M${a * 0.4} ${crownY + 49}Q${a * 0.73} ${y + 24} ${tip - 3} ${y + 12}L${a + 20} ${crownY + 74}Z`,
+        gradient(y, crownY + 55, "#8f5259", "#f69e9e", "#ffdfc0"),
+      );
+      for (let k = 0; k < 3; k++)
+        blade(
+          a + 7 + k * 5,
+          crownY + 65,
+          a + 8,
+          crownY + 46,
+          a + 12 - k * 5,
+          crownY + 42,
+          a + 7 - k * 7,
+          crownY + 18 + k * 4,
+          9,
+          4,
+          light(hair, 0.68),
+        );
+    });
+  }
+  group = "backHair";
   sides((s) => {
     const i = +(s > 0),
       len = length(i),
       span = h.widths[i],
-      tied = h.tied[i],
+      tied = h.tied[i] && len > 47,
       drift = sway * s;
-    const end = len + drift * 0.26,
-      outer = tied ? Math.max(w + 25, span - 43) : span;
+    const end = len + drift * 0.24,
+      outer = tied ? Math.max(w + 8, span - 68) : span;
+    const back = `M-2 -126 Q${w + 26} -151 ${outer} 0 C${outer - 9} ${end * 0.48} ${outer + drift + 3} ${end * 0.78} ${outer + drift - 11} ${end} Q${w * 0.46} ${end - 30} -2 ${end - 10}Z`;
     path(
-      `M-2 -136Q${w + 32} -151 ${outer} 0 Q${outer - 12} ${end * 0.65} ${outer + drift} ${end} Q${w * 0.46} ${end - 20} -2 ${end - 5}Z`,
-      shadow(hair, 0.39),
+      back,
+      cel
+        ? shadow(hair, 0.29)
+        : gradient(
+            -120,
+            end,
+            shadow(hair, 0.12),
+            shadow(hair, 0.55),
+            shadow(hair, 0.23),
+          ),
+      inkHair,
+      lineWidth,
     );
-    if (tied && len > 47) {
-      const x = Math.max(span, w + 57),
-        tip = x - 19 + drift;
-      const tail = `M${w - 17} -114C${x + 11} -132 ${x - 33} 40 ${x + drift} ${end * 0.55}Q${x + 26 + drift} ${end * 0.85} ${tip - 17} ${end}Q${tip + 3} ${end - 32} ${tip - 32} ${end - 60}C${x - 75} ${end * 0.52} ${x - 9} -36 ${w - 17} -83Z`;
-      path(tail, silk, ink, 1.4);
-      line(
-        `M${w + 13} -100C${x - 0.5} -24 ${x - 50 + drift} ${end * 0.58} ${tip + 11} ${end - 66}Q${tip + 25} ${end - 29} ${tip - 7} ${end + 6}`,
-        shadow(hair, 0.35),
-        1.2,
+    if (len < 47) return;
+    for (let k = 0; k < (cel ? 3 : 6); k++) {
+      const x = outer - k * 8,
+        curl = Math.sin(k * 2 + s) * 10;
+      blade(
+        w - 21,
+        -120,
+        x + 16,
+        -23,
+        x - 9 + curl,
+        end * 0.57,
+        x + drift + curl - 7,
+        end + 8 - k * 6,
+        13,
+        10,
+        k % 2 ? inkHair : hair,
+        0.46,
       );
+      if (!cel)
+        line(
+          `M${x - 10} -80 Q${x + 13} 34 ${x - 10 + drift} ${end - 16}`,
+          light(hair, 0.21),
+          0.74,
+          0.39,
+          back,
+        );
+    }
+    if (!tied) {
+      // Break the silhouette of a loose cut into longer wind-swept tips.
+      for (let k = 0; k < 4; k++) {
+        const u = outer - k * 8,
+          y = end + Math.sin(k * 2.2) * 12;
+        const z = u + drift * (1.12 - k * 0.08);
+        blade(
+          w - 13,
+          -119,
+          u + 19,
+          -41,
+          z - 16,
+          end * 0.76,
+          z - 4,
+          y,
+          6,
+          14,
+          k % 2 ? hairPaint : shadow(hair, 0.18),
+          0.84,
+          "",
+          inkHair,
+          0.63,
+        );
+        if (!cel)
+          line(
+            `M${w - 12} -114C${u + 27} -51 ${z - 37} ${end * 0.8} ${z + 6} ${y + 4}`,
+            inkHair,
+            0.71,
+            0.78,
+          );
+      }
+      return;
+    }
+    const x = Math.max(span, w + 55),
+      base = w + 4,
+      tip = x - 24 + drift;
+    const tail = `M${base - 13} -114 C${x + 15} -139 ${x - 25} ${end * 0.25} ${x + drift} ${end * 0.54} Q${x + 19 + drift} ${end * 0.8} ${tip - 16} ${end} Q${tip + 5} ${end - 23} ${tip - 32} ${end - 62} C${x - 80} ${end * 0.5} ${x - 4} -30 ${base - 17} -88Z`;
+    path(tail, hairPaint, inkHair, lineWidth);
+    for (let k = 0; k < (cel ? 4 : 8); k++) {
+      const t = k / 7,
+        z = x - 2 - 4.8 * k + Math.sin(k * 7.8) * 3.7,
+        swing = drift * (1.2 - 0.41 * t),
+        wave = Math.sin(k * 1.9 + s);
+      const y = end * (0.91 + 0.13 * Math.sin(1.3 * k + 0.5)) + k * 1.75;
+      const u = tip - 6 - 2.7 * k + wave * 7,
+        v = z + 28 + swing + wave * 6;
+      const lock = `M${base - 4} -105 C${z + 33} -111 ${z - 14} ${end * 0.21} ${z + swing + 3} ${end * 0.51}
+      C${v + 3} ${y * 0.79} ${u - 8} ${y * 0.86} ${u + wave * 9} ${y}
+      C${u - 26} ${y * 0.81} ${v - 20} ${y * 0.78} ${z + swing - 14} ${end * 0.54}
+      C${z - 24} ${end * 0.29} ${z + 9} -68 ${base - 4} -90Z`;
+      const dark = k % 3 === 1;
+      path(
+        lock,
+        dark
+          ? shadow(hair, 0.22)
+          : cel
+            ? light(hair, 0.12)
+            : gradient(
+                -90,
+                y,
+                light(hair, 0.32),
+                shadow(hair, 0.21),
+                hair,
+                light(hair, 0.28),
+                shadow(hair, 0.3),
+                hair,
+              ),
+        inkHair,
+        cel ? 0.95 : 0.48,
+        cel ? 0.77 : 0.77,
+      );
+      if (!cel) {
+        blade(
+          base + 5,
+          -100,
+          z + 24,
+          -83,
+          z - 16,
+          end * 0.18,
+          z + swing,
+          end * 0.61,
+          1.2,
+          1.7,
+          sun,
+          0.28 + 0.17 * wave,
+          lock,
+        );
+        line(
+          `M${z - 3 + swing} ${end * 0.47} C${v} ${y * 0.76} ${u - 20} ${y * 0.85} ${u + wave * 9} ${y}`,
+          light(hair, 0.64),
+          0.94,
+          0.64,
+          lock,
+        );
+        path(
+          `M${z - 15 + swing} ${end * 0.53}l16 -6 3 6-5 -1-1 5-16 3Z`,
+          sun,
+          "none",
+          0,
+          0.33 + wave * 0.18,
+          lock,
+        );
+      }
+    }
+    for (let k = 0; k < (cel ? 1 : 3); k++) {
+      const xx = x + drift + k * 4,
+        y = end + 8 * k;
       line(
-        `M${x - 35} ${end * 0.52}q14 23 57 4`,
-        light(hair, 0.56),
-        7,
-        0.58,
-        tail,
+        `M${base} -103C${x + 37 + k * 3} -94 ${x - 33} ${end * 0.21} ${xx} ${end * 0.52}S${tip - 46} ${y - 34} ${tip - 15 + k * 4} ${y}`,
+        k === 1 ? light(hair, 0.5) : inkHair,
+        1.05 - k * 0.18,
+        0.86,
       );
     }
   });
+
   if (rig.profile.scope === "full") {
     group = "legs";
     output.push(...design(rig, p, false, "legs").map((v) => ({ ...v, group })));
@@ -108,9 +334,9 @@ function neutralDesign(rig, p) {
     edge,
     1,
   );
-  const cloth = o.cloth,
+  const cloth = comic ? blend(o.cloth, "#f8c3d9", 0.18) : o.cloth,
     rim = shadow(cloth, 0.37),
-    panel = o.shoulder * (1 + 0.12 * (adj.shoulder || 0)),
+    panel = o.shoulder * (bold ? 0.83 : 1) * (1 + 0.12 * (adj.shoulder || 0)),
     hem = rig.profile.scope === "full" ? 557 : chin + 398;
   group = "sleeves";
   sides((s) => {
@@ -148,8 +374,14 @@ function neutralDesign(rig, p) {
       rim,
       1.3,
     );
+    line(
+      `M${x + 5} ${y - 15}Q${x + 23} ${y - 8} ${x + 21} ${y + 33}`,
+      light(o.sleeve, 0.82),
+      2.2,
+      0.82,
+    );
     path(
-      `M${ex + 9} ${ey - 22}l-27 37 37 -13 -40 31 26 -29Z`,
+      `M${ex + 9} ${ey - 22}q-10 28 -27 37l37 -13 -40 31 26 -29Z`,
       rim,
       "none",
       0,
@@ -182,6 +414,23 @@ function neutralDesign(rig, p) {
       0.25,
       body,
     );
+    if (!bold) {
+      path(
+        `M${panel - 12} ${chin + 137}q-16 56 -54 76q30 -7 61 -28Z`,
+        rim,
+        "none",
+        0,
+        0.13,
+        body,
+      );
+      line(
+        `M${panel - 21} ${chin + 175}q-1 18 -27 38`,
+        light(cloth, 0.88),
+        2.2,
+        0.81,
+        body,
+      );
+    }
     line(`M${panel - 8} ${neck + 20}q-28 54 7 98`, rim, 1.2, 0.58);
   });
   if (o.choker) line(`M-34 ${neck - 7}q34 10 68 0`, o.choker, 5);
@@ -265,10 +514,36 @@ function neutralDesign(rig, p) {
         seam,
       );
     });
-    path(oval(0, tie + 5, 8, 6), shadow(o.accent, 0.2), ink);
+    sides((s) => {
+      const col = o.accent,
+        y = tie + 5;
+      path(
+        `M6 ${y + 6} Q24 ${y + 7} 34 ${y + 30} L30 ${y + 33} Q21 ${y + 16} 6 ${y + 12}Z`,
+        shadow(col, 0.51),
+      );
+      line(`M7 ${y + 1}Q28 ${y + 5} 39 ${y + 30}`, light(col, 0.65), 1.6);
+      line(
+        `M6 ${y + 11}Q13 ${y + 57} ${30 + s * sway * 0.44} ${y + 102}`,
+        light(col, 0.58),
+        1.45,
+        0.76,
+      );
+    });
+    path(
+      oval(0, tie + 5, 8, 6),
+      gradient(
+        tie - 1,
+        tie + 11,
+        light(o.accent, 0.58),
+        o.accent,
+        shadow(o.accent, 0.46),
+      ),
+      ink,
+    );
+    path(oval(-2, tie + 3, 2, 1), "#fff");
   }
   group = "face";
-  const j = f.jaw * w;
+  const j = (bold ? 1.11 : comic ? f.jaw * 0.8 : f.jaw) * w;
   sides(() => {
     path(oval(w - 1, 25, 13, 20), skin, edge);
     line(`M${w + 6} 19q-9 -10 -12 17`, edge, 2);
@@ -276,9 +551,18 @@ function neutralDesign(rig, p) {
   const cheek = `M0 -125Q${w + 13} -133 ${w} 4C${w - 5} ${chin * 0.63} ${j} ${chin * 0.82} 13 ${chin - 3}Q0 ${chin + 3} -13 ${chin - 3}C${-j} ${chin * 0.82} ${-w + 5} ${chin * 0.63} ${-w} 4Q${-w - 13} -133 0 -125Z`;
   path(
     cheek,
-    gradient(-66, chin, blend(skin, edge, 0.31), skin, light(skin, 0.14), skin),
-    edge,
-    1.4,
+    cel
+      ? skin
+      : gradient(
+          -66,
+          chin,
+          blend(skin, edge, 0.31),
+          skin,
+          light(skin, 0.14),
+          skin,
+        ),
+    bold ? ink : edge,
+    bold ? 2.6 : 1.28,
   );
   sides(() => {
     for (let i = 0; i < 9; i++)
@@ -290,11 +574,38 @@ function neutralDesign(rig, p) {
         0.047,
         cheek,
       );
-    for (let x = 51; x < 71; x += 7) line(`M${x} 32l4 5`, blush, 1.4, 0.64);
+    if (bold) path(oval(65, 41, 18, 8), blush, "none", 0, 0.61, cheek);
+    for (let x = 46; x < 76; x += comic ? 4 : 7)
+      line(`M${x} 34l-3 5`, blush, comic ? 1.26 : 0.98, 0.67, cheek);
+    if (!cel && !bold)
+      path(oval(55, 33, 3.2, 1.2), "#ffffff", "none", 0, 0.8, cheek);
   });
   group = "nose";
   const nose = p.turn * 5;
-  path(`M${nose - 2} ${f.nose}q2 -3 4 0l-3 5Z`, edge, "none", 0, 0.59);
+
+  if (cat) {
+    sides(() => {
+      for (let k = 0; k < 3; k++) {
+        const y = Math.min(chin * 0.52, eyes[+(mirror > 0)].h + 17) + k * 5;
+        line(`M66 ${y}q18 -2 38 ${(k - 1) * 8}`, inkHair, 1.29, 0.79);
+        path(oval(53 + k * 4, y, 1.35, 1.35), inkHair);
+      }
+    });
+    path(
+      `M${nose - 7} ${f.nose}q7 -3 14 0 q-7 14 -14 0Z`,
+      blend(blush, "#a0465d", 0.64),
+      inkHair,
+      0.9,
+    );
+    path(oval(nose - 2, f.nose + 1, 1.9, 0.86), "#fff");
+  } else if (bold) {
+    path(oval(nose, f.nose + 3, 6.5, 5.1), blush, "none", 0, 0.58);
+    line(`M${nose - 5} ${f.nose + 4}q6 6 11 0`, edge, 1.7);
+  } else {
+    path(`M${nose - 2} ${f.nose}q2 -3 4 0l-3 5Z`, edge, "none", 0, 0.59);
+    line(`M${nose + 1} ${f.nose - 5}l.8 2`, "#fff", 1.8);
+  }
+
   for (const eye of eyes) {
     const { x, y, w: r, h: t, tilt, iris, radius } = eye,
       s = Math.sign(x);
@@ -313,7 +624,7 @@ function neutralDesign(rig, p) {
       `C${x + r * 0.83} ${level + curve + 1.27 * gap + s * tilt} ${x - r * 0.83} ${level + curve + 1.27 * gap - s * tilt} ${x - r} ${left}Z`;
     const ix = x + p.lookX * r * 0.29 + p.turn * 1.6,
       iy = y + p.lookY * t * 0.34;
-    const lash = shadow(hair, 0.84);
+    const lash = shadow(hair, cel ? 0.79 : 0.91);
     if (gap > 0.25) {
       path(opening, gradient(y - t, y + t, "#c6bfd0", "#ffffff", "#fffdff"));
       const ir = radius * 1.04,
@@ -321,29 +632,31 @@ function neutralDesign(rig, p) {
       // The ball never squashes. Only the lid aperture clips it.
       path(
         oval(ix, iy, ir, ih),
-        gradient(
-          iy - ih,
-          iy + ih,
-          shadow(iris, 0.58),
-          iris,
-          eye.light,
-          light(eye.light, 0.48),
-        ),
+        cel
+          ? iris
+          : gradient(
+              iy - ih,
+              iy + ih,
+              shadow(iris, 0.58),
+              iris,
+              eye.light,
+              light(eye.light, 0.48),
+            ),
         shadow(iris, 0.55),
         1.1,
         1,
         opening,
       );
       path(
-        oval(ix, iy - 1, ir * 0.35, ih * 0.49),
+        oval(ix, iy - 1, ir * (cat ? 0.18 : 0.38), ih * (cat ? 0.85 : 0.48)),
         shadow(iris, 0.64),
         "none",
         0,
         0.91,
         opening,
       );
-      for (let i = 0; i < 6; i++) {
-        const a = 0.57 + i * 0.39;
+      for (let i = 0; i < (cel ? 0 : 4); i++) {
+        const a = 0.68 + i * 0.57;
         path(
           oval(
             ix + Math.cos(a) * ir * 0.72,
@@ -367,7 +680,7 @@ function neutralDesign(rig, p) {
         opening,
       );
       path(
-        oval(ix + ir * 0.44, iy + ih * 0.36, ir * 0.16, ir * 0.14),
+        oval(ix + ir * 0.44, iy + ih * 0.36, ir * 0.12, ir * 0.11),
         "#fff",
         "none",
         0,
@@ -384,22 +697,97 @@ function neutralDesign(rig, p) {
       );
       line(arc(gap * 1.27), ink, 0.95, 0.61);
     }
-    line(lid, lash, 2.9);
-    line(arc(-1.51 * gap - 2), lash, 1.3, 0.86);
-    const corner = x + s * r;
-    path(
-      `M${corner} ${s < 0 ? left : right}q${s * 2} -6 ${s * 6} -9l${-s * 10} 3Z`,
-      lash,
-    );
+
+    if (!cel) {
+      const highlight = comic ? "#fffafd" : "#ffeac2";
+      const rim = blend(eye.light, comic ? "#b792ff" : "#80cef4", 0.31);
+      if (gap > 0.25) {
+        const ir = radius * 1.04,
+          ih = Math.max(t * 1.06, ir);
+        path(
+          `M${ix - ir * 0.83} ${iy + ih * 0.21} Q${ix} ${iy + ih * 1.18} ${ix + ir * 0.84} ${iy + ih * 0.2} Q${ix} ${iy + ih * 1.55} ${ix - ir * 0.83} ${iy + ih * 0.21}Z`,
+          light(rim, 0.69),
+          "none",
+          0,
+          0.84,
+          opening,
+        );
+        for (let i = 0; i < 11; i++) {
+          const a = 0.28 + i * 0.257,
+            rt = 0.56 + 0.14 * Math.sin(i * 3.64);
+          line(
+            `M${ix + Math.cos(a) * ir * rt} ${iy + Math.sin(a) * ih * rt}L${ix + Math.cos(a) * ir * 0.89} ${iy + Math.sin(a) * ih * 0.89}`,
+            i % 2 ? rim : highlight,
+            i % 2 ? 0.77 : 0.52,
+            0.63,
+            opening,
+          );
+        }
+        path(
+          oval(ix - ir * 0.45, iy - ih * 0.44, ir * 0.39, ih * 0.33),
+          highlight,
+          "none",
+          0,
+          0.18,
+          opening,
+        );
+        if (comic || cat) {
+          star(
+            ix + ir * 0.47,
+            iy + ih * 0.26,
+            comic ? 6 : 3,
+            "#ffffff",
+            opening,
+          );
+          star(
+            ix - ir * 0.29,
+            iy - ih * 0.39,
+            comic ? 9 : 4,
+            "#ffffff",
+            opening,
+          );
+        }
+      }
+    }
+    const lw = bold ? 4.6 : cel ? 2.05 : comic ? 3.7 : 2.8;
+    line(lid, lash, lw);
+    if (!cel) line(arc(-1.51 * gap - 2.2), lash, 1.15, 0.89);
+    if (openness > 0.53 && !bold)
+      line(arc(-1.51 * gap - 8), blend(edge, ink, 0.26), 0.81, 0.82);
+    const corner = x + s * r,
+      ly = s < 0 ? left : right;
+    for (let k = 0; k < (comic ? 5 : cel ? 1 : 3); k++) {
+      const z = corner - s * (k * 2.2),
+        y = ly - (k * 3.6 + 2) * openness;
+      const long = (comic ? 8.25 : 6.5) - k * 0.78;
+      path(
+        `M${z} ${y + 2} q${s * 3} -4 ${s * long} ${-long - 1 - k * 0.9} Q${z + s * 1.9} ${y - 2} ${z - s * 3} ${y - 2}Z`,
+        lash,
+      );
+    }
+    if (comic) {
+      for (let k = 0; k < 3; k++)
+        line(
+          `M${corner - s * (k * 3 + 3)} ${ly + gap * (0.41 + 0.115 * k)}l${s * 2} 2.4`,
+          lash,
+          0.81,
+          0.73,
+        );
+      star(x + s * (r - 4), t + 16, 4.6, "#fff");
+      star(x + s * (r - 11), t + 21, 2.4, "#fff");
+    }
     group = "brows";
-    const by = -eye.brow - p.brow * 7;
-    line(
-      `M${x - s * r * 0.83} ${by + p.brow * -4} Q${x} ${by - 7} ${x + s * r} ${by + 7}`,
+    const by = -Math.min(eye.brow, t + 24) - p.brow * 7 + (bold ? 6 * s : 0);
+    const begin = x - s * r * 0.83;
+    path(
+      `M${begin} ${by - p.brow * 4} Q${x} ${by - (bold ? 14 : 8)} ${x + s * r} ${by + 7} Q${x} ${by - (bold ? 3 : 4)} ${begin} ${by - p.brow * 4 + 2}Z`,
       ink,
-      2,
-      0.84,
+      "none",
+      0,
+      0.92,
     );
   }
+
   group = "mouth";
   const mx = p.turn * 3,
     my = Math.max(
@@ -407,9 +795,9 @@ function neutralDesign(rig, p) {
       Math.min(chin - 22, f.mouth.y + (adj.lips || 0) * 12),
     ),
     rx =
-      Math.min(f.mouth.w, 23) *
+      Math.min(f.mouth.w * (bold ? 1.67 : cel ? 1.25 : 1), 23) *
       (1 + 0.37 * p.smile - 0.27 * p.round + 0.19 * p.wide),
-    lift = -rx * (0.08 + 0.42 * p.smile),
+    lift = -rx * ((bold ? 0.32 : 0.08) + 0.42 * p.smile),
     gap = p.jaw * Math.min(20, rx * 1.53, chin - my - 3);
   const lip = `M${mx - rx} ${my + lift}Q${mx} ${my - lift - gap} ${mx + rx} ${my + lift}`;
   const aperture =
@@ -434,42 +822,78 @@ function neutralDesign(rig, p) {
         aperture,
       );
   }
-  line(lip, blend(edge, "#783d41", 0.78), 1.7);
+  if (cat && gap <= 0.25)
+    line(
+      `M${mx - rx} ${my}q${rx * 0.5} 5 ${rx} -1q${rx * 0.5} 6 ${rx} 1`,
+      ink,
+      1.9,
+    );
+  else line(lip, blend(edge, "#783d41", 0.78), bold ? 3 : 1.65);
+  if (!cel && !bold) {
+    path(
+      oval(mx, my + gap * 0.91 + 4, rx * 0.58, 1.9),
+      blend(blush, skin, 0.28),
+      "none",
+      0,
+      0.32,
+    );
+    line(`M${mx - 3} ${my + gap * 0.91 + 4}h4`, "#fff", 1.1);
+  }
+
   group = "sideLocks";
   sides((s) => {
     const i = +(s > 0),
       a = h.width,
-      end = Math.min(length(i), chin + 142),
+      end = Math.min(length(i), chin + 146),
       dx = s * sway;
+    const inner = Math.max(a - 10, 55 + eyes[i].w + 13);
     if (end < 47) {
+      const earTip = Math.max(a - 4, inner);
       path(
-        `M${a - 17} -108 Q${a + 21} -58 ${a - 3} ${end - 11} Q${a - 22} -18 ${a - 34} -72Z`,
-        silk,
-        ink,
-        1,
+        `M${a - 17} -110 Q${a + 20} -53 ${earTip} ${end - 13} Q${inner - 2} -27 ${a - 34} -72Z`,
+        hairPaint,
+        inkHair,
+        lineWidth,
       );
       return;
     }
-    const inner = Math.max(a - 12, 55 + eyes[i].w + 9);
-    const lock = `M${a - 18} -127 Q${a + 51} -66 ${a + 8} ${end * 0.68} Q${a - 2 + dx} ${end * 0.91} ${a - 24 + dx} ${end} Q${inner + dx} ${end * 0.74} ${inner} 32 Q${inner + 9} -32 ${a - 25} -74Z`;
-    path(lock, silk, ink, 1.2);
-    line(
-      `M${a + 2} -75Q${a + 15} 11 ${a - 14 + dx} ${end - 12}`,
-      light(hair, 0.51),
-      1.6,
-      0.59,
-    );
+    const tip = a - 27 + dx;
+    const lock = `M${a - 20} -126 C${a + 44} -87 ${a + 16} ${end * 0.69} ${tip} ${end} C${a - 5 + dx} ${end * 0.57} ${inner} 38 ${inner} 2 Q${inner} -39 ${a - 31} -77Z`;
+    path(lock, hairPaint, inkHair, lineWidth);
+    for (let k = 0; k < (cel ? 3 : 6); k++) {
+      const t = k / 5,
+        x = inner + 4 + t * 22,
+        y = end * (0.84 + 0.14 * Math.cos(k * 2.9)) + (k % 2) * 10;
+      const u = tip + 22 * t + Math.sin(k * 1.89 + s) * 10;
+      const mid = x + 14 + dx * 0.36;
+      const curl = `M${a - 19} -106 C${x + 21} -74 ${x - 3} 24 ${mid - 8} ${y * 0.46} Q${mid - 4} ${y * 0.78} ${u} ${y} Q${mid - 22} ${y * 0.68} ${mid - 23} ${y * 0.45} C${x - 9} 7 ${x + 1} -65 ${a - 21} -100Z`;
+      path(curl, k % 3 ? hairPaint : shadow(hair, 0.22), inkHair, 0.65, 0.83);
+      if (!cel)
+        line(
+          `M${x} -69 C${x + 10} 26 ${mid - 4} ${y * 0.48} ${u} ${y}`,
+          sun,
+          1,
+          0.53,
+          curl,
+        );
+    }
+    if (!cel) {
+      for (let k = 0; k < 3; k++)
+        line(
+          `M${inner + 4 + k * 6} -30 C${inner + 12 + k * 5} 57 ${inner - 17 + dx} ${end * 0.65} ${tip - 7 + k * 6} ${end + 9 - k * 8}`,
+          k === 1 ? sun : inkHair,
+          0.79,
+          0.77,
+        );
+    }
   });
   group = "tufts";
   for (const strand of h.tufts) {
-    const pts = strand.map(([x, y], i) => [
-      x + (sway * 0.19 * i) / strand.length,
-      y,
-    ]);
-    const [x, y] = pts[0];
-    const start = [x * 0.64, Math.max(y + 10, Math.min(...h.crown) + 21)];
-    line(curve([start, ...pts]), light(hair, 0.22), 3.2);
-    line(curve([start, ...pts.map(([u, v]) => [u, v + 2])]), ink, 1, 0.61);
+    const [x, y] = strand[0],
+      [tx, ty] = strand.at(-1);
+    const bend = Math.max(11, Math.abs(x - tx) * 0.44) * Math.sign(x);
+    const swirl = `M${x * 0.56} ${Math.max(y + 10, crownY + 20)} C${x} ${y + 13} ${tx + bend + sway * 0.27} ${y + 8} ${tx + sway * 0.34} ${ty} Q${tx - bend * 0.3} ${ty - 6} ${tx - bend * 0.8} ${ty - 4} Q${tx + bend * 0.68} ${ty - 5} ${tx - 2} ${ty + 14} Q${x + 12} ${y + 14} ${x * 0.56} ${crownY + 22}Z`;
+    path(swirl, hair, inkHair, 0.62);
   }
   group = "fringe";
   const steps = h.crown.length - 1,
@@ -479,55 +903,281 @@ function neutralDesign(rig, p) {
     const x = ax(i) + sway * 0.085,
       e = eyes[+(x > 0)];
     const safe =
-      Math.abs(x - e.x) < e.w + 10 ? -1.3 * e.h - Math.abs(e.tilt) - 4 : -10;
+      Math.abs(x - e.x) < e.w + 11 ? -1.32 * e.h - Math.abs(e.tilt) - 5 : -12;
     return [x, Math.min(safe, y + (adj.bangs || 0) * 26)];
   });
   const cap =
     curve([
       [-h.width - 3, 5],
-      [-h.width - 24, -72],
+      [-h.width - 20, -75],
       ...topPts,
-      [h.width + 23, -67],
+      [h.width + 21, -69],
       [h.width + 3, 5],
       ...bottom.slice().reverse(),
     ]) + "Z";
-  path(cap, silk, ink, 1.3);
-  for (let i = 3; i < steps; i += 3) {
-    const [x, y] = bottom[i],
-      dx = x * 0.34 + rig.profile.sweep * 28;
-    const root = ax(i) - dx;
-    const d = `M${root} ${h.crown[i] + 9} Q${x - dx * 0.71} ${y - 24} ${x} ${y}`;
-    line(
-      d,
-      i % 2 ? shadow(hair, 0.31) : light(hair, 0.38),
-      i % 2 ? 1.15 : 2.5,
-      0.56,
-      cap,
-    );
-    if (h.fringe[i] > h.fringe[i - 1])
-      path(
-        d + `q-19 -11 ${-dx} ${h.crown[i] + 9 - y}Z`,
-        ink,
-        "none",
-        0,
-        0.12,
+  const shade = curve(bottom);
+  line(shade, edge, 6, 0.24, cheek);
+  path(cap, hairPaint, inkHair, lineWidth);
+  // A small number of larger locks defines the fringe. Fine glazes and
+  // reflected brush strokes run along the same curves, never the screen grid.
+  const part = bottom.reduce(
+    (best, pt) =>
+      Math.abs(pt[0]) < h.width * 0.65 && pt[1] < best[1] ? pt : best,
+    bottom[22],
+  )[0];
+  const dir = rig.profile.sweep || 0;
+  const rootX = part * 0.73 - dir * 5;
+  const crown = gradient(
+    crownY,
+    -20,
+    light(hair, 0.18),
+    shadow(hair, 0.26),
+    hair,
+    light(hair, 0.29),
+    hair,
+    shadow(hair, 0.15),
+  );
+  const luster = gradient(
+    crownY,
+    -25,
+    hair,
+    light(hair, 0.37),
+    sun,
+    hair,
+    hair,
+  );
+
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const u = s * (h.width + 5 - i * 5),
+        v = -16 - i * 6;
+      const root = rootX + (u - rootX) * 0.19;
+      const a = root + (u - root) * 0.6,
+        b = u + 18 * s;
+      const d = `M${root} ${crownY + 1} C${a} ${crownY + 4} ${b} ${crownY * 0.56} ${u} ${v}`;
+      blade(
+        root,
+        crownY + 1,
+        a,
+        crownY + 4,
+        b,
+        crownY * 0.56,
+        u,
+        v,
+        6,
+        13,
+        i % 2 ? light(hair, 0.27) : shadow(hair, 0.24),
+        0.47,
         cap,
       );
+      line(d, inkHair, cel ? 1.1 : 0.88, 0.55, cap);
+      if (!cel)
+        line(
+          `M${root} ${crownY + 2}C${a + 6 * s} ${crownY + 10} ${b + 2 * s} ${crownY * 0.54} ${u - 2 * s} ${v}`,
+          sun,
+          0.93,
+          0.62,
+          cap,
+        );
+    }
   }
-  for (const gem of h.glints)
-    path(curve(gem.points) + "Z", gem.fill, "none", 0, 0.81, cap);
-  group = "ornaments";
-  for (const gem of h.pins)
+
+  for (let k = 0; k < 13; k++) {
+    const i = Math.round(((k + 0.38) * steps) / 13),
+      [x, y] = bottom[i];
+    const seed = Math.sin(k * 5.47 + dir);
+    const side = x < part ? -1 : 1;
+    const root = rootX + (x - rootX) * 0.22;
+    const arc = x - root;
+    const a = root + arc * 0.23 - dir * 12,
+      c = x - side * (8 + seed * 6) - dir * 11;
+    const deep = crownY + Math.max(34, (y - crownY) * 0.59);
+    const width = 11 + Math.abs(arc) * 0.061;
+    const strand = `M${root} ${crownY - 2} C${a - width} ${crownY + 25} ${c - width} ${deep} ${x} ${y} C${c + width} ${deep - 6} ${a + width} ${crownY + 18} ${root} ${crownY - 2}Z`;
     path(
-      curve(
-        gem.points.map(([x, y]) => [
-          Math.sign(x) * Math.max(Math.abs(x), 55 + eyes[+(x > 0)].w + 9),
-          y,
-        ]),
-      ) + "Z",
-      gem.fill,
-      shadow(gem.fill, 0.51),
-      1,
+      strand,
+      cel ? (k % 3 ? hair : shadow(hair, 0.21)) : k % 3 ? crown : luster,
+      "none",
+      0,
+      cel ? 0.35 : 0.42,
+      cap,
     );
+    const d = `M${root} ${crownY + 6} C${a} ${crownY + 29} ${c - 6} ${deep} ${x} ${y}`;
+    line(d, inkHair, cel ? 1.05 : 0.76, 0.47, cap);
+    if (!cel) {
+      blade(
+        root,
+        crownY + 6,
+        a + 6,
+        crownY + 28,
+        c - 1,
+        deep,
+        x,
+        y,
+        1.6,
+        1.2,
+        light(hair, 0.65),
+        0.38,
+        cap,
+      );
+      blade(
+        root,
+        crownY + 10,
+        a - 6,
+        crownY + 36,
+        c - 10,
+        deep,
+        x,
+        y,
+        2.5,
+        4,
+        shadow(hair, 0.52),
+        0.27,
+        cap,
+      );
+      for (let j = 0; j < 2; j++)
+        line(
+          `M${root + seed * 4} ${crownY + 5} C${a + seed * 12} ${crownY + 27} ${c + j * 12} ${deep} ${x + seed * 5} ${y - 4}`,
+          j ? inkHair : sun,
+          0.48,
+          0.39,
+          cap,
+        );
+    }
+    // Detached fine points break up the solid edge above the eyebrows.
+    if (k > 0 && k < 12) {
+      const eye = eyes[+(x > 0)],
+        floor = -1.32 * eye.h - Math.abs(eye.tilt) - 5;
+      const v = Math.min(
+        y + 11 + seed * 6,
+        Math.abs(x - eye.x) < eye.w + 13 ? floor : -12,
+      );
+      const u = x + side * 7 + sway * 0.12;
+      if (v > y + 1)
+        blade(
+          c,
+          deep,
+          c - 3,
+          (deep + y) * 0.5,
+          x - side * 8,
+          y,
+          u,
+          v,
+          4,
+          4,
+          hair,
+          0.98,
+          "",
+          inkHair,
+          0.55,
+        );
+    }
+  }
+  if (!cel) {
+    // Broken specular band follows the crown and is interrupted at partings.
+    for (let k = 0; k < 19; k++) {
+      const x = -h.width * 0.91 + (2 * h.width * 0.91 * k) / 18;
+      const n = Math.sin(k * 1.73),
+        y = crownY * 0.62 + 0.0016 * x * x + n * 4;
+      const a = 3 + Math.sin(k * 3.8) * 2;
+      path(
+        `M${x - a} ${y}l${a * 2} -2 3 ${4 + n * 2} -3 -1 -1 3 -3 -1 -3 3Z`,
+        sun,
+        "none",
+        0,
+        0.38 + n * 0.27,
+        cap,
+      );
+    }
+    line(curve(topPts.map(([x, y]) => [x, y + 2.8])), sun, 2, 0.64, cap);
+    for (const gem of h.glints)
+      path(curve(gem.points) + "Z", gem.fill, "none", 0, 0.61, cap);
+  } else {
+    path(
+      `M${-h.width - 12} -65Q${part} ${crownY - 52} ${h.width + 18} -85 L${h.width + 10} -64Q${part} ${crownY - 20} ${-h.width - 12} -35Z`,
+      light(hair, 0.43),
+      "none",
+      0,
+      0.31,
+      cap,
+    );
+  }
+  group = "ornaments";
+  for (const gem of h.pins) {
+    const pts = gem.points.map(([x, y]) => [
+      Math.sign(x) * Math.max(Math.abs(x), 55 + eyes[+(x > 0)].w + 11),
+      y,
+    ]);
+    const pin = curve(pts) + "Z",
+      col = gem.fill;
+    const ys = pts.map((q) => q[1]),
+      lo = Math.min(...ys),
+      hi = Math.max(...ys);
+    path(
+      pin,
+      gradient(
+        lo,
+        hi,
+        light(col, 0.37),
+        col,
+        shadow(col, 0.31),
+        col,
+        light(col, 0.13),
+      ),
+      shadow(col, 0.49),
+      lineWidth,
+    );
+    line(
+      curve(pts.map(([x, y]) => [x + 2, y + 2])),
+      light(col, 0.56),
+      2,
+      0.7,
+      pin,
+    );
+    if (comic) {
+      const center = pts.reduce((a, b) =>
+        Math.abs(b[1] - (lo + (hi - lo) * 0.34)) <
+        Math.abs(a[1] - (lo + (hi - lo) * 0.34))
+          ? b
+          : a,
+      );
+      const [x, y] = center;
+      for (let k = 0; k < 5; k++) {
+        const r = (k * 2 * Math.PI) / 5;
+        path(
+          oval(x + 5 * Math.cos(r), y + 5 * Math.sin(r), 4.4, 4.4),
+          light(col, 0.65),
+          col,
+          0.45,
+        );
+      }
+      path(oval(x, y, 3, 3), "#f1c675", light(col, 0.89));
+      star(x + 6, y - 8, 4, "#fff");
+      star(x - 6, y + 9, 3, "#fff");
+    }
+  }
+  if (comic) {
+    sides(() => {
+      star(w + 46, 60, 7, "#fff7d6");
+      star(w + 38, 68, 3, "#fff");
+      star(w + 26, -43, 4, "#fff7dc");
+      star(38, neck + 54, 5, "#fff4da");
+    });
+  }
+  for (const item of output) {
+    if (bold && item.stroke !== "none" && item.width >= 0.8) {
+      item.width *= 1.36;
+      item.stroke = shadow(item.stroke, 0.51);
+    }
+    if (
+      cel &&
+      typeof item.fill === "object" &&
+      item.group !== "mouth" &&
+      item.group !== "ornaments"
+    ) {
+      const shades = item.fill.colors;
+      item.fill = shades[Math.floor((shades.length - 1) / 2)];
+    }
+  }
   return output;
 }

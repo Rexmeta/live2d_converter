@@ -18,6 +18,7 @@ export type Options = Required<
     PuppetInput,
     | "scope"
     | "style"
+    | "artStyle"
     | "restoration"
     | "complete"
     | "volume"
@@ -31,6 +32,7 @@ export const defaults: Options = {
   complete: false,
   volume: false,
   restoration: "neutral",
+  artStyle: "atelier",
   backdrop: "studio",
   scenery: "",
   preview: "",
@@ -52,7 +54,7 @@ export function AvatarSetup({
   const neutral = o.restoration === "neutral";
   const identity = o.restoration === "identity";
   function row(
-    key: "scope" | "style" | "backdrop" | "outfit" | "restoration",
+    key: "artStyle" | "scope" | "style" | "backdrop" | "outfit" | "restoration",
     label: string,
     choices: string[][],
   ) {
@@ -168,6 +170,17 @@ export function AvatarSetup({
       )}
       {neutral && (
         <>
+          {row("artStyle", "화풍", [
+            ["atelier", "일러스트"],
+            ["cel", "수채 애니"],
+            ["romance", "순정만화"],
+            ["caricature", "캐리커처"],
+            ["cat", "고양이"],
+          ])}
+          <Text style={s.description}>
+            생성 후에도 동작 탭에서 화풍을 바로 바꿀 수 있어요. 추가 이미지 편집
+            비용은 없습니다.
+          </Text>
           {row("scope", "구현 범위", [
             ["face", "얼굴"],
             ["upper", "상반신"],

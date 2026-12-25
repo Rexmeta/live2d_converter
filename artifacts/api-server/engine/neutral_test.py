@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 OPTIONS = dict(name="Iru", style="illustration", scope="upper")
 
 
-def convert(image, scope="upper"):
+def convert(image, scope="upper", art_style="atelier"):
     source = prepare(dict(image=encode(image)))
     data = dict(
         OPTIONS,
@@ -25,6 +25,7 @@ def convert(image, scope="upper"):
         profile=source["profile"],
         reference=source["image"],
         neutral=True,
+        artStyle=art_style,
     )
     result = studio(data)
     rig = unpack(result)
@@ -32,6 +33,7 @@ def convert(image, scope="upper"):
     assert "texture" not in rig and "function neutralDesign" in result["model"]
     assert result["metrics"]["finalResidual"] <= result["metrics"]["initialResidual"]
     n = rig["neutral"]
+    assert n["artStyle"] == art_style
     print(
         scope,
         n["sourcePose"]["roll"],
@@ -79,7 +81,7 @@ def run():
     # Tilt the same input in the opposite direction. Head and shoulder axes
     # must not inherit the captured rotation in any scope.
     rotated = im.rotate(-17, resample=Image.Resampling.BICUBIC, expand=True)
-    tilted, _ = convert(rotated, "face")
+    tilted, _ = convert(rotated, "face", "romance")
     assert 12 < tilted["neutral"]["sourcePose"]["roll"] - n["sourcePose"]["roll"] < 22
     assert tilted["neutral"]["outfit"]["bow"]
     # Same palette, short haircut and jacket. Sleeves are not hair.
@@ -94,7 +96,7 @@ def run():
     )
     short = draw(unpack(studio(dict(OPTIONS, profile=profile))))[0]
     short.thumbnail((540, 620))
-    other, _ = convert(short, "full")
+    other, _ = convert(short, "full", "cat")
     other = other["neutral"]
     assert max(other["hair"]["lengths"]) < 60 and not any(other["hair"]["tied"])
     assert not other["outfit"]["bow"] and other["outfit"]["tie"]

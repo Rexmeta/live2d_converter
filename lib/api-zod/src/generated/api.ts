@@ -62,6 +62,7 @@ export const MakePuppetBody = zod.object({
   "style": zod.enum(['portrait', 'cartoon', 'illustration']).optional(),
   "complete": zod.boolean().optional(),
   "volume": zod.boolean().optional(),
+  "artStyle": zod.enum(['atelier', 'cel', 'romance', 'caricature', 'cat']).optional(),
   "restoration": zod.enum(['neutral', 'identity', 'classic', 'fit', 'depth']).optional(),
   "backdrop": zod.enum(['studio', 'sky', 'mint', 'green', 'transparent', 'custom']).optional(),
   "scenery": zod.string().max(makePuppetBodySceneryMax).optional(),

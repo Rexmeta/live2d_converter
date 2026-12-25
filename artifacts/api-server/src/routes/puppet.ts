@@ -249,6 +249,7 @@ async function generate(data: PuppetInput, job: Job) {
       observation: source.observation,
       identity,
       neutral,
+      artStyle: neutral ? data.artStyle : undefined,
       reference: identity || fit || neutral ? reference : undefined,
       depth,
       design,

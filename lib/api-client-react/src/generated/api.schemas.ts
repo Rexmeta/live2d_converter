@@ -177,6 +177,17 @@ export const PuppetInputStyle = {
   illustration: 'illustration',
 } as const;
 
+export type PuppetInputArtStyle = typeof PuppetInputArtStyle[keyof typeof PuppetInputArtStyle];
+
+
+export const PuppetInputArtStyle = {
+  atelier: 'atelier',
+  cel: 'cel',
+  romance: 'romance',
+  caricature: 'caricature',
+  cat: 'cat',
+} as const;
+
 export type PuppetInputRestoration = typeof PuppetInputRestoration[keyof typeof PuppetInputRestoration];
 
 
@@ -206,6 +217,7 @@ export interface PuppetInput {
   style?: PuppetInputStyle;
   complete?: boolean;
   volume?: boolean;
+  artStyle?: PuppetInputArtStyle;
   restoration?: PuppetInputRestoration;
   backdrop?: PuppetInputBackdrop;
   /** @maxLength 6500000 */

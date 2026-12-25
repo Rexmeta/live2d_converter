@@ -23,57 +23,67 @@ function raster(paths) {
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-160 -120 320 280" width="320" height="280">${svg}</svg>`,
   ).render().pixels;
 }
-for (const sign of [-1, 0, 1]) {
-  rig.neutral.adjustments = {
-    eyes: 1,
-    iris: 1,
-    lips: sign,
-    bangs: 1,
-    length: sign,
-  };
-  const design = (pose) =>
-    render.neutralDesign(rig, { ...render.blank(), ...pose });
-  const paths = design({
-    hair: sign,
-    jaw: 1,
-    turn: sign,
-    wide: 1,
-    lookX: sign,
-    smile: 1,
-  });
-  assert(!/NaN|undefined|Infinity/.test(JSON.stringify(paths)));
-  const groups = new Set(paths.map((o) => o.group));
-  for (const group of [
-    "eyeLeft",
-    "eyeRight",
-    "nose",
-    "mouth",
-    "face",
-    "sideLocks",
-    "fringe",
-    "sleeves",
-    "torso",
-  ])
-    assert(groups.has(group), group);
-  assert.equal(groups.has("legs"), rig.profile.scope === "full");
-  const fringe = raster(
-    paths.filter(
-      (o) => ["ornaments", "fringe", "sideLocks"].includes(o.group) && !o.clip,
-    ),
-  );
-  const face = raster(
-    paths.filter(
-      (o) => ["mouth", "eyeLeft", "eyeRight"].includes(o.group) && !o.clip,
-    ),
-  );
-  let overlap = 0;
-  for (let i = 3; i < face.length; i += 4)
-    if (face[i] > 120 && fringe[i] > 120) overlap++;
-  assert.equal(overlap, 0, "hair intersects eyelid or lips");
-  const closed = design({ lid: 1 }).filter((o) => o.group.startsWith("eye"));
-  assert(
-    closed.every((o) => !o.clip),
-    "iris still visible when eyes closed",
-  );
-  assert(paths.filter((o) => o.group.startsWith("eye") && o.clip).length >= 8);
+const looks = new Set();
+for (const style of ["atelier", "cel", "romance", "caricature", "cat"]) {
+  rig.neutral.artStyle = style;
+  for (const sign of [-1, 0, 1]) {
+    rig.neutral.adjustments = {
+      eyes: 1,
+      iris: 1,
+      lips: sign,
+      bangs: 1,
+      length: sign,
+    };
+    const design = (pose) =>
+      render.neutralDesign(rig, { ...render.blank(), ...pose });
+    const paths = design({
+      hair: sign,
+      jaw: 1,
+      turn: sign,
+      wide: 1,
+      lookX: sign,
+      smile: 1,
+    });
+    assert(!/NaN|undefined|Infinity/.test(JSON.stringify(paths)));
+    if (!sign) looks.add(JSON.stringify(paths));
+    const groups = new Set(paths.map((o) => o.group));
+    for (const group of [
+      "eyeLeft",
+      "eyeRight",
+      "nose",
+      "mouth",
+      "face",
+      "sideLocks",
+      "fringe",
+      "sleeves",
+      "torso",
+    ])
+      assert(groups.has(group), group);
+    assert.equal(groups.has("ears"), style === "cat");
+    assert.equal(groups.has("legs"), rig.profile.scope === "full");
+    const fringe = raster(
+      paths.filter(
+        (o) =>
+          ["ornaments", "fringe", "sideLocks"].includes(o.group) && !o.clip,
+      ),
+    );
+    const face = raster(
+      paths.filter(
+        (o) => ["mouth", "eyeLeft", "eyeRight"].includes(o.group) && !o.clip,
+      ),
+    );
+    let overlap = 0;
+    for (let i = 3; i < face.length; i += 4)
+      if (face[i] > 120 && fringe[i] > 120) overlap++;
+    assert.equal(overlap, 0, "hair intersects eyelid or lips");
+    const closed = design({ lid: 1 }).filter((o) => o.group.startsWith("eye"));
+    assert(
+      closed.every((o) => !o.clip),
+      "iris still visible when eyes closed",
+    );
+    assert(
+      paths.filter((o) => o.group.startsWith("eye") && o.clip).length >= 8,
+    );
+  }
 }
+assert.equal(looks.size, 5);

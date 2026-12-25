@@ -443,6 +443,11 @@ def build_neutral(rig, data):
             if score < best:
                 selected, best = trial, score
         face = rig["neutral"]["face"] = selected
+    # Freeze the same anatomy for all treatments before rendering the requested look.
+    style = data.get("artStyle") or "atelier"
+    if style not in ("atelier", "cel", "romance", "caricature", "cat"):
+        raise ValueError("지원하지 않는 화풍입니다.")
+    rig["neutral"]["artStyle"] = style
     metrics = dict(initialResidual=start, finalResidual=best)
     warnings = []
     if any(not e["observed"] for e in face["eyes"]):

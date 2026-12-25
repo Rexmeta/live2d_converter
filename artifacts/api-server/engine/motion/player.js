@@ -224,7 +224,50 @@ function resetAll() {
   $("strength").value = 1;
 }
 $("reset").onclick = resetAll;
+let setArtStyle;
 if (rig.neutral) {
+  const paints = new Map([
+    ["atelier", "일러스트"],
+    ["cel", "수채 애니"],
+    ["romance", "순정만화"],
+    ["caricature", "캐리커처"],
+    ["cat", "고양이"],
+  ]);
+  const chooser = document.createElement("div");
+  chooser.id = "artStyles";
+  chooser.setAttribute("role", "group");
+  chooser.setAttribute("aria-label", "화풍");
+  function chooseStyle(style) {
+    if (!paints.has(style)) return false;
+    rig.neutral.artStyle = style;
+    for (const chip of chooser.children)
+      chip.setAttribute("aria-pressed", String(chip.dataset.paint === style));
+    return true;
+  }
+  for (const [key, label] of paints) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.dataset.paint = key;
+    chip.onclick = () => chooseStyle(key);
+    // Draw a small portrait from the same geometry. No image URLs or network.
+    const portrait = document.createElement("canvas");
+    portrait.width = 132;
+    portrait.height = 102;
+    portrait.setAttribute("aria-hidden", "true");
+    const view = {
+      ...rig,
+      neutral: { ...rig.neutral, artStyle: key },
+      size: [132, 102],
+      scale: 0.32,
+      eye: 65,
+    };
+    drawDesign(portrait.getContext("2d"), view, blank());
+    chip.append(portrait, label);
+    chooser.append(chip);
+  }
+  chooseStyle(rig.neutral.artStyle || "atelier");
+  $("motion").prepend(chooser);
+  setArtStyle = chooseStyle;
   document.querySelector("header span").textContent = "IRU · 정자세";
   const adjustments = (rig.neutral.adjustments ??= {});
   const panel = document.createElement("div");
@@ -271,6 +314,7 @@ if (rig.neutral) {
     const copy = originalPage.cloneNode(true);
     const data = JSON.parse(copy.querySelector("#rig").textContent);
     data.neutral.adjustments = adjustments;
+    data.neutral.artStyle = rig.neutral.artStyle;
     copy.querySelector("#rig").textContent = JSON.stringify(data).replaceAll(
       "<",
       "\\u003c",
@@ -714,6 +758,7 @@ window.IruMotion = {
         director.manual[k] = +sliders[k].value;
       }
   },
+  ...(setArtStyle ? { style: setArtStyle } : {}),
   camera: lens.set,
   gesture: play,
   expression(key) {

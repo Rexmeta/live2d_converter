@@ -191,6 +191,7 @@ export default function Studio() {
         await request.mutateAsync({
           data: {
             ...settings,
+            artStyle: neutral ? settings.artStyle : undefined,
             scenery: settings.backdrop === "custom" ? scenery : undefined,
             image,
             name: name.trim(),
