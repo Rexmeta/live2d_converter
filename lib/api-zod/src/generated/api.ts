@@ -326,3 +326,82 @@ export const SaveAgentModelResponse = zod.object({
 })
 
 
+export const GetLinkResponse = zod.object({
+  "widgetOnline": zod.boolean(),
+  "agents": zod.array(zod.object({
+  "agent": zod.enum(['pickle', 'dots', 'muse', 'other']),
+  "connected": zod.boolean(),
+  "lastUsedAt": zod.string().nullable()
+})),
+  "messages": zod.array(zod.object({
+  "id": zod.int(),
+  "agent": zod.string(),
+  "fromUser": zod.boolean(),
+  "text": zod.string(),
+  "createdAt": zod.string()
+}))
+})
+
+
+export const CreateLinkKeyBody = zod.object({
+  "agent": zod.enum(['pickle', 'dots', 'muse', 'other'])
+})
+
+export const CreateLinkKeyResponse = zod.object({
+  "key": zod.string()
+})
+
+
+export const DeleteLinkKeyParams = zod.object({
+  "agent": zod.coerce.string()
+})
+
+export const DeleteLinkKeyResponse = zod.object({
+  "widgetOnline": zod.boolean(),
+  "agents": zod.array(zod.object({
+  "agent": zod.enum(['pickle', 'dots', 'muse', 'other']),
+  "connected": zod.boolean(),
+  "lastUsedAt": zod.string().nullable()
+})),
+  "messages": zod.array(zod.object({
+  "id": zod.int(),
+  "agent": zod.string(),
+  "fromUser": zod.boolean(),
+  "text": zod.string(),
+  "createdAt": zod.string()
+}))
+})
+
+
+export const CreateDeviceKeyResponse = zod.object({
+  "key": zod.string()
+})
+
+
+export const sendLinkReplyBodyTextMin = 1;
+export const sendLinkReplyBodyTextMax = 300;
+
+
+
+export const SendLinkReplyBody = zod.object({
+  "agent": zod.enum(['pickle', 'dots', 'muse', 'other']),
+  "text": zod.string().min(sendLinkReplyBodyTextMin).max(sendLinkReplyBodyTextMax)
+})
+
+export const SendLinkReplyResponse = zod.object({
+  "widgetOnline": zod.boolean(),
+  "agents": zod.array(zod.object({
+  "agent": zod.enum(['pickle', 'dots', 'muse', 'other']),
+  "connected": zod.boolean(),
+  "lastUsedAt": zod.string().nullable()
+})),
+  "messages": zod.array(zod.object({
+  "id": zod.int(),
+  "agent": zod.string(),
+  "fromUser": zod.boolean(),
+  "text": zod.string(),
+  "createdAt": zod.string()
+}))
+})
+
+

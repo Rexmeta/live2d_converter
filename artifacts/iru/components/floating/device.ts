@@ -13,10 +13,31 @@ const native =
         allowed(): boolean;
         unlocked?(): boolean;
         settings(): void;
-        start(id: string, html: string, size: number, dock: boolean): void;
         stop(): void;
       }>("IruAvatar");
-export const overlay = Platform.OS === "android" ? native : null;
+type Overlay = {
+  allowed(): boolean;
+  unlocked?(): boolean;
+  settings(): void;
+  owner(): string | null;
+  running(): boolean;
+  start(
+    owner: string,
+    scene: {
+      id: string;
+      html: string;
+      size: number;
+      dock: boolean;
+      server: string;
+      key: string;
+      preview: string;
+    },
+  ): void;
+  stop(): void;
+  clear(): void;
+};
+export const overlay =
+  Platform.OS === "android" ? (native as unknown as Overlay | null) : null;
 export const widget = Platform.OS === "ios" ? native : null;
 export function storage(key: string) {
   if (Platform.OS === "web")

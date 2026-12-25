@@ -193,8 +193,113 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Settings'
+  /link:
+    get:
+      operationId: getLink
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkState'
+  /link/keys:
+    post:
+      operationId: createLinkKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkAgentChoice'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkKey'
+  /link/keys/{agent}:
+    delete:
+      operationId: deleteLinkKey
+      parameters:
+        - {name: agent, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkState'
+  /link/device:
+    post:
+      operationId: createDeviceKey
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkKey'
+  /link/replies:
+    post:
+      operationId: sendLinkReply
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkReply'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkState'
 components:
   schemas:
+    LinkAgentChoice:
+      type: object
+      required: [agent]
+      properties:
+        agent: {type: string, enum: [pickle, dots, muse, other]}
+    LinkKey:
+      type: object
+      required: [key]
+      properties:
+        key: {type: string}
+    LinkReply:
+      type: object
+      required: [agent, text]
+      properties:
+        agent: {type: string, enum: [pickle, dots, muse, other]}
+        text: {type: string, minLength: 1, maxLength: 300}
+    LinkState:
+      type: object
+      required: [agents, widgetOnline, messages]
+      properties:
+        widgetOnline: {type: boolean}
+        agents:
+          type: array
+          items:
+            type: object
+            required: [agent, connected, lastUsedAt]
+            properties:
+              agent: {type: string, enum: [pickle, dots, muse, other]}
+              connected: {type: boolean}
+              lastUsedAt: {type: ['string', 'null']}
+        messages:
+          type: array
+          items:
+            type: object
+            required: [id, agent, fromUser, text, createdAt]
+            properties:
+              id: {type: integer}
+              agent: {type: string}
+              fromUser: {type: boolean}
+              text: {type: string}
+              createdAt: {type: string}
     AgentRequest:
       type: object
       required: [text, localTime, confirmed]

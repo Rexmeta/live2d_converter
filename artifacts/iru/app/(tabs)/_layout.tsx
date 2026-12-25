@@ -6,9 +6,9 @@ import colors from "@/constants/colors";
 const c = colors.light;
 
 export default function Layout() {
-  const { userId } = useAuth();
+  const { userId, isLoaded } = useAuth();
   return (
-    <Floating key={userId || "visitor"} user={userId}>
+    <Floating key={userId || "visitor"} user={userId} ready={isLoaded}>
       <StudioTabs />
     </Floating>
   );

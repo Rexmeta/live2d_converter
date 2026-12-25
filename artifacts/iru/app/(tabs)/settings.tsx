@@ -1,4 +1,5 @@
 import { AvatarSettings } from "@/components/floating/Floating";
+import { AgentLinkSettings } from "@/components/AgentLinkSettings";
 import { VoiceSettings } from "@/components/VoiceSettings";
 import { AgentModelSettings } from "@/components/AgentModelSettings";
 import { GeminiKeySettings } from "@/components/GeminiKeySettings";
@@ -63,6 +64,7 @@ export default function Settings() {
       </Card>
 
       {userId && <AvatarSettings />}
+      {userId && <AgentLinkSettings key={`link-${userId}`} id={userId} />}
       {userId && <AgentModelSettings />}
       {userId && <GeminiKeySettings key={`gemini-${userId}`} />}
       {userId ? (

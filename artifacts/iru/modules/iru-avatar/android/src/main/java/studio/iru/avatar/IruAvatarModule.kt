@@ -22,24 +22,27 @@ class IruAvatarModule : Module() {
       val activity = requireNotNull(appContext.currentActivity)
       activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
     }
+    Function("owner") { SceneStore(context).owner }
+    Function("running") { AvatarService.running }
+    // Stops the display and keeps the avatar, so the home widget can start it again.
     Function("stop") {
-      AvatarService.pending = null
       context.stopService(Intent(context, AvatarService::class.java))
       Unit
     }
-    Function("start") { id: String, html: String, size: Int, dock: Boolean ->
+    // Sign-out, replacement or deletion: nothing of the avatar stays outside the app.
+    Function("clear") {
+      context.stopService(Intent(context, AvatarService::class.java))
+      SceneStore(context).clear()
+      IruHomeWidget.update(context)
+    }
+    Function("start") { owner: String, scene: Map<String, Any?> ->
       val ctx = context
       check(Settings.canDrawOverlays(ctx) && notificationsEnabled(ctx))
       check(appContext.currentActivity != null)
-      // Never put a potentially multi-megabyte model in a Binder transaction.
-      AvatarService.pending = Scene(id, html, size.coerceIn(96,168), dock)
+      // Saved to a file: a multi-megabyte model cannot travel in a Binder transaction.
+      SceneStore(ctx).save(owner, scene)
       val intent = Intent(ctx, AvatarService::class.java)
-      try {
-        if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(intent) else ctx.startService(intent)
-      } catch (error: Exception) {
-        AvatarService.pending = null
-        throw error
-      }
+      if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(intent) else ctx.startService(intent)
       Unit
     }
   }

@@ -79,7 +79,13 @@ function harness(ios = false) {
   const native = {
     allowed: () => granted,
     settings: () => calls.push("settings"),
-    start: () => calls.push("start"),
+    start: (owner, scene) => {
+      native.account = owner;
+      native.scene = scene;
+      calls.push("start");
+    },
+    owner: () => native.account ?? null,
+    running: () => false,
     stop: () => calls.push("stop"),
     publish: (id) => calls.push(id),
     clear: () => calls.push("clear"),
@@ -143,11 +149,14 @@ function harness(ios = false) {
     "@/constants/colors": { __esModule: true, default: { light: {} } },
     "./Mini": { Mini: "mini" },
     "../ui": { ui: {} },
+    "@workspace/api-client-react": {
+      createDeviceKey: async () => ({ key: "device-key" }),
+    },
     "expo-crypto": { randomUUID: () => String(++count) },
   });
-  function render(user = "a") {
+  function render(user = "a", ready = true) {
     idx = 0;
-    const tree = Floating({ user });
+    const tree = Floating({ user, ready });
     const buttons = {};
     function visit(n) {
       if (n?.props?.title) buttons[n.props.title] = n.props.onPress;
@@ -159,12 +168,18 @@ function harness(ios = false) {
   return {
     render,
     calls,
-    restart(user) {
+    native,
+    close() {
       cleanup();
       cleanup = null;
       hooks = [];
-      render(user);
-      return render(user);
+    },
+    restart(user, ready) {
+      cleanup();
+      cleanup = null;
+      hooks = [];
+      render(user, ready);
+      return render(user, ready);
     },
     grant(g, n) {
       granted = g;
@@ -215,6 +230,20 @@ test("account switch, foreground return, replacement, stale frames, deletion and
   h.render().buttons["저장한 아바타 삭제"]();
   h.render().buttons["이 기기에서 삭제 확인"]();
   assert.equal(h.restart("a").avatar, null);
+});
+test("the Android avatar outlives the app and is removed for another account", async () => {
+  const h = harness();
+  h.render().select("html", "Iru");
+  h.grant(true, "granted");
+  await h.render().buttons["다른 앱 위에 표시 시작"]();
+  assert.equal(h.native.scene.key, "device-key");
+  const before = h.calls.length;
+  h.close();
+  assert.equal(h.calls.length, before);
+  h.render("a", false);
+  assert.equal(h.calls.length, before);
+  h.restart(null, true);
+  assert.ok(h.calls.slice(before).includes("clear"));
 });
 test("widget signing uses only the host identity and preserves existing groups", () => {
   const plugin = require("../plugins/withIruWidget");

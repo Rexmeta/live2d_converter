@@ -5,6 +5,74 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type LinkAgentChoiceAgent = typeof LinkAgentChoiceAgent[keyof typeof LinkAgentChoiceAgent];
+
+
+export const LinkAgentChoiceAgent = {
+  pickle: 'pickle',
+  dots: 'dots',
+  muse: 'muse',
+  other: 'other',
+} as const;
+
+export interface LinkAgentChoice {
+  agent: LinkAgentChoiceAgent;
+}
+
+export interface LinkKey {
+  key: string;
+}
+
+export type LinkReplyAgent = typeof LinkReplyAgent[keyof typeof LinkReplyAgent];
+
+
+export const LinkReplyAgent = {
+  pickle: 'pickle',
+  dots: 'dots',
+  muse: 'muse',
+  other: 'other',
+} as const;
+
+export interface LinkReply {
+  agent: LinkReplyAgent;
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  text: string;
+}
+
+export type LinkStateAgentsItemAgent = typeof LinkStateAgentsItemAgent[keyof typeof LinkStateAgentsItemAgent];
+
+
+export const LinkStateAgentsItemAgent = {
+  pickle: 'pickle',
+  dots: 'dots',
+  muse: 'muse',
+  other: 'other',
+} as const;
+
+export type LinkStateAgentsItem = {
+  agent: LinkStateAgentsItemAgent;
+  connected: boolean;
+  /** @nullable */
+  lastUsedAt: string | null;
+};
+
+export type LinkStateMessagesItem = {
+  id: number;
+  agent: string;
+  fromUser: boolean;
+  text: string;
+  createdAt: string;
+};
+
+export interface LinkState {
+  widgetOnline: boolean;
+  agents: LinkStateAgentsItem[];
+  messages: LinkStateMessagesItem[];
+}
+
 export interface AgentRequest {
   /**
      * @minLength 1

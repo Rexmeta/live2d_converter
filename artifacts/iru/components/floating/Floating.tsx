@@ -13,6 +13,7 @@ import {
   Alert,
 } from "react-native";
 import { randomUUID } from "expo-crypto";
+import { createDeviceKey } from "@workspace/api-client-react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Btn, Card, ui } from "../ui";
 import colors from "@/constants/colors";
@@ -35,7 +36,7 @@ function warn(message: string) {
 }
 function clearExternal() {
   try {
-    overlay?.stop();
+    overlay?.clear();
     widget?.clear();
   } catch {
     warn("외부 표시를 해제하지 못했습니다. 기기 설정을 확인하세요.");
@@ -43,9 +44,12 @@ function clearExternal() {
 }
 export function Floating({
   user,
+  ready,
   children,
 }: {
   user?: string | null;
+  // False until sign-in state is known, so a running avatar is not removed early.
+  ready: boolean;
   children: React.ReactNode;
 }) {
   const store = React.useMemo(() => (user ? account(user) : null), [user]);
@@ -82,14 +86,17 @@ export function Floating({
       }
     });
     try {
+      if (!ready) return () => sub.remove();
+      const owner = overlay?.owner();
+      if (owner && owner !== user) overlay?.clear();
       const saved = store?.load();
       if (saved?.avatar) {
         current.current = saved.avatar;
         setLayout(saved.layout);
         setAvatar(saved.avatar);
-        if (saved.layout.mode !== "off" && saved.avatar.preview)
-          publish(saved.avatar);
-        else clearExternal();
+        if (saved.layout.mode === "off") clearExternal();
+        else if (saved.avatar.preview) publish(saved.avatar);
+        else widget?.clear();
       } else clearExternal();
     } catch {
       clearExternal();
@@ -98,9 +105,14 @@ export function Floating({
     return () => {
       sub.remove();
       current.current = null;
-      clearExternal();
+      // The Android avatar stays on screen after the app closes.
+      try {
+        widget?.clear();
+      } catch {
+        /* The OS refreshes the iOS widget later. */
+      }
     };
-  }, [store]);
+  }, [store, ready]);
   function change(next: Layout) {
     if (next.mode === "off") {
       clearExternal();
@@ -168,16 +180,25 @@ export function Floating({
         setNote("종료 알림을 허용해야 시작할 수 있습니다.");
         return;
       }
-      if (current.current?.id !== avatar.id) return;
-      overlay.start(
-        avatar.id,
-        miniPage(avatar.model, false),
-        layout.size,
-        layout.dock,
-      );
+      // Lets the avatar receive agent messages on its own, without the app.
+      const link = await createDeviceKey().catch(() => null);
+      if (current.current?.id !== avatar.id || !user) return;
+      overlay.start(user, {
+        id: avatar.id,
+        html: miniPage(avatar.model, false),
+        size: layout.size,
+        dock: layout.dock,
+        server: `https://${process.env.EXPO_PUBLIC_DOMAIN}`,
+        key: link?.key ?? "",
+        preview: avatar.preview ?? "",
+      });
       change({ ...layout, mode: "hidden" });
       setPanel(false);
       setNote("");
+      if (!link)
+        warn(
+          "에이전트 연결 없이 표시를 시작했습니다. 인터넷 연결 후 다시 시작하세요.",
+        );
     } catch {
       setNote("시작하지 못했습니다. 표시 권한과 알림 설정을 확인하세요.");
     }
@@ -291,10 +312,11 @@ export function Floating({
                   {overlay ? (
                     <>
                       <Text style={ui.meta}>
-                        Android · 다른 앱 위에 움직이는 아바타를 표시합니다.
-                        말풍선 버튼을 누르면 외부 표시를 종료하고 대화로
-                        이동합니다. 표시 권한과 종료 알림이 필요합니다. 변경한
-                        크기와 고정은 다시 시작하면 적용됩니다.
+                        Android · 앱을 닫아도 아바타가 다른 앱 위에 남아
+                        연결한 에이전트의 말을 전합니다. 한 번 시작하면 홈
+                        화면의 '이루 아바타' 위젯으로 켜고 끌 수 있습니다.
+                        표시 권한과 종료 알림이 필요합니다. 변경한 크기와
+                        고정은 다시 시작하면 적용됩니다.
                       </Text>
                       <Btn title="다른 앱 위에 표시 시작" onPress={start} />
                       <Btn
@@ -439,7 +461,8 @@ export function WidgetLink() {
     if (!id || !controls?.avatar) return;
     if (id === controls.avatar.id && controls.layout.mode !== "off") {
       controls.chat();
-      if (controls.layout.mode === "hidden")
+      // Opening the in-app window would end the avatar running over other apps.
+      if (controls.layout.mode === "hidden" && !overlay?.running())
         controls.change({ ...controls.layout, mode: "open" });
     }
     router.setParams({ avatar: undefined });

@@ -22,7 +22,8 @@ app.use(
         return {
           id: req.id,
           method: req.method,
-          url: req.url?.split("?")[0],
+          // Some agent connections carry their key in the path.
+          url: req.url?.split("?")[0].replace(/\/mcp\/[^/]+/, "/mcp/***"),
         };
       },
       res(res) {

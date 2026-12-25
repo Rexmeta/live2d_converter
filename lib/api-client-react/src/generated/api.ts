@@ -30,6 +30,10 @@ import type {
   AskAgent200,
   GeminiKeyInput,
   HealthStatus,
+  LinkAgentChoice,
+  LinkKey,
+  LinkReply,
+  LinkState,
   PuppetInput,
   PuppetResult,
   Settings,
@@ -960,5 +964,371 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getSaveAgentModelMutationOptions(options), queryClient);
+    }
+
+export const getGetLinkUrl = () => {
+
+
+
+
+  return `/api/link`
+}
+
+export const getLink = async ( options?: Parameters<typeof customFetch>[1]): Promise<LinkState> => {
+
+  return customFetch<LinkState>(getGetLinkUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLinkQueryKey = () => {
+    return [
+    `/api/link`
+    ] as const;
+    }
+
+
+export const getGetLinkQueryOptions = <TData = Awaited<ReturnType<typeof getLink>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLink>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLinkQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLink>>> = ({ signal }) => getLink({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLink>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLinkQueryResult = NonNullable<Awaited<ReturnType<typeof getLink>>>
+export type GetLinkQueryError = ErrorType<unknown>
+
+
+export function useGetLink<TData = Awaited<ReturnType<typeof getLink>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLink>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLink>>,
+          TError,
+          Awaited<ReturnType<typeof getLink>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLink<TData = Awaited<ReturnType<typeof getLink>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLink>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLink>>,
+          TError,
+          Awaited<ReturnType<typeof getLink>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLink<TData = Awaited<ReturnType<typeof getLink>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLink>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLink<TData = Awaited<ReturnType<typeof getLink>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLink>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLinkQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateLinkKeyUrl = () => {
+
+
+
+
+  return `/api/link/keys`
+}
+
+export const createLinkKey = async (linkAgentChoice: LinkAgentChoice, options?: Parameters<typeof customFetch>[1]): Promise<LinkKey> => {
+
+  return customFetch<LinkKey>(getCreateLinkKeyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(linkAgentChoice)
+  }
+);}
+
+
+
+
+
+export const getCreateLinkKeyMutationKey = () => ['createLinkKey'] as const;
+
+export const getCreateLinkKeyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLinkKey>>, TError,CreateLinkKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createLinkKey>>, TError,CreateLinkKeyMutationVariables, TContext> => {
+
+const mutationKey = getCreateLinkKeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createLinkKey>>, CreateLinkKeyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createLinkKey(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateLinkKeyMutationResult = NonNullable<Awaited<ReturnType<typeof createLinkKey>>>
+    export type CreateLinkKeyMutationBody = BodyType<LinkAgentChoice>
+    export type CreateLinkKeyMutationError = ErrorType<unknown>
+    export type CreateLinkKeyMutationVariables = {data: BodyType<LinkAgentChoice>}
+
+    export const useCreateLinkKey = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLinkKey>>, TError,CreateLinkKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createLinkKey>>,
+        TError,
+        CreateLinkKeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateLinkKeyMutationOptions(options), queryClient);
+    }
+
+export const getDeleteLinkKeyUrl = (agent: string,) => {
+
+
+
+
+  return `/api/link/keys/${agent}`
+}
+
+export const deleteLinkKey = async (agent: string, options?: Parameters<typeof customFetch>[1]): Promise<LinkState> => {
+
+  return customFetch<LinkState>(getDeleteLinkKeyUrl(agent),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteLinkKeyMutationKey = () => ['deleteLinkKey'] as const;
+
+export const getDeleteLinkKeyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteLinkKey>>, TError,DeleteLinkKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteLinkKey>>, TError,DeleteLinkKeyMutationVariables, TContext> => {
+
+const mutationKey = getDeleteLinkKeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteLinkKey>>, DeleteLinkKeyMutationVariables> = (props) => {
+          const {agent} = props ?? {};
+
+          return  deleteLinkKey(agent,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteLinkKeyMutationResult = NonNullable<Awaited<ReturnType<typeof deleteLinkKey>>>
+
+    export type DeleteLinkKeyMutationError = ErrorType<unknown>
+    export type DeleteLinkKeyMutationVariables = {agent: string}
+
+    export const useDeleteLinkKey = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteLinkKey>>, TError,DeleteLinkKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteLinkKey>>,
+        TError,
+        DeleteLinkKeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteLinkKeyMutationOptions(options), queryClient);
+    }
+
+export const getCreateDeviceKeyUrl = () => {
+
+
+
+
+  return `/api/link/device`
+}
+
+export const createDeviceKey = async ( options?: Parameters<typeof customFetch>[1]): Promise<LinkKey> => {
+
+  return customFetch<LinkKey>(getCreateDeviceKeyUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateDeviceKeyMutationKey = () => ['createDeviceKey'] as const;
+
+export const getCreateDeviceKeyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDeviceKey>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createDeviceKey>>, TError,void, TContext> => {
+
+const mutationKey = getCreateDeviceKeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createDeviceKey>>, void> = () => {
+
+
+          return  createDeviceKey(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateDeviceKeyMutationResult = NonNullable<Awaited<ReturnType<typeof createDeviceKey>>>
+
+    export type CreateDeviceKeyMutationError = ErrorType<unknown>
+
+
+    export const useCreateDeviceKey = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDeviceKey>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createDeviceKey>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreateDeviceKeyMutationOptions(options), queryClient);
+    }
+
+export const getSendLinkReplyUrl = () => {
+
+
+
+
+  return `/api/link/replies`
+}
+
+export const sendLinkReply = async (linkReply: LinkReply, options?: Parameters<typeof customFetch>[1]): Promise<LinkState> => {
+
+  return customFetch<LinkState>(getSendLinkReplyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(linkReply)
+  }
+);}
+
+
+
+
+
+export const getSendLinkReplyMutationKey = () => ['sendLinkReply'] as const;
+
+export const getSendLinkReplyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendLinkReply>>, TError,SendLinkReplyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendLinkReply>>, TError,SendLinkReplyMutationVariables, TContext> => {
+
+const mutationKey = getSendLinkReplyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendLinkReply>>, SendLinkReplyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  sendLinkReply(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendLinkReplyMutationResult = NonNullable<Awaited<ReturnType<typeof sendLinkReply>>>
+    export type SendLinkReplyMutationBody = BodyType<LinkReply>
+    export type SendLinkReplyMutationError = ErrorType<unknown>
+    export type SendLinkReplyMutationVariables = {data: BodyType<LinkReply>}
+
+    export const useSendLinkReply = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendLinkReply>>, TError,SendLinkReplyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendLinkReply>>,
+        TError,
+        SendLinkReplyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendLinkReplyMutationOptions(options), queryClient);
     }
 
