@@ -38,3 +38,6 @@ if [[ ! -s $base/landmarks.onnx || ! -s $base/parsing.onnx || engine/build_analy
   analysis_weights UNet.pth https://raw.githubusercontent.com/siyeong0/Anime-Face-Segmentation/7107bfc64610cec5b9e64a2c16a4f011b5f513e5/model/UNet.pth 96c2a509b3eb1b2083b5384bbc30808dc205f370c513ee930e644edc0ea4688d
   PYTHONPATH="$base/testlibs" python3 engine/build_analysis.py "$base"
 fi
+
+# Only packaged with opt-in neutral 2.5D players.
+node engine/build-three.mjs

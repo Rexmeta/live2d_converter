@@ -18,6 +18,7 @@ export type Options = Required<
     PuppetInput,
     | "scope"
     | "style"
+    | "useThree"
     | "artStyle"
     | "restoration"
     | "complete"
@@ -33,6 +34,7 @@ export const defaults: Options = {
   volume: false,
   restoration: "neutral",
   artStyle: "atelier",
+  useThree: false,
   backdrop: "studio",
   scenery: "",
   preview: "",
@@ -170,6 +172,23 @@ export function AvatarSetup({
       )}
       {neutral && (
         <>
+          <View style={s.card}>
+            <View style={s.between}>
+              <Text style={s.label}>Three.js 2.5D</Text>
+              <Switch
+                testID="useThree"
+                value={o.useThree}
+                disabled={disabled}
+                onValueChange={(useThree) => update({ ...o, useThree })}
+                trackColor={{ true: c.lavender }}
+              />
+            </View>
+            <Text style={s.description}>
+              {o.useThree
+                ? "입체감과 조명을 카메라 탭에서 조절할 수 있어요. 실행 파일에 Three.js가 포함되며 WebGL 2를 사용할 수 없으면 2D로 재생합니다."
+                : "기본은 경량 2D입니다. 회전할 때 얼굴과 머리카락의 깊이 차이를 표현하려면 켜세요."}
+            </Text>
+          </View>
           {row("artStyle", "화풍", [
             ["atelier", "일러스트"],
             ["anime", "일본 애니"],

@@ -268,6 +268,7 @@ export interface PuppetInput {
   style?: PuppetInputStyle;
   complete?: boolean;
   volume?: boolean;
+  useThree?: boolean;
   artStyle?: PuppetInputArtStyle;
   restoration?: PuppetInputRestoration;
   backdrop?: PuppetInputBackdrop;

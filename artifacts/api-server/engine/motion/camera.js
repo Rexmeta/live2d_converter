@@ -6,6 +6,11 @@ const cameraLimits = {
   roll: [-25, 25, 0, "회전"],
 };
 function cameraControls(canvas, rig) {
+  if (rig.useThree) {
+    cameraLimits.light = [-1, 1, -0.55, "조명"];
+    cameraLimits.depth = [0, 1, 0.82, "입체감"];
+    cameraLimits.spring = [0, 1, 0.72, "머릿결"];
+  }
   if (rig.head) {
     cameraLimits.yaw = [-45, 45, 0, "회전각"];
     cameraLimits.light = [-1, 1, -0.53, "조명 방향"];
@@ -48,6 +53,8 @@ function cameraControls(canvas, rig) {
       step: max > 5 ? 1 : 0.005,
       value: init,
     });
+    if (rig.useThree && ["light", "spring", "depth"].includes(key))
+      label.dataset.three = "";
     inputs[key] = input;
     input.oninput = () => set({ [key]: +input.value });
     label.append(title, input, document.createElement("output"));
@@ -66,7 +73,7 @@ function cameraControls(canvas, rig) {
       roll: 0,
     });
   }
-  set();
+  set(rig.threeSettings || {});
   $("wide").onclick = () => center(1);
   $("close").onclick = () =>
     center(clamp((0.36 * rig.size[0]) / (rig.scale * rig.span), 1.25, 3.65));

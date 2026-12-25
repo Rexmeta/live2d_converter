@@ -105,6 +105,8 @@ async function generate(data: PuppetInput, job: Job) {
     "한 사람의 얼굴과 헤어스타일이 선명하게 보이는 참고 이미지를 선택하세요.";
   record(job, "배경 제외 · 캐릭터 외형 분석");
   const neutral = data.restoration === "neutral";
+  if (data.useThree && !neutral)
+    throw new Failure("Three.js 2.5D는 정자세 모드에서 사용할 수 있습니다.");
   if (
     neutral &&
     (data.volume ||
@@ -112,7 +114,7 @@ async function generate(data: PuppetInput, job: Job) {
       (data.style && data.style !== "illustration"))
   )
     throw new Failure(
-      "정자세 모드는 일러스트 2D 전용입니다. 외형 변경이나 3D는 다시 그리기를 선택하세요.",
+      "정자세는 일러스트 2D와 2.5D를 지원합니다. 외형 변경이나 입체 3D는 다시 그리기를 선택하세요.",
     );
   const identity =
     data.restoration === "identity" ||
@@ -239,7 +241,9 @@ async function generate(data: PuppetInput, job: Job) {
       ? "얼굴 곡면 · 재질 피팅"
       : data.volume
         ? "3D 입체 메시와 텍스처 생성"
-        : "2D 라이브 표면 생성",
+        : data.useThree
+          ? "Three.js 2.5D · 얼굴과 몸통, 앞뒤 머리 곡면 구성"
+          : "2D 라이브 표면 생성",
   );
   const built = await engine(
     {
@@ -249,6 +253,7 @@ async function generate(data: PuppetInput, job: Job) {
       observation: source.observation,
       identity,
       neutral,
+      useThree: neutral && data.useThree,
       artStyle: neutral ? data.artStyle : undefined,
       reference: identity || fit || neutral ? reference : undefined,
       depth,

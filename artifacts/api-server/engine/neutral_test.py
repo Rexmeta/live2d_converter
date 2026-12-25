@@ -26,6 +26,7 @@ def convert(image, scope="upper", art_style="atelier"):
         reference=source["image"],
         neutral=True,
         artStyle=art_style,
+        useThree=art_style == "anime",
     )
     result = studio(data)
     rig = unpack(result)
@@ -49,6 +50,15 @@ def convert(image, scope="upper", art_style="atelier"):
         < n["skeleton"]["wrist"]
     )
     with zipfile.ZipFile(io.BytesIO(base64.b64decode(result["zip"]))) as archive:
+        assert bool(rig.get("useThree")) == data["useThree"]
+        for file in ("source/three.js", "source/three-stage.js"):
+            assert (file in archive.namelist()) == data["useThree"]
+        if data["useThree"]:
+            bundle = archive.read("source/three.js")
+            assert b"MIT License" in bundle and bundle in archive.read("index.html")
+            assert archive.read("source/three-stage.js") == (HERE / "motion/three-stage.js").read_bytes()
+        else:
+            assert "var IruThree=" not in result["model"]
         for script in ("neutral.js", "anime.js"):
             assert archive.read("source/" + script) == (HERE / "motion" / script).read_bytes()
             assert archive.read("source/" + script) in archive.read("index.html")
