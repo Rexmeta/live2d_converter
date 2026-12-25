@@ -2,3 +2,6 @@ pillow==13.0.0
 numpy==2.5.5
 onnxruntime==1.24.3
 opencv-python-headless==4.13.0.92
+onnx==1.19.1
+ml_dtypes==0.5.3
+typing_extensions==4.15.0

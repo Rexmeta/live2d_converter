@@ -104,6 +104,16 @@ async function generate(data: PuppetInput, job: Job) {
   job.advice =
     "한 사람의 얼굴과 헤어스타일이 선명하게 보이는 참고 이미지를 선택하세요.";
   record(job, "배경 제외 · 캐릭터 외형 분석");
+  const neutral = data.restoration === "neutral";
+  if (
+    neutral &&
+    (data.volume ||
+      data.description.trim() ||
+      (data.style && data.style !== "illustration"))
+  )
+    throw new Failure(
+      "정자세 모드는 일러스트 2D 전용입니다. 외형 변경이나 3D는 다시 그리기를 선택하세요.",
+    );
   const identity =
     data.restoration === "identity" ||
     (!data.restoration &&
@@ -131,7 +141,13 @@ async function generate(data: PuppetInput, job: Job) {
   if (fit && data.complete)
     throw new Failure("실험 모드에서는 AI 디자인 보완을 꺼 주세요.");
   const source = await engine(
-    { image: data.image, fit, depth, identity },
+    {
+      image: data.image,
+      fit,
+      depth,
+      identity,
+      poseProposal: neutral && data.complete,
+    },
     45000,
     "prepare",
   );
@@ -141,10 +157,11 @@ async function generate(data: PuppetInput, job: Job) {
   const scope = data.scope ?? "upper",
     style = data.style ?? "illustration";
   let design: unknown;
+  let reference = source.image;
   if (
     !identity &&
     scope === "full" &&
-    (source.profile as { inferred: boolean }).inferred
+    (source.profile as { inferred: boolean } | undefined)?.inferred
   )
     record(
       job,
@@ -168,7 +185,9 @@ async function generate(data: PuppetInput, job: Job) {
         source.image as string,
         scope,
         style,
-        data.description,
+        neutral
+          ? "Retain the same anime character, eye shape, distinct left and right iris colors, hair silhouette, accessories, clothing, embroidery and linework. Only normalize pose and uncover hidden features."
+          : data.description,
       );
     } catch {
       throw new Failure(
@@ -185,17 +204,23 @@ async function generate(data: PuppetInput, job: Job) {
       false,
       (candidate.proof as Record<string, string>)["외형 참고"],
     );
-    design = candidate.profile;
+    if (neutral) reference = candidate.image;
+    if (!source.profile) source.profile = candidate.profile;
+    else design = candidate.profile;
   }
   job.stage = "pose";
-  job.advice = identity
-    ? "원본과 기본 자세를 비교하세요. 눈이나 입이 어긋나면 정면에서 두 눈과 입이 잘 보이는 이미지를 사용하세요."
-    : "생성 기록의 참고 이미지를 확인하세요. 안경·헤어 길이 등은 설명으로 지정할 수 있습니다.";
+  job.advice = neutral
+    ? "생성 기록에서 눈과 옷깃을 비교하세요. 제어 탭에서 눈 크기·입 위치·앞머리를 조절할 수 있습니다."
+    : identity
+      ? "원본과 기본 자세를 비교하세요. 눈이나 입이 어긋나면 정면에서 두 눈과 입이 잘 보이는 이미지를 사용하세요."
+      : "생성 기록의 참고 이미지를 확인하세요. 안경·헤어 길이 등은 설명으로 지정할 수 있습니다.";
   record(
     job,
-    identity
-      ? "원본 윤곽과 색 영역 벡터화 · 눈과 입 분리"
-      : "중립 포즈 설계 · 정면 시선, 입 다물기, 어깨와 팔 정렬",
+    neutral
+      ? "눈 위치와 몸통 축을 따로 정렬 · 얼굴과 옷을 그려 원본과 비교"
+      : identity
+        ? "원본 윤곽과 색 영역 벡터화 · 눈과 입 분리"
+        : "중립 포즈 설계 · 정면 시선, 입 다물기, 어깨와 팔 정렬",
   );
   let scenery: string | undefined;
   if (data.backdrop === "custom") {
@@ -223,7 +248,9 @@ async function generate(data: PuppetInput, job: Job) {
       profile: source.profile,
       observation: source.observation,
       identity,
-      reference: identity || fit ? source.image : undefined,
+      neutral,
+      artStyle: neutral ? data.artStyle : undefined,
+      reference: identity || fit || neutral ? reference : undefined,
       depth,
       design,
       description: data.description,
@@ -237,6 +264,7 @@ async function generate(data: PuppetInput, job: Job) {
   );
   proofs(job, built);
   if (built.error) throw new Failure(built.message, built.error);
+  if (built.warning) record(job, String(built.warning), true);
   job.result = {
     message: "",
     zip: built.zip as string,

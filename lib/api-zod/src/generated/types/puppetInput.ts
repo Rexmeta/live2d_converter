@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { PuppetInputArtStyle } from './puppetInputArtStyle';
 import type { PuppetInputBackdrop } from './puppetInputBackdrop';
 import type { PuppetInputRestoration } from './puppetInputRestoration';
 import type { PuppetInputScope } from './puppetInputScope';
@@ -16,6 +17,7 @@ export interface PuppetInput {
   style?: PuppetInputStyle;
   complete?: boolean;
   volume?: boolean;
+  artStyle?: PuppetInputArtStyle;
   restoration?: PuppetInputRestoration;
   backdrop?: PuppetInputBackdrop;
   /** @maxLength 6500000 */

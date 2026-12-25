@@ -3,6 +3,9 @@ const rig = JSON.parse(document.getElementById("rig").textContent),
 const $ = (id) => document.getElementById(id),
   canvas = document.querySelector("canvas"),
   audio = document.querySelector("audio");
+const originalPage = rig.neutral
+  ? document.documentElement.cloneNode(true)
+  : null;
 document.querySelector("h1").textContent = rig.name;
 document.title = rig.name + " · Iru Scene";
 const status = (text) => {
@@ -221,6 +224,116 @@ function resetAll() {
   $("strength").value = 1;
 }
 $("reset").onclick = resetAll;
+let setArtStyle;
+if (rig.neutral) {
+  const paints = new Map([
+    ["atelier", "일러스트"],
+    ["cel", "수채 애니"],
+    ["romance", "순정만화"],
+    ["caricature", "캐리커처"],
+    ["cat", "고양이"],
+  ]);
+  const chooser = document.createElement("div");
+  chooser.id = "artStyles";
+  chooser.setAttribute("role", "group");
+  chooser.setAttribute("aria-label", "화풍");
+  function chooseStyle(style) {
+    if (!paints.has(style)) return false;
+    rig.neutral.artStyle = style;
+    for (const chip of chooser.children)
+      chip.setAttribute("aria-pressed", String(chip.dataset.paint === style));
+    return true;
+  }
+  for (const [key, label] of paints) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.dataset.paint = key;
+    chip.onclick = () => chooseStyle(key);
+    // Draw a small portrait from the same geometry. No image URLs or network.
+    const portrait = document.createElement("canvas");
+    portrait.width = 132;
+    portrait.height = 102;
+    portrait.setAttribute("aria-hidden", "true");
+    const view = {
+      ...rig,
+      neutral: { ...rig.neutral, artStyle: key },
+      size: [132, 102],
+      scale: 0.32,
+      eye: 65,
+    };
+    drawDesign(portrait.getContext("2d"), view, blank());
+    chip.append(portrait, label);
+    chooser.append(chip);
+  }
+  chooseStyle(rig.neutral.artStyle || "atelier");
+  $("motion").prepend(chooser);
+  setArtStyle = chooseStyle;
+  document.querySelector("header span").textContent = "IRU · 정자세";
+  const adjustments = (rig.neutral.adjustments ??= {});
+  const panel = document.createElement("div");
+  panel.id = "character";
+  const inputs = [];
+  for (const [id, title] of [
+    ["eyes", "눈 크기"],
+    ["iris", "홍채"],
+    ["lips", "입 위치"],
+    ["bangs", "앞머리"],
+    ["shoulder", "어깨 폭"],
+    ["length", "머리 길이"],
+  ]) {
+    const label = document.createElement("label"),
+      text = document.createElement("span"),
+      input = document.createElement("input");
+    text.textContent = title;
+    input.type = "range";
+    input.min = -1;
+    input.max = 1;
+    input.step = 0.02;
+    input.value = adjustments[id] ?? 0;
+    input.oninput = () => (adjustments[id] = +input.value);
+    label.append(text, input);
+    panel.append(label);
+    inputs.push(input);
+  }
+  const reset = document.createElement("button"),
+    save = document.createElement("button"),
+    tools = document.createElement("div"),
+    title = document.createElement("b");
+  title.textContent = "외형 보정";
+  tools.className = "row";
+  reset.textContent = "외형 초기화";
+  reset.onclick = () => {
+    for (const input of inputs) {
+      input.value = 0;
+      input.oninput();
+    }
+  };
+  save.textContent = "보정본 HTML 저장";
+  save.onclick = () => {
+    // Export the pristine template. Never serialize live forms, keys, or media.
+    const copy = originalPage.cloneNode(true);
+    const data = JSON.parse(copy.querySelector("#rig").textContent);
+    data.neutral.adjustments = adjustments;
+    data.neutral.artStyle = rig.neutral.artStyle;
+    copy.querySelector("#rig").textContent = JSON.stringify(data).replaceAll(
+      "<",
+      "\\u003c",
+    );
+    const url = URL.createObjectURL(
+      new Blob(["<!doctype html>", copy.outerHTML], {
+        type: "text/html;charset=utf-8",
+      }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "Iru-Custom.html";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+  tools.append(reset, save);
+  $("tune").prepend(title, panel, tools);
+}
+
 $("still").onclick = () => {
   stopAudio();
   director.auto = director.follow = false;
@@ -645,6 +758,7 @@ window.IruMotion = {
         director.manual[k] = +sliders[k].value;
       }
   },
+  ...(setArtStyle ? { style: setArtStyle } : {}),
   camera: lens.set,
   gesture: play,
   expression(key) {

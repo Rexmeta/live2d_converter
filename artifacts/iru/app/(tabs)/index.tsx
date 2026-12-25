@@ -36,6 +36,7 @@ import colors from "@/constants/colors";
 const c = colors.light;
 const tips = [
   "두 눈과 입이 잘 보이는 캐릭터 한 명을 선택하세요. 배경은 분리합니다.",
+  "정자세는 눈과 어깨를 수평으로 맞추고 얼굴·머리카락·옷을 다시 그립니다. 재생 화면의 제어 탭에서 외형을 보정하고 저장할 수 있습니다.",
   "원본 유지는 그림의 윤곽과 색을 벡터로 변환합니다. 다시 그리기는 정면 자세와 보이지 않는 신체를 추정하며 외형이 달라질 수 있습니다.",
   "AI 디자인을 켜면 외부 이미지 편집 비용이 발생합니다. 끄면 서버에서 외형을 분석해 코드로 바로 그립니다.",
   "ZIP을 풀어 index.html을 실행하세요. 음성 탭에서 대화를 시연하거나 에이전트의 음성을 코드로 연결할 수 있습니다.",
@@ -64,7 +65,8 @@ export default function Studio() {
   const [history, setHistory] = useState<Entry[]>([]);
   const [advice, setAdvice] = useState("");
   const [options, updateOptions] = useState(defaults);
-  const identity = options.restoration === "identity";
+  const neutral = options.restoration === "neutral";
+  const locked = neutral || options.restoration === "identity";
   React.useEffect(
     () => () => {
       if (Platform.OS === "web" && art.uri.startsWith("blob:"))
@@ -151,9 +153,11 @@ export default function Studio() {
     if (!done) {
       setAdvice("");
       event(
-        identity
-          ? "외형 분석 요청 · 원본 유지"
-          : "외형 분석 요청 · 기본 자세 자동 설계",
+        neutral
+          ? "정자세 생성 · 얼굴과 몸통 분석"
+          : locked
+            ? "외형 분석 요청 · 원본 유지"
+            : "외형 분석 요청 · 기본 자세 자동 설계",
       );
     }
     try {
@@ -187,10 +191,11 @@ export default function Studio() {
         await request.mutateAsync({
           data: {
             ...settings,
+            artStyle: neutral ? settings.artStyle : undefined,
             scenery: settings.backdrop === "custom" ? scenery : undefined,
             image,
             name: name.trim(),
-            description: identity
+            description: locked
               ? ""
               : settings.scope === "full" && outfit
                 ? `${description}\n하의: ${outfit}`
@@ -469,7 +474,7 @@ export default function Studio() {
                   placeholderTextColor={c.soft}
                 />
               </View>
-              {!identity && (
+              {!locked && (
                 <View style={{ gap: 9 }}>
                   <Text style={s.label}>
                     캐릭터 설명 <Text style={s.meta}>선택</Text>
@@ -541,7 +546,7 @@ export default function Studio() {
           )}
           {done ? (
             <View style={s.row}>
-              {!identity &&
+              {!locked &&
                 options.scope === "full" &&
                 button(
                   "의상 다시 설정",
@@ -549,7 +554,7 @@ export default function Studio() {
                   <Text style={s.tint}>의상 다시 설정</Text>,
                   { padding: 10 },
                 )}
-              {(identity || options.scope !== "full") &&
+              {(locked || options.scope !== "full") &&
                 button(
                   "처음으로",
                   clear,

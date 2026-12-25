@@ -6,7 +6,12 @@ const data = fs.readFileSync(
   "utf8",
 );
 const design = require("node:vm").runInNewContext(
-  data + (rig.identity ? ";identityDesign" : ";design"),
+  rig.neutral
+    ? data +
+        "\n" +
+        fs.readFileSync(__dirname + "/motion/neutral.js", "utf8") +
+        ";neutralDesign"
+    : data + (rig.identity ? ";identityDesign" : ";design"),
 );
 const neutral = Object.fromEntries(
   "jaw lid turn pitch smile round wink wide brow lookX lookY shoulder hair"

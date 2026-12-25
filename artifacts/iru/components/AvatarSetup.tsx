@@ -18,6 +18,7 @@ export type Options = Required<
     PuppetInput,
     | "scope"
     | "style"
+    | "artStyle"
     | "restoration"
     | "complete"
     | "volume"
@@ -30,7 +31,8 @@ export const defaults: Options = {
   style: "illustration",
   complete: false,
   volume: false,
-  restoration: "identity",
+  restoration: "neutral",
+  artStyle: "atelier",
   backdrop: "studio",
   scenery: "",
   preview: "",
@@ -49,9 +51,10 @@ export function AvatarSetup({
 
   report: (text: string) => void;
 }) {
+  const neutral = o.restoration === "neutral";
   const identity = o.restoration === "identity";
   function row(
-    key: "scope" | "style" | "backdrop" | "outfit" | "restoration",
+    key: "artStyle" | "scope" | "style" | "backdrop" | "outfit" | "restoration",
     label: string,
     choices: string[][],
   ) {
@@ -98,7 +101,8 @@ export function AvatarSetup({
                       ...o,
                       restoration,
                       complete: false,
-                      ...(restoration === "identity"
+                      ...(restoration === "identity" ||
+                      restoration === "neutral"
                         ? {
                             style: "illustration" as const,
                             volume: false,
@@ -138,11 +142,14 @@ export function AvatarSetup({
   return (
     <View style={{ gap: 18 }}>
       <Text style={s.description}>
-        {identity
-          ? "원본의 머리 모양, 장식과 옷을 색 영역별로 그려 2D로 움직입니다. 두 눈과 입이 잘 보이는 정면 일러스트가 가장 잘 맞아요."
-          : "색과 비율을 참고해 정면 자세로 새로 그립니다. 의상과 장식은 달라질 수 있어요."}
+        {neutral
+          ? "한 명의 일러스트에서 눈·얼굴·머리·옷의 형태를 분석해 정면으로 다시 그립니다. 두 눈과 입이 잘 보이는 그림을 선택하세요. 가려진 부분과 복잡한 장식은 달라질 수 있어요."
+          : identity
+            ? "원본의 머리 모양, 장식과 옷을 색 영역별로 그려 2D로 움직입니다. 두 눈과 입이 잘 보이는 정면 일러스트가 가장 잘 맞아요."
+            : "색과 비율을 참고해 정면 자세로 새로 그립니다. 의상과 장식은 달라질 수 있어요."}
       </Text>
       {row("restoration", "복원 방식", [
+        ["neutral", "정자세"],
         ["identity", "원본 유지"],
         ["classic", "다시 그리기"],
         ["fit", "정밀 복원 · 실험"],
@@ -161,7 +168,44 @@ export function AvatarSetup({
           </Text>
         </>
       )}
-      {!identity && o.restoration !== "classic" && (
+      {neutral && (
+        <>
+          {row("artStyle", "화풍", [
+            ["atelier", "일러스트"],
+            ["cel", "수채 애니"],
+            ["romance", "순정만화"],
+            ["caricature", "캐리커처"],
+            ["cat", "고양이"],
+          ])}
+          <Text style={s.description}>
+            생성 후에도 동작 탭에서 화풍을 바로 바꿀 수 있어요. 추가 이미지 편집
+            비용은 없습니다.
+          </Text>
+          {row("scope", "구현 범위", [
+            ["face", "얼굴"],
+            ["upper", "상반신"],
+            ["full", "전신"],
+          ])}
+          <View style={s.card}>
+            <View style={s.between}>
+              <Text style={s.label}>AI로 정면 보완</Text>
+              <Switch
+                testID="complete"
+                value={o.complete}
+                disabled={disabled}
+                onValueChange={(complete) => update({ ...o, complete })}
+                trackColor={{ true: c.lavender }}
+              />
+            </View>
+            <Text style={s.description}>
+              {o.complete
+                ? "인물 이미지를 OpenAI 또는 Gemini에 보내 정면으로 편집합니다. 유료 1회이며 캐릭터 외형이 달라질 수 있어요."
+                : "서버의 로컬 모델로 분석합니다. 심한 측면이나 가림 때문에 생성이 어려울 때만 보완을 켜세요."}
+            </Text>
+          </View>
+        </>
+      )}
+      {!neutral && !identity && o.restoration !== "classic" && (
         <Text style={s.description}>
           {o.restoration === "depth"
             ? "정면 사진 한 장 · 얼굴 전용 인물화입니다. 코·턱·눈꺼풀 깊이와 가려진 부위는 추정하며 실제 모습과 다를 수 있어요. 생성 후 동작에서 ±45°와 대화 시연을 확인하세요."
@@ -170,7 +214,7 @@ export function AvatarSetup({
           사용하지 않습니다.
         </Text>
       )}
-      {!identity && o.restoration !== "depth" && (
+      {!neutral && !identity && o.restoration !== "depth" && (
         <>
           {row("scope", "구현 범위", [
             ["face", "얼굴"],
@@ -210,7 +254,7 @@ export function AvatarSetup({
               </View>
               <Text style={s.description}>
                 {o.complete
-                  ? "인물과 설명을 OpenAI에 보내 기본 포즈를 먼저 디자인합니다. 편집 1회에 크레딧이 차감되며 결과는 코드로 다시 그립니다."
+                  ? "인물과 설명을 OpenAI 또는 Gemini에 보내 기본 포즈를 먼저 디자인합니다. 편집 1회에 크레딧이 차감되며 결과는 코드로 다시 그립니다."
                   : "끄면 사진의 색과 비율을 바탕으로 코드가 직접 그립니다. 세부 의상과 장식은 단순화됩니다."}
               </Text>
             </View>

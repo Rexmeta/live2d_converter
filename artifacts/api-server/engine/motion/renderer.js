@@ -4,9 +4,12 @@ function drawDesign(ctx, rig, pose, back = false, layer = "all", cache = null) {
   ctx.save();
   ctx.translate(w * (back ? 1.5 : 0.5), rig.eye);
   ctx.scale(rig.scale, rig.scale);
-  const paths = rig.identity
-    ? identityDesign(rig, pose, layer)
-    : design(rig, pose, back);
+  const paths = rig.neutral
+    ? neutralDesign(rig, pose)
+    : rig.identity
+      ? identityDesign(rig, pose, layer)
+      : design(rig, pose, back);
+  const clips = new Map();
   for (const o of paths) {
     ctx.save();
     if (o.matrix) ctx.transform(...o.matrix);
@@ -17,7 +20,10 @@ function drawDesign(ctx, rig, pose, back = false, layer = "all", cache = null) {
       ctx.translate(0, -164);
     }
     ctx.globalAlpha = o.alpha;
-    if (o.clip) ctx.clip(new Path2D(o.clip));
+    if (o.clip) {
+      if (!clips.has(o.clip)) clips.set(o.clip, new Path2D(o.clip));
+      ctx.clip(clips.get(o.clip));
+    }
     // Cache the finite set of traced curves, never the procedural mouth
     // or blink paths whose coordinates change continuously.
     let path = cache?.get(o.d);
