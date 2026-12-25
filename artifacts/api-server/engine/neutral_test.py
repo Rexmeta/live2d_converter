@@ -49,10 +49,9 @@ def convert(image, scope="upper", art_style="atelier"):
         < n["skeleton"]["wrist"]
     )
     with zipfile.ZipFile(io.BytesIO(base64.b64decode(result["zip"]))) as archive:
-        assert (
-            archive.read("source/neutral.js")
-            == (HERE / "motion/neutral.js").read_bytes()
-        )
+        for script in ("neutral.js", "anime.js"):
+            assert archive.read("source/" + script) == (HERE / "motion" / script).read_bytes()
+            assert archive.read("source/" + script) in archive.read("index.html")
     subprocess.run(
         ["node", str(HERE / "neutral_test.cjs")],
         input=json.dumps(rig).encode(),
@@ -63,7 +62,7 @@ def convert(image, scope="upper", art_style="atelier"):
 
 def run():
     im = Image.open(HERE.parents[1] / "iru/assets/images/iru.png").convert("RGBA")
-    rig, source = convert(im)
+    rig, source = convert(im, art_style="anime")
     n = rig["neutral"]
     assert all(n["hair"]["tied"]) and n["hair"]["pins"]
     assert n["outfit"]["bow"] and n["outfit"]["contrast"] and not n["outfit"]["tie"]

@@ -6,7 +6,7 @@ const fs = require("node:fs"),
 const { Resvg } = require("@resvg/resvg-js");
 const rig = JSON.parse(fs.readFileSync(0, "utf8"));
 const render = vm.runInNewContext(
-  ["motion", "design", "neutral"]
+  ["motion", "design", "anime", "neutral"]
     .map((name) =>
       fs.readFileSync(__dirname + "/motion/" + name + ".js", "utf8"),
     )
@@ -24,7 +24,14 @@ function raster(paths) {
   ).render().pixels;
 }
 const looks = new Set();
-for (const style of ["atelier", "cel", "romance", "caricature", "cat"]) {
+for (const style of [
+  "atelier",
+  "anime",
+  "cel",
+  "romance",
+  "caricature",
+  "cat",
+]) {
   rig.neutral.artStyle = style;
   for (const sign of [-1, 0, 1]) {
     rig.neutral.adjustments = {
@@ -86,4 +93,4 @@ for (const style of ["atelier", "cel", "romance", "caricature", "cat"]) {
     );
   }
 }
-assert.equal(looks.size, 5);
+assert.equal(looks.size, 6);
