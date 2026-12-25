@@ -107,7 +107,10 @@ function callControls() {
       screen.style.display = "block";
       screen.style.height = "auto";
       doc.body.append(screen);
-      const project = sceneSurface(screen, rig);
+      // Reuse the active Three scene and textures with the output window's aspect.
+      const project = rig.useThree
+        ? (frame) => frame(screen)
+        : sceneSurface(screen, rig);
       const s = { win, doc, screen, project };
       session = s;
       const disconnect = () => {

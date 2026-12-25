@@ -257,7 +257,7 @@ function softwareSurface(canvas, indices, solid, head) {
     ctx.putImageData(frame, 0, 0);
   };
 }
-function sceneSurface(canvas, rig) {
+function sceneSurface(canvas, rig, viewport = canvas) {
   const solid = !!(rig.head || rig.volume);
   const mesh = rig.head
       ? headMesh(rig, canvas.clientWidth < 650)
@@ -277,8 +277,8 @@ function sceneSurface(canvas, rig) {
     paint = gpuSurface(gl, mesh.indices, solid, rig.head);
   });
   return (image, p, cam) => {
-    const width = canvas.clientWidth || 360,
-      height = canvas.clientHeight || 300;
+    const width = viewport.clientWidth || 360,
+      height = viewport.clientHeight || 300;
     const factor = Math.min(
       devicePixelRatio || 1,
       (gl ? 1280 : 680) / Math.max(width, height),

@@ -1,14 +1,17 @@
 // All paths and shading are regenerated from parameters, including the rest pose.
 function drawDesign(ctx, rig, pose, back = false, layer = "all", cache = null) {
-  const [w, h] = rig.size;
-  ctx.save();
-  ctx.translate(w * (back ? 1.5 : 0.5), rig.eye);
-  ctx.scale(rig.scale, rig.scale);
   const paths = rig.neutral
     ? neutralDesign(rig, pose)
     : rig.identity
       ? identityDesign(rig, pose, layer)
       : design(rig, pose, back);
+  paintPaths(ctx, rig, paths, back, cache);
+}
+function paintPaths(ctx, rig, paths, back = false, cache = null) {
+  const [w, h] = rig.size;
+  ctx.save();
+  ctx.translate(w * (back ? 1.5 : 0.5), rig.eye);
+  ctx.scale(rig.scale, rig.scale);
   const clips = new Map();
   for (const o of paths) {
     ctx.save();
@@ -54,6 +57,16 @@ function drawDesign(ctx, rig, pose, back = false, layer = "all", cache = null) {
   ctx.restore();
 }
 async function renderer(canvas, rig) {
+  if (rig.useThree && rig.neutral) {
+    return IruThree.createPlayer(canvas, rig, {
+      paths: neutralDesign,
+      paintPaths,
+      drawDesign,
+      sceneSurface,
+      output: (frame) => callOutput?.draw(frame),
+      setCamera: lens.set,
+    });
+  }
   const [w, h] = rig.size,
     flat = document.createElement("canvas");
   flat.width = rig.volume ? 2 * w : w;

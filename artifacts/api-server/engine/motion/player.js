@@ -316,6 +316,15 @@ if (rig.neutral) {
     const data = JSON.parse(copy.querySelector("#rig").textContent);
     data.neutral.adjustments = adjustments;
     data.neutral.artStyle = rig.neutral.artStyle;
+    if (rig.useThree) {
+      const { depth, light, spring } = lens.read();
+      data.threeSettings = {
+        depth,
+        light,
+        spring,
+        mode: render?.mode?.() || "three",
+      };
+    }
     copy.querySelector("#rig").textContent = JSON.stringify(data).replaceAll(
       "<",
       "\\u003c",
@@ -661,10 +670,13 @@ $("load").onchange = async (e) => {
           (view === undefined ||
             Object.entries(cameraLimits).every(
               ([key, [a, b]]) =>
-                Number.isFinite(view?.[key]) &&
-                view[key] >= a - 0.9 &&
-                view[key] <= b + 1.1 &&
-                (key !== "zoom" || view[key] > 0.25),
+                (rig.useThree &&
+                  ["light", "depth", "spring"].includes(key) &&
+                  view?.[key] === undefined) ||
+                (Number.isFinite(view?.[key]) &&
+                  view[key] >= a - 0.9 &&
+                  view[key] <= b + 1.1 &&
+                  (key !== "zoom" || view[key] > 0.25)),
             )) &&
           Number.isFinite(t) &&
           t >= 0 &&
@@ -761,6 +773,7 @@ window.IruMotion = {
   },
   ...(setArtStyle ? { style: setArtStyle } : {}),
   camera: lens.set,
+  ...(rig.useThree ? { renderer: (mode) => render?.mode?.(mode) } : {}),
   gesture: play,
   expression(key) {
     if (Object.hasOwn(moods, key)) director.mood = $("mood").value = key;
@@ -779,7 +792,8 @@ window.addEventListener("message", (e) => {
     pause(true);
   }
 });
-window.addEventListener("pagehide", () => {
+window.addEventListener("pagehide", (event) => {
+  if (!event.persisted) render?.dispose?.();
   lens.stop();
   stopAudio();
   if (resource) URL.revokeObjectURL(resource);
